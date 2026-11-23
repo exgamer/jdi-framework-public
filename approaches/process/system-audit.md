@@ -109,8 +109,9 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   (`review.md`, «Persistence»; columns by the header names, a level column or the section; a finding row not read — a
   warning) and the rows `{tag, level, file: "<id>/<path>", line, what}` of `cross/findings.jsonl`, adds
   the id and the commit; a recommendation — `fix` (an optional column «Fix» of a report table, `fix` of a row), by
-  the agents of phases 6–7; exceptions — the workspace's (`findings.py suppress <workspace>`), an expired one opens the
-  finding again.
+  the agents of phases 6–7; a fix that changes a contract with a side outside the audit (an API not in the manifest) —
+  `fix` names what that side must confirm and the fallback on this side (a draft, the control removed); exceptions —
+  the workspace's (`findings.py suppress <workspace>`, `audit.py decide`), an expired one opens the finding again.
 - **Confirmation** — the statuses of `security-audit.md#confirm-by-test`: tests — in the clone; a run against the stand —
   only the manifest's `stand`, each run — the user's «yes» to the exact command (`core/principles.md#env-runs`);
   production — never.
@@ -137,15 +138,26 @@ stand by «yes» (`core/principles.md#env-runs`). In the result — hot spots by
   e^(−penalties/scale) — a long list keeps components apart, not all at 0; a penalty — by the open finding's level; a
   [SECURITY] not confirmed by a test or a run on the stand (`security-audit.md#confirm-by-test`) — a share; a
   [SECURITY] or security-axis penalty — times the exposure of the component's confirmed trust zone; the k-th finding
-  of one tag in a component — decaying (one problem repeated); suppressed — nothing; the tests axis — not above the
-  clone's tests fact (no tests, tests not run in CI). The system — the components' average weighted by role, a letter
-  A–E; an open [SECURITY] caps the letter (component and system). Scores — in the evidence appendix, not the headline. The report gives the penalties summed by component and axis. Numbers — only `tools/audit/score.json`;
+  of one tag in a component — decaying (one problem repeated); suppressed or outside the component (below) — nothing;
+  the tests axis — not above the clone's tests fact (no tests, tests not run in CI). The system — the components'
+  average weighted by role, a letter A–E; an open [SECURITY] caps the letter (component and system), the letter's cell
+  names its tasks. Scores — in the evidence appendix, not the headline. The report gives the penalties summed by component and axis. Numbers — only `tools/audit/score.json`;
   the axis of a finding — by its tag in the catalogs (`tools/audit/score.py`).
+- <a id="owner"></a>**Who fixes it** — the zone of a task: the component's team; DevOps — a deploy or CI file, a
+  delivery catalog tag (in the score: it ships with the component); outside the component — the platform (the cause is
+  in a shared package or the organization's kit, the same in every application: the team cannot close it in its
+  repository) and a question to the product (the fix is a choice of behaviour, not a defect) — kept in view in a block
+  of their own, no points and no letter cap (`score.json` `outside_owners`): a letter no work of the team can move reads
+  as alarmist. Set by `audit.py decide` — the coordinator in Phase 10, the team's answer by `/jdi-audit respond`; kept
+  for the next runs in the workspace's exceptions.
 - **Recommendations** — `fix` of each finding.
 - **Tasks** — `audit.py tasks`, a draft for the tracker: one task per component and tag, priority by the highest level;
   [SECURITY] first, then the links between services, then by level; sections by the component's role and stack; owner —
   `CODEOWNERS` of the repository, else the component; acceptance criteria and evidence per finding; quick fixes —
-  effort S and [ERROR] or higher. Effort S/M/L — the coordinator (`tasks.json`). Output — `tasks.md` and `tasks.csv`
+  effort S and [ERROR] or higher, or effort S in «urgent». Effort S/M/L, a title by the problem's essence when the tag's
+  name is wider, one cause in two tasks — `join`, a fix that waits for the other side — `needs` (not a quick fix, the
+  effort marked) — the coordinator (`tasks.json`, kept on a rerun); the zone — «Who fixes it». A finding's level —
+  its tag's catalog row (`merge` aligns an agent's row). Output — `tasks.md` and `tasks.csv`
   (Jira CSV import, labels — the tag and the axis); nothing is written to a tracker.
 - **Report** — `audit.py report [--lang ru|en]` → `report/report.pdf` (`tools/report`), stamped «confidential», the
   manifest's `recipients` in the header; the form — slot `docs.guides` `doc-report`:
@@ -161,7 +173,8 @@ stand by «yes» (`core/principles.md#env-runs`). In the result — hot spots by
     `summary.json` `triage`): «Срочно», «В бэклог», «Необязательно», each with the same direction sections (security,
     backend, frontend code, UX/UI, delivery, tests, personal data, between services), its findings by component (one
     problem in several places — one row; the secrets of the history — one table by repository) in the limits of its
-    `#limits`, an empty section — «нет»;
+    `#limits`, an empty section — «нет»; the findings outside the component — a block of their own after the system
+    risks (whose, the task, the reason);
   - the appendices: the conclusions by direction (each direction's row and text), UX/UI (the «UX», «Scenarios»,
     «Opinion», «Research plan» of `design.md`, screenshots), tests (the tests fact, coverage), personal data (the map);
     architecture — C4 and every link between services; the tasks «Срочно» and «В бэклог» (the rest — `tasks.csv`); the last —

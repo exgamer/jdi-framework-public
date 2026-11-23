@@ -16,6 +16,7 @@
     {"name": "go", "check": "go version", "version": "go(\\d+\\.\\d+)", "min": "1.21", "required": true, "why": "build and tests (verify.commands); 1.21+ fetches the go.mod toolchain itself", "install": {"macos": "brew install go", "url": "https://go.dev/doc/install"}},
     {"name": "golangci-lint", "check": "golangci-lint --version", "version": "version v?(\\d+\\.\\d+)", "min": "2.0", "required": true, "why": "framework rules on Go code (tools/lint/lint.py go)", "install": {"macos": "brew install golangci-lint", "linux": "curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b \"$(go env GOPATH)/bin\"", "url": "https://golangci-lint.run/welcome/install/"}},
     {"name": "gosec", "check": "gosec -version", "required": false, "why": "Go security rules over the whole repository in an audit (slot scanners, tools/scan/scan.py); development — inside golangci-lint", "install": {"macos": "brew install gosec", "linux": "go install github.com/securego/gosec/v2/cmd/gosec@latest", "url": "https://github.com/securego/gosec"}},
+    {"name": "docker", "check": "docker --version", "required": false, "why": "test coverage in a container in an audit (slot test.coverage.docker, modules/go/coverage.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}},
     {"name": "govulncheck", "check": "govulncheck -version", "required": false, "why": "known vulnerabilities the code reaches (slot deps.audit, tools/deps/audit.py)", "install": {"macos": "brew install govulncheck", "linux": "go install golang.org/x/vuln/cmd/govulncheck@latest", "url": "https://go.dev/doc/tutorial/govulncheck"}}
   ],
   "slots": {
@@ -48,6 +49,9 @@
     ],
     "deps.audit": [
       "python3 {DF}/tools/deps/audit.py probe govulncheck -- govulncheck -json ./...  # only vulnerabilities the code reaches"
+    ],
+    "test.coverage.docker": [
+      "python3 {DF}/modules/go/coverage.py .  # golang:<go.mod version>, no network for the tests"
     ],
     "test.coverage": [
       "out=$(mktemp) && go test -coverprofile=\"$out\" ./... >/dev/null && go tool cover -func=\"$out\" | tail -n 1; s=$?; rm -f \"$out\"; exit $s  # the last line: «total: (statements) NN.N%»"

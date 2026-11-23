@@ -152,6 +152,7 @@
     "deeplink-param-unvalidated": "Параметр диплинка без проверки",
     "dependency-confusion": "Подмена внутреннего пакета",
     "dependency-license-copyleft": "Зависимость с копилефт-лицензией",
+    "dependency-unused": "Неиспользуемая зависимость",
     "dependency-outdated": "Устаревшая зависимость",
     "dependency-risk": "Уязвимая зависимость",
     "deploy-risk-flag-enabled": "Рискованное включение при выкладке",

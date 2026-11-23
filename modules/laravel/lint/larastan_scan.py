@@ -3,12 +3,9 @@
 (`tools/scan/scan.py` runs it only with the permission to run the repository's code and the network permission).
 
   larastan_scan.py <app dir> [--image IMAGE] [--host-composer]
-      1. `composer install --no-scripts --no-plugins --no-interaction --ignore-platform-reqs` in the folder (writes
-         `vendor/`, runs none of the repository's code) in the container: the composer cache — the user cache folder;
-         `COMPOSER_AUTH` of the environment passed, the host's `auth.json` mounted read-only (neither printed);
-         `--host-composer` — by the host's composer instead (its SSH keys reach private git packages; only on the
-         user's «yes» for this repository: a repository's `composer.json`, `composer.lock` or committed `vendor/` can
-         make composer write outside the clone);
+      1. `composer install` without the repository's scripts and plugins (`modules/php/container/php_tools.py`
+         `install`: in the container; `--host-composer` — by the host's composer, only on the user's «yes» for this
+         repository);
       2. Larastan: the project's own (`vendor/larastan/larastan`, `vendor/nunomaduro/larastan`), else a tool copy
          installed once into the user cache folder (`$XDG_CACHE_HOME` or `~/.cache`, `jdi/larastan/tool-<major>-laravel<N>`),
          its major by `laravel/framework` of `composer.lock` (MAJORS), the framework pinned to the application's
@@ -19,31 +16,30 @@
       Prints phpstan's JSON with paths from the app folder. Exit: 0 — analysed (findings or not); 2 — bad arguments or
       no `app/`; 3 — a step failed or phpstan reported only general errors (the application did not boot — not run,
       never «0 findings»); stderr — the step, the cause and the last lines.
-Image — `larastan.Dockerfile` next to this script (composer:2 plus the extensions a Laravel boot needs), built once and
-tagged by the file's hash; `--image` — another. On Linux the container runs as the calling user (files in `vendor/`
+Image — `modules/php/container/php-tools.Dockerfile` (composer:2 plus the extensions a Laravel boot needs), built once
+and tagged by the file's hash; `--image` — another. On Linux the container runs as the calling user (files in `vendor/`
 stay theirs).
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "php" / "container"))
+import php_tools  # noqa: E402 — the PHP tools image, docker run, composer install (modules/php/container/)
+
 LEVEL = 5
 # lowest Laravel (major, minor) of a Larastan major and its package; unknown — the first
 MAJORS = ((11, 15, "larastan/larastan:^3"), (9, 0, "larastan/larastan:^2"), (0, 0, "nunomaduro/larastan:^1"))
 OWN = ("vendor/larastan/larastan", "vendor/nunomaduro/larastan")
-DOCKERFILE = Path(__file__).with_name("larastan.Dockerfile")
 
 
 def cache_dir() -> Path:
-    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "jdi" / "larastan"
+    return php_tools.cache_dir("larastan")
 
 
 def larastan_major(app: Path) -> tuple[str, int | None]:
@@ -59,48 +55,13 @@ def larastan_major(app: Path) -> tuple[str, int | None]:
     return next(m for lo_major, lo_minor, m in MAJORS if (nums[0], nums[1]) >= (lo_major, lo_minor)), nums[0]
 
 
-def docker(image: str, mounts: dict[Path, str], workdir: str, cmd: list[str],
-           extra: tuple = ()) -> subprocess.CompletedProcess:
-    args = ["docker", "run", "--rm", *extra, "-e", "COMPOSER_CACHE_DIR=/composer", "-e", "COMPOSER_ALLOW_SUPERUSER=1",
-            "-w", workdir]
-    if sys.platform.startswith("linux"):
-        args += ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
-    for host, inside in mounts.items():
-        args += ["-v", f"{host}:{inside}"]
-    return subprocess.run([*args, image, *cmd], capture_output=True, text=True, check=False)
-
-
-def image() -> tuple[str, subprocess.CompletedProcess | None]:
-    """The image of `larastan.Dockerfile`, tagged by its hash: built when missing; (tag, the failed build or None)."""
-    tag = "jdi-larastan:" + hashlib.sha256(DOCKERFILE.read_bytes()).hexdigest()[:12]
-    if subprocess.run(["docker", "image", "inspect", tag], capture_output=True, check=False).returncode == 0:
-        return tag, None
-    p = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(DOCKERFILE), str(DOCKERFILE.parent)],
-                       capture_output=True, text=True, check=False)
-    return tag, p if p.returncode else None
-
-
-def composer_home() -> Path:
-    if os.environ.get("COMPOSER_HOME"):
-        return Path(os.environ["COMPOSER_HOME"])
-    xdg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "composer"
-    return xdg if xdg.is_dir() else Path.home() / ".composer"
-
-
-
-def failed(step: str, p: subprocess.CompletedProcess) -> int:
-    lines = [x.strip() for x in (p.stderr + p.stdout).splitlines() if x.strip()]
-    cause = next((x for x in reversed(lines) if any(w in x.lower() for w in ("error", "failed", "not found", "exception"))),
-                 lines[-1] if lines else "")
-    print(f"{step}: exit {p.returncode}: {cause[:300]}", file=sys.stderr)
-    print("\n".join(lines[-15:]), file=sys.stderr)
-    return 3
+docker, failed = php_tools.docker, php_tools.failed
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Larastan over a Laravel application in Docker.")
     ap.add_argument("dir")
-    ap.add_argument("--image", help="an image with PHP and composer instead of larastan.Dockerfile's")
+    ap.add_argument("--image", help="an image with PHP and composer instead of php-tools.Dockerfile's")
     ap.add_argument("--host-composer", action="store_true", help="composer install by the host's composer (its keys "
                     "reach private packages) — only on the user's «yes» for this repository")
     a = ap.parse_args()
@@ -110,22 +71,11 @@ def main() -> int:
         print(f"no app/ or src/ in {app}", file=sys.stderr)
         return 2
     cache = cache_dir()
-    (cache / "composer").mkdir(parents=True, exist_ok=True)
     if not a.image:
-        a.image, built = image()
+        a.image, built = php_tools.image()
         if built is not None:
-            return failed("docker build larastan.Dockerfile", built)
-    install = ["composer", "install", "--no-scripts", "--no-plugins", "--no-interaction", "--ignore-platform-reqs",
-               "--no-progress", "--prefer-dist"]
-    if a.host_composer and shutil.which("composer"):  # the host's keys reach private packages
-        p = subprocess.run(install, cwd=app, capture_output=True, text=True, check=False)
-    else:
-        mounts = {app: "/app", cache / "composer": "/composer"}
-        auth = composer_home() / "auth.json"
-        if auth.is_file():
-            mounts[auth] = "/composer/auth.json:ro"
-        p = docker(a.image, mounts, "/app", install,
-                   ("-e", "COMPOSER_AUTH") if os.environ.get("COMPOSER_AUTH") else ())
+            return failed("docker build php-tools.Dockerfile", built)
+    p = php_tools.install(app, a.image, a.host_composer, cache)
     if p.returncode:
         return failed("composer install", p)
     mounts: dict[Path, str] = {app: "/app"}

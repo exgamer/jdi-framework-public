@@ -102,9 +102,9 @@
     {
       "id": "pipe-exit-code",
       "tool": "Bash",
-      "line": "^(?![\\s\\S]*(?:pipefail|PIPESTATUS))(?:[\\s\\S]*[;&|(\\n])?\\s*(?:(?:time|nice|sudo|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:(?:docker|podman|docker-compose)\\b(?:(?!\\b(?:find|ls|grep|rg|cat|echo|wc|stat|test)\\s)[^|;&\\n])*?\\s|(?:php|python3?|sh|bash)\\s+(?:-\\S+\\s+)*)?(?:\\S*/)?(?:go\\s+(?:test|build|vet)|make|npm\\s+(?:test|run)|pnpm|yarn|composer(?:\\.phar)?|phpunit|pest|phpstan|psalm|pytest|golangci-lint|selfcheck\\.py|lint\\.py|artisan\\s+test)(?![.\\w-])(?:>&|[^|;&\\n])*\\|(?!\\|)\\s*(?:tail|head|grep)\\b",
+      "line": "^(?![\\s\\S]*(?:pipefail|PIPESTATUS))(?:[\\s\\S]*[;&|(\\n])?\\s*(?:(?:time|nice|sudo|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:(?:docker|podman|docker-compose)\\b(?:(?!\\b(?:find|ls|grep|rg|cat|echo|wc|stat|test)\\s)[^|;&\\n])*?\\s|(?:php|python3?|sh|bash)\\s+(?:-\\S+\\s+)*)?(?:\\S*/)?(?:go\\s+(?:test|build|vet)|make|npm\\s+(?:test|run)|(?:pnpm|yarn|composer(?:\\.phar)?)(?!\\s+(?:why|ls|list|info|view|show|depends|prohibits|licenses|outdated|config|bin|root)(?![.\\w-]))|phpunit|pest|phpstan|psalm|pytest|golangci-lint|selfcheck\\.py|lint\\.py|artisan\\s+test)(?![.\\w-])(?:>&|[^|;&\\n])*\\|(?!\\|)\\s*(?:tail|head|grep)\\b",
       "decision": "deny",
-      "reason": "A check piped into tail/head/grep returns their exit code, not the check's: a red run looks green. Prefix `set -o pipefail;` or write the output to a file and use the command's own code (core/principles.md, «Honest result»)."
+      "reason": "A check (tests, lint, build, analyzers) piped into tail/head/grep returns their exit code, not the check's: a red run looks green; a lookup (`pnpm why`, `composer show`) is not stopped. Prefix `set -o pipefail;` or write the output to a file and use the command's own code (core/principles.md, «Honest result»)."
     },
     {
       "id": "zsh-word-split",

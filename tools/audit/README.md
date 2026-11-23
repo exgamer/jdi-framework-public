@@ -29,8 +29,16 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   `old-client-broken` rows for the routes client components called and lost (`tools/map/system.py delta`).
 - `audit.py tasks <ws>` — a task draft from the open findings: `tasks.md` by stack with quick fixes, `tasks.csv` for the
   Jira CSV import (Summary, Description, Priority, Labels — the tag, Labels — the axis, Component), `tasks.json` — effort
-  S/M/L, filled by the coordinator, stays on a rerun. Owner — `CODEOWNERS` of the clone (`CODEOWNERS`, `.github/`,
+  S/M/L, filled by the coordinator, stays on a rerun; `ai/` — the same tasks as blocks for an agent in the component's
+  repository (`/jdi-fix` — [SECURITY], [ERROR], `/jdi` — the rest; a task of no one repository — a list in
+  the README of `ai/` to agree between the teams). Owner — `CODEOWNERS` of the clone (`CODEOWNERS`, `.github/`,
   `.gitlab/`, `docs/`; the last matching line wins, as on GitHub and GitLab), else the component.
+  Zone — who fixes it: the team, DevOps (a deploy or CI file, a delivery tag), the platform or the product (bucket
+  «outside»: no points, no letter cap, a block of the report); `needs` — the fix waits for the other side of a link.
+- `audit.py decide <ws> --task T… (--status … --until … | --owner devops|platform|product) --reason … --by …` — a
+  decision on tasks (the team's answer, `/jdi-audit respond`): exceptions per finding into `<ws>/.jdi/suppressions.json`,
+  applied to the run's `findings.jsonl` at once, kept for the next runs; then `tasks`, `report` (after `clean` —
+  the components' role, stack and tests fact kept in `state.json`, the owner — from the last `tasks.json`).
 - `audit.py report <ws> [--html-only] [--lang ru|en] [--draft]` — `report/report.pdf` of the run by `tools/report`,
   «confidential», by slot `docs.guides` `doc-report`. The coordinator's `summary.json` is required (schema —
   `skills/jdi-audit/SKILL.md`, Phase 10): a field missing — exit 1 naming it; `--draft` — a report stamped «Черновик».
@@ -51,7 +59,8 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   first question of `/jdi-audit` after `pin`; `--declined` — the ones the user chose not to install: `scan` writes their
   «not run» as «not installed — the user's refusal» (the report — «отказ пользователя»).
 - `audit.py scan <ws> [--scanners-network] [--run ID …]` — `leaks.py --history --rev <pinned commit>` (one row per secret and
-  place; in test paths — [INFO], counted apart), `deps/audit.py`, `deps/outdated.py --json` (one folded row per package
+  place; in test paths — [INFO], counted apart), `deps/audit.py` (a vulnerable package — dev or shipped and the chain by
+  the lock file, `deps/origin.py`; a dev-only one — «optional»), `deps/outdated.py --json` (one folded row per package
   manager), `deps/eol.py --json` (end of support, slot `deps.eol` of the modules), `scan/scan.py --json` (the modules'
   scanners, slot `scanners`: hadolint, checkov, gosec, jscpd; Larastan — only for a repository of `--run`, the user's
   «yes» to run its code here, and with `--scanners-network`), `deps/licenses.py --json` (copyleft licenses, slot
@@ -60,8 +69,11 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   the pinned commit), optional trivy and semgrep
   (`scanners.py`; their downloads — the vulnerability database, the rules — only with the flag); a result → a catalog tag by
   `scanner-tags.json`, the rest — `scan/hints.jsonl` for the Phase 6 agents.
-- `audit.py coverage <ws> --run ID … [--elsewhere ID=ENV …]` — slot `test.coverage` on this machine in the repositories
-  allowed to run code here → `coverage.json`; `--elsewhere` — allowed only in another environment, not measured.
+- `audit.py coverage <ws> [--run ID …] [--docker ID …] [--host-keys ID …] [--elsewhere ID=ENV …]` — slot
+  `test.coverage` on this machine in the repositories allowed to run code here (none in the modules — slot
+  `test.coverage.docker`); `--docker` — allowed only in a container: slot `test.coverage.docker` (tests in Docker,
+  without network); `--host-keys` — dependencies by this machine's tools → `coverage.json`; `--elsewhere` — allowed only
+  in another environment, not measured. Failed tests with a report — the percent with a note in the report.
 - C4 — `c1`, `c2`, `c3-<id>`, `deployment-<id>` by `map`, `dynamic-<scenario>` by `merge` (`tools/c4/c4.py`).
 - `audit.py clean <ws> [--keep [ID …]]` — deletes the clones `repos/<id>` after the run; nothing outside `repos/`.
 - Scores — `score.py`; their numbers (penalties by level, the share of an unconfirmed [SECURITY], the exposure of a trust

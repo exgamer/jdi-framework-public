@@ -516,7 +516,12 @@ class Wizard:
         out = [x.strip() for x in value.split(",") if x.strip()]
         bad = [x for x in out if x not in pool]
         if bad:
-            raise ValueError(f"{what}: unknown {', '.join(bad)} (known: {', '.join(pool)})")
+            flag = {"direction": "--directions", "stack": "--stack", "org": "--org", "runtime": "--runtime",
+                    **{k: "--extras" for k in EXTRA_KINDS}}
+            hint = [f"{x} is {self.allm[x].get('kind')} — {flag[self.allm[x].get('kind')]} {x}" for x in bad
+                    if self.allm.get(x, {}).get("kind") in flag and flag[self.allm[x].get("kind")] != what]
+            raise ValueError(f"{what}: unknown {', '.join(bad)} (known: {', '.join(pool)})"
+                             + (f"; {'; '.join(hint)}" if hint else ""))
         return out
 
     # ---- asking with defaults

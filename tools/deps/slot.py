@@ -19,16 +19,23 @@ SKIP_DIRS = {"node_modules", "vendor", ".git", ".jdi"}
 
 
 def run_cmd(cmd: list[str], cwd: Path, timeout: int):
-    """(exit code, stdout, stderr); over the timeout the whole process group is killed — children do not hang the read."""
+    """(exit code, stdout, stderr); over the timeout the whole process group gets SIGTERM, then SIGKILL after a grace —
+    children do not hang the read, and a `docker run --init` client forwards the SIGTERM to its container (a SIGKILL
+    stops only the client: the container would go on)."""
     p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     try:
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
-        p.communicate()
+        for sig, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, None)):
+            try:
+                os.killpg(p.pid, sig)
+            except OSError:
+                pass
+            try:
+                p.communicate(timeout=grace)
+                break
+            except subprocess.TimeoutExpired:
+                continue
         raise
     return p.returncode, out, err
 

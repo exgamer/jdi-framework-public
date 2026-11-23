@@ -13,6 +13,7 @@ system's repositories and run `install.sh <workspace>`, then stop.
 /jdi-audit             # the workspace's manifest: none — the wizard; then a new run (or resume the open one)
 /jdi-audit --only security,contracts   # a subset of the dimensions: security, contracts, quality, tests, performance, design
 /jdi-audit <key>       # resume a run: docs/tasks/<key>/
+/jdi-audit respond <the team's answer>   # the team's answer to the last report — section «Respond»
 ```
 
 ## Phase 0 — Context
@@ -85,7 +86,9 @@ One message, plain text, numbered, each with options and a recommendation («1 �
 - permissions known now, each a separate item naming the action (`{DF}/skills/jdi/SKILL.md`, Phase 2): clones are local,
   nothing is pushed; **running a repository's code** (installing its dependencies, its tests, coverage, a build — Phase 8)
   — per repository not answered after pin, yes/no, and where: an isolated environment (the project's container, a throwaway one) when there is
-  one; for a web or mobile component it also starts the app for its screenshots (dimension `design`); the scanners' downloads — asked in the first question after pin, not here.
+  one; for a web or mobile component it also starts the app for its screenshots (dimension `design`); for a repository
+  with private packages (composer, Go modules from a company git) — also: fetch them by this machine's tools and keys,
+  yes/no (a «yes» after pin counts; «no» — in the container); the scanners' downloads — asked in the first question after pin, not here.
 
 Answers — verbatim into `docs/tasks/<key>/answers.md`. Each phase ends with `audit.py mark <workspace> <phase>`
 (`--skipped <reason>` — nothing to do or cut by `--only`; `--note` — what was cut); `status` reads only these marks.
@@ -169,7 +172,11 @@ that repository, in the environment named there; no «yes» — «not confirmed 
 A run against the stand — the agent proposes the exact command and stops, you ask the user (`core/principles.md#env-runs`).
 Statuses — into the column «Confirmation» of `<id>/security.md`; tests and runs — `qa.md` of the run. Coverage — runs
 on this machine, in the clone: `audit.py coverage <workspace> --run <id> …` — the repositories whose «yes» of Phase 1a or 4 allows
-running the code here; a «yes» only for another environment (a container, the stand) — `--elsewhere <id>=<environment>`
+running the code here; a «yes» only in a container — `--docker <id> …` (slot `test.coverage.docker`: dependencies
+without the repository's code, the tests without network on a read-only clone; PHP `vendor/` — into the clone; a stack
+with only this slot — also under `--run`); private packages — `--host-keys <id>` on the Phase 1a or 4 «yes» to fetch
+them by this machine's tools; a «yes» only for another
+environment (the stand) — `--elsewhere <id>=<environment>`
 («coverage not measured: running allowed only in …»); the rest — «not run» with the reason, the report shows it. No [SECURITY] finding — `mark confirm --skipped "no [SECURITY]
 findings"` after the coverage.
 
@@ -181,9 +188,17 @@ first run — marked done by itself).
 
 ## Phase 10 — Result
 
-1. `audit.py tasks <workspace>` — the task draft (`tasks.md`, `tasks.csv`, `tasks.json`). Fill `effort` of each task in
-   `tasks.json` — S, M or L by the findings' scope (files, components, a contract or data change); then `audit.py tasks
-   <workspace>` again — the efforts stay, the files are rewritten, quick fixes appear.
+1. `audit.py tasks <workspace>` — the task draft (`tasks.md`, `tasks.csv`, `tasks.json`) and the same tasks as
+   instructions for an AI agent (folder `ai/` of the run: a README and a file per component, `/jdi-fix` or `/jdi` blocks by bucket). Fill `effort` of each task in
+   `tasks.json` — S, M or L by the findings' scope (files, components, a contract or data change); a title whose tag
+   name is wider than the problem (a link from data under «HTML output») — `title`, the essence in ≤12 words (`#limits`, «task»); two tasks
+   of one cause (one unchecked URL scheme in two places under two tags) — `join: "<key of the other>"` on one; a fix
+   that changes a contract with a side outside the audit (an API not in `system.yaml`) — `needs: "<what that side
+   must confirm>"` (the agent's `fix` names the fallback on this side); a task whose cause is outside the repository (a
+   shared package, the organization's kit — the same in every application) or whose fix is a choice of behaviour, not
+   a defect («send it or remove the button») — `audit.py decide <workspace> --task T… --owner platform|product
+   --reason "<a phrase>" --by audit` (outside the component's score and letter, a block of its own; `system-audit.md`,
+   «Who fixes it»); then `audit.py tasks <workspace>` again — these stay, the files are rewritten, quick fixes appear.
 2. The main part of the report, for management — `docs/tasks/<key>/summary.json`, in the report's language, plain
    words, no tags, by slot `docs.guides` `doc-report` (its path — in `brief.md`), «The main part» and «#limits»:
    ```json
@@ -224,8 +239,28 @@ first run — marked done by itself).
    (no browser — `report.html` and the line; no `mmdc` — C4 as text).
 5. `docs/tasks/<key>/result.md` and a short message: the checked commits, the system score and its letter, findings by
    level and component, the delta, C4 files (C1, C2, C3, deployment, scenarios), coverage, the invariants table, the
-   report and task files, `Not checked: …`
-   (`scan/not-run.txt`, `map/not-mapped.txt`, cut dimensions, repositories whose code was not run).
+   report and task files (folder `ai/` — to start the fixes by an agent), `Not checked: …`
+   (`scan/not-run.txt`, `map/not-mapped.txt`, cut dimensions, repositories whose code was not run); the last line —
+   the team's answer to the report goes in by `/jdi-audit respond <answer>`.
 6. `audit.py clean <workspace>` — the clones are deleted. The user asked to keep them — `--keep` (all) or `--keep <id> …`.
    `audit.py mark <workspace> result`; clear the mark — `resume.py done jdi-audit <key> --project <workspace>`. Commits —
    none: the workspace and the clones are local.
+
+## Respond
+
+`/jdi-audit respond <the team's answer>` — after a report (Phase 10 done): the team says what is on purpose, not
+theirs, a question to the product. Without it the next run shows the same.
+
+1. Phase 0 (context, manifest); the run — the last one with the result marked (`audit.py status <workspace>`).
+2. Map the answer onto the tasks of `tasks.json` — one table to the user: task, what the team said, the decision, with
+   a recommendation each: **accept** (stays open); **exclude** — `false-positive` (the finding is wrong — check the code
+   first), `accepted-risk` (on purpose, with a revisit date), `wont-fix`; **owner** — `devops`, `platform` (a shared
+   package or kit), `product` (a choice of behaviour). A [SECURITY] the team calls intended — `accepted-risk` with a
+   date, never `false-positive` without reading the code. Nothing changes until the user answers.
+3. By the answer — `audit.py decide <workspace> --task T… (--status … --until YYYY-MM-DD | --owner …) --reason "<the
+   team's words>" --by "<who answered>"` per decision (the workspace's `.jdi/suppressions.json`: the next runs apply
+   it by the finding's id; this run's `findings.jsonl` — at once, the clones may be gone); then `summary.json` — a risk,
+   a plan row or a direction's light that rested only on the moved or excluded tasks: drop or rewrite it; then
+   `audit.py tasks`, `audit.py report` of the same run — the report shows the excluded as suppressed and the moved
+   ones under «outside the component».
+4. A line into `result.md`: «Ответ команды <date>: принято N, исключено M, переведено K».

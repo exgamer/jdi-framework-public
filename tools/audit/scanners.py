@@ -90,13 +90,28 @@ def _run(cmd: list[str], cwd: Path, name: str, rid: str, notes: list[str]) -> di
     return data
 
 
-def trivy_db() -> bool:
-    """A vulnerability database in trivy's cache (`TRIVY_CACHE_DIR`, the user cache folder, `~/.cache`)."""
+def trivy_dirs() -> list[Path]:
+    """trivy's cache folders: `TRIVY_CACHE_DIR`, the user cache folder, `~/.cache`."""
     home = Path.home()
     dirs = [os.environ.get("TRIVY_CACHE_DIR", ""), str(home / "Library" / "Caches" / "trivy"),
             os.path.join(os.environ.get("XDG_CACHE_HOME", ""), "trivy") if os.environ.get("XDG_CACHE_HOME") else "",
             str(home / ".cache" / "trivy")]
-    return any(d and (Path(d) / "db" / "trivy.db").is_file() for d in dirs)
+    return [Path(d) for d in dirs if d]
+
+
+def trivy_db() -> bool:
+    """A vulnerability database in trivy's cache."""
+    return any((d / "db" / "trivy.db").is_file() for d in trivy_dirs())
+
+
+def trivy_db_date() -> str:
+    """The date of trivy's vulnerability database (`db/metadata.json` `UpdatedAt`, YYYY-MM-DD); '' — unknown."""
+    for d in trivy_dirs():
+        try:
+            return str(json.loads((d / "db" / "metadata.json").read_text(encoding="utf-8")).get("UpdatedAt", ""))[:10]
+        except (OSError, ValueError, AttributeError):
+            continue
+    return ""
 
 
 def installed(name: str, rid: str, notes: list[str]) -> bool:
@@ -146,6 +161,7 @@ def check_id(m: dict) -> str:
 def from_trivy(data: dict, clone: Path, tab: dict, levels: dict) -> tuple[list[dict], list[dict]]:
     found, hints = [], []
     conf = tab.get("trivy", {})
+    db = trivy_db_date()  # the database date — next to each advisory (the report: «trivy, база от …»)
     for res in data.get("Results") or []:
         if not isinstance(res, dict):
             continue
@@ -158,8 +174,9 @@ def from_trivy(data: dict, clone: Path, tab: dict, levels: dict) -> tuple[list[d
                     f"({v.get('Severity', '?')}) {v.get('Title', '')}"
                     + (f"; fixed in {v['FixedVersion']}" if v.get("FixedVersion") else ""))
             if tag in levels:
-                found.append(make(tag, levels[tag], "scanner:trivy", text(what), file=target,
-                                  key=f"{v.get('PkgName', '')} {v.get('VulnerabilityID', '')}", project=clone))
+                found.append({**make(tag, levels[tag], "scanner:trivy", text(what), file=target,
+                                     key=f"{v.get('PkgName', '')} {v.get('VulnerabilityID', '')}", project=clone),
+                              **({"db": db} if db else {})})
             else:
                 hints.append({"file": target, "line": 0, "source": "scanner:trivy", "rule": v.get("VulnerabilityID", ""),
                               "what": text(what + ("; Go — reached or not: govulncheck (slot deps.audit)" if go else ""))})

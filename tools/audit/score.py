@@ -94,6 +94,21 @@ def tag_levels(df: Path = DF) -> dict[str, str]:
     return out
 
 
+def tag_level_sets(df: Path = DF) -> dict[str, list[str]]:
+    """{tag: every level of its catalog row, in the cell's order} — a row with levels by condition («[WARNING] /
+    [ERROR]») gives all of them, the first — the row's main level (`tag_levels`)."""
+    out: dict[str, list[str]] = {}
+    files = [(df / "approaches/process/review-tags.md", "")] + [(p, "") for p in sorted(df.glob("modules/*/review-tags.md"))]
+    files += [(p, "Security tag catalog") for p in [df / "approaches/process/security.md"] + sorted(df.glob("modules/*/security.md"))]
+    for path, section in files:
+        for tag, rest in _rows(path, section):
+            cell = rest.split("|")[0] if "|" in rest else rest
+            got = list(dict.fromkeys(re.findall(r"\[(?:SECURITY|ERROR|WARNING|INFO)\]", cell)))
+            if got and tag not in out:
+                out[tag] = got
+    return out
+
+
 def pd_tags(df: Path = DF) -> set[str]:
     """Tags about personal data: a catalog tag (finding or security) whose name says so — `personal-data`, `pii`, `pdn`,
     `sensitive-data`; by the name, not the description (a description naming personal data as one case of a wider tag
@@ -171,8 +186,10 @@ def curve(lost: float, c: dict) -> float:
 def scores(findings: list[dict], components: dict[str, str], c: dict | None = None,
            axes: dict[str, str] | None = None, zones: dict[str, str] | None = None,
            tests: dict[str, str] | None = None) -> dict:
-    """{components: {id: {role, zone, exposure, weight, score, letter, axes: {axis: score}, penalties: [{id, tag, level,
-    file, line, axis, points, why}]}}, system: {score, letter, axes}, unassigned: open findings outside the components}.
+    """{components: {id: {role, zone, exposure, weight, score, letter, capped_by, axes: {axis: score}, penalties: [{id,
+    tag, level, file, line, axis, points, why}]}}, system: {score, letter, axes}, unassigned: open findings outside the
+    components, outside: open findings of an `outside_owners` owner (no points, no cap)}; `capped_by` — ids of the open
+    [SECURITY] that lowered the letter to `security_cap` (empty — the points gave it).
     `components` — {id: role}; `zones` — {id: confirmed trust zone}; `tests` — {id: none|not_in_ci|in_ci} (`tests_cap`)."""
     c = c or conf()
     axes = tag_axes() if axes is None else axes
@@ -181,9 +198,13 @@ def scores(findings: list[dict], components: dict[str, str], c: dict | None = No
     lost = {cid: {a: 0.0 for a in c["axes"]} for cid in components}
     sec_open: set = set()
     why: dict = {cid: [] for cid in components}
-    unassigned = 0
+    unassigned = outside = 0
+    sec_ids: dict = {cid: [] for cid in components}
     for f in sorted(findings, key=lambda f: -float(c["penalty"].get(f.get("level"), 0))):  # a repeat — the lighter one
         if f.get("status", "open") != "open":
+            continue
+        if f.get("owner") in c.get("outside_owners", []):
+            outside += 1
             continue
         cid = f.get("component") or str(f.get("file", "")).partition("/")[0]
         if cid not in lost:
@@ -199,6 +220,7 @@ def scores(findings: list[dict], components: dict[str, str], c: dict | None = No
         lost[cid][axis] += p
         if p and f.get("level") == "[SECURITY]":
             sec_open.add(cid)
+            sec_ids[cid].append(f.get("id", ""))
         if p:
             why[cid].append({"id": f.get("id", ""), "tag": f.get("tag", ""), "level": f.get("level", ""),
                              "file": f.get("file", ""), "line": f.get("line") or 0, "axis": axis, "points": p, "why": how})
@@ -212,9 +234,10 @@ def scores(findings: list[dict], components: dict[str, str], c: dict | None = No
         total = curve(sum(lost[cid].values()), c)
         weight = c["role_weight"].get(role or "unknown", c["role_weight"]["unknown"])
         comps[cid] = {"role": role or "unknown", "zone": zones.get(cid), "tests": fact, "exposure": exposure(zones.get(cid), c),
-                      "weight": weight, "score": total, "letter": letter(total, c, cid in sec_open), "axes": per,
+                      "weight": weight, "score": total, "letter": letter(total, c, cid in sec_open),
+                      "capped_by": sec_ids[cid] if letter(total, c, cid in sec_open) != letter(total, c) else [], "axes": per,
                       "penalties": sorted(why[cid], key=lambda x: -x["points"])}
     system = _avg([(x["weight"], x["score"]) for x in comps.values()])
     sys_axes = {a: _avg([(x["weight"], x["axes"][a]) for x in comps.values()]) for a in c["axes"]}
     return {"components": comps, "system": {"score": system, "letter": letter(system, c, bool(sec_open)), "axes": sys_axes},
-            "unassigned": unassigned}
+            "unassigned": unassigned, "outside": outside}

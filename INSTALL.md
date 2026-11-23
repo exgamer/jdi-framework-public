@@ -25,11 +25,11 @@ Overview of the framework — [README.md](README.md); tools and SDK references �
 | `go` ≥ 1.21 | go | yes | build and tests (verify.commands); 1.21+ fetches the go.mod toolchain itself | `brew install go` |
 | `golangci-lint` ≥ 2.0 | go | yes | framework rules on Go code (tools/lint/lint.py go) | `brew install golangci-lint` |
 | `gosec` | go | no | Go security rules over the whole repository in an audit (slot scanners, tools/scan/scan.py); development — inside golangci-lint | `brew install gosec` |
+| `docker` | go, php | yes | test coverage in a container in an audit (slot test.coverage.docker, modules/go/coverage.py); the project's PHP container: tests, phpstan, framework rules (tools/lint/lint.py php; the container — picked by lint.py php --setup); test coverage in a container in an audit (slot test.coverage.docker, modules/php/container/coverage.py) | `brew install --cask docker` |
 | `govulncheck` | go | no | known vulnerabilities the code reaches (slot deps.audit, tools/deps/audit.py) | `brew install govulncheck` |
 | `swag` | gosdk-github | no | Swagger regeneration after an API change (review-checks.md, «Tools») | `go install github.com/swaggo/swag/cmd/swag@latest` |
 | `intellij-idea` | idea | no | navigation by the IDE index: MCP server idea (modules/idea/README.md, «Setup»); without it — grep | `https://www.jetbrains.com/idea/download/` |
 | `opencode` | opencode | yes | the opencode runtime (not in PATH — OPENCODE_BIN) | `brew install sst/tap/opencode` |
-| `docker` | php | yes | the project's PHP container: tests, phpstan, framework rules (tools/lint/lint.py php; the container — picked by lint.py php --setup) | `brew install --cask docker` |
 | `composer` | php | no | known vulnerabilities of the lock file's packages on the host (slot deps.audit, tools/deps/audit.py) | `brew install composer` |
 | `playwright` | playwright | no | running UI autotests (Python + Playwright + pytest); the rules analyzer needs only python3 | `python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium` |
 | `jscpd` | software | no | code duplication of 30+ lines (slot scanners, tools/scan/scan.py): changed files at review, the whole repository and between repositories in an audit; needs node | `npm install -g jscpd` |

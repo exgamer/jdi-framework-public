@@ -17,15 +17,20 @@ A finding — a JSON object, one per line (`.jsonl`):
   aliases     optional: ids of rows merged into this one (`audit.py merge` — a map's and an agent's finding of one problem);
               an exception or the last run naming one of them applies to this row
   status      `open`; set by `apply` — `suppressed` (with `suppression`) or `open` with `expired`
+  owner       optional, set by `apply` from an exception's `owner`: who fixes it when not the component's team —
+              `devops`, `platform` (the cause is in a shared package or the organization's kit, outside the repository),
+              `product` (the fix is a choice of behaviour, not a defect); the reason — `owner_note`
 
   findings.py apply <project> <file.jsonl>      — the project's exceptions applied, the findings printed back as JSONL
   findings.py delta <before.jsonl> <after.jsonl> — new / fixed / still open, by id or an alias
-  findings.py suppress <project> --id ID --status false-positive|accepted-risk|wont-fix --reason TEXT --by WHO
-                       --until YYYY-MM-DD       — writes one exception into `.jdi/suppressions.json` (committed: the team
+  findings.py suppress <project> --id ID (--status false-positive|accepted-risk|wont-fix --until YYYY-MM-DD |
+                       --owner devops|platform|product) --reason TEXT --by WHO
+                                                — writes one exception into `.jdi/suppressions.json` (committed: the team
                                                   sees who accepted what and until when)
 
-Exceptions — `.jdi/suppressions.json`: `{"suppressions": [{"id", "status", "reason", "by", "until"}]}`; past `until` —
-the finding is open again with `expired`. Exit: 0; 1 — bad input; 2 — bad arguments.
+Exceptions — `.jdi/suppressions.json`: `{"suppressions": [{"id", "status", "reason", "by", "until", "owner"}]}`; past
+`until` — the finding is open again with `expired`; a record with `owner` and no `status` — the finding stays open with
+that owner, no date. Exit: 0; 1 — bad input; 2 — bad arguments.
 Library: `make`, `finding_id`, `read`, `write`, `apply`, `delta`, `suppressions`.
 """
 from __future__ import annotations
@@ -40,6 +45,7 @@ from pathlib import Path
 
 LEVELS = ("[SECURITY]", "[ERROR]", "[WARNING]", "[INFO]")
 STATUSES = ("false-positive", "accepted-risk", "wont-fix")
+OWNERS = ("devops", "platform", "product")
 SUPPRESSIONS = Path(".jdi") / "suppressions.json"
 
 
@@ -114,7 +120,9 @@ def apply(findings: list[dict], project: Path, today: dt.date | None = None) -> 
     for f in findings:
         f = dict(f)
         s = by_id.get(f.get("id")) or next((by_id[a] for a in f.get("aliases", []) if a in by_id), None)
-        if s:
+        if s and s.get("owner") in OWNERS:
+            f["owner"], f["owner_note"] = s["owner"], {k: s[k] for k in ("reason", "by") if s.get(k)}
+        if s and (s.get("status") or not s.get("owner")):
             try:
                 until = dt.date.fromisoformat(str(s.get("until", "")))
             except ValueError:
@@ -138,13 +146,20 @@ def delta(before: list[dict], after: list[dict]) -> dict[str, list[dict]]:
             "open": [f for f in after if ids(f) & b_ids]}
 
 
-def suppress(project: Path, fid: str, status: str, reason: str, by: str, until: str) -> None:
-    if status not in STATUSES:
+def suppress(project: Path, fid: str, status: str, reason: str, by: str, until: str, owner: str = "") -> None:
+    """One exception: a status with a date, or an owner (the finding stays open), or both; replaces the id's record."""
+    if not status and not owner:
+        raise ValueError("--status or --owner needed")
+    if status and status not in STATUSES:
         raise ValueError(f"status {status} — one of {', '.join(STATUSES)}")
-    dt.date.fromisoformat(until)
+    if owner and owner not in OWNERS:
+        raise ValueError(f"owner {owner} — one of {', '.join(OWNERS)}")
+    if status:
+        dt.date.fromisoformat(until)
     path = project / SUPPRESSIONS
     items = [s for s in suppressions(project) if s.get("id") != fid]
-    items.append({"id": fid, "status": status, "reason": reason, "by": by, "until": until})
+    items.append({"id": fid, **({"status": status, "until": until} if status else {}), **({"owner": owner} if owner else {}),
+                  "reason": reason, "by": by})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"suppressions": items}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -161,10 +176,11 @@ def main() -> int:
     s = sub.add_parser("suppress")
     s.add_argument("project")
     s.add_argument("--id", required=True)
-    s.add_argument("--status", required=True)
+    s.add_argument("--status", default="")
+    s.add_argument("--owner", default="")
     s.add_argument("--reason", required=True)
     s.add_argument("--by", required=True)
-    s.add_argument("--until", required=True)
+    s.add_argument("--until", default="")
     o = ap.parse_args()
     try:
         return run(o)
@@ -181,8 +197,9 @@ def run(o) -> int:
         for k in ("new", "fixed", "open"):
             print(f"{k}: {len(res[k])}" + "".join(f"\n  {f['id']} {f['tag']} {f.get('file') or f.get('key')}" for f in res[k][:20]))
     else:
-        suppress(Path(o.project), o.id, o.status, o.reason, o.by, o.until)
-        print(f"suppressed {o.id} until {o.until} ({o.status})")
+        suppress(Path(o.project), o.id, o.status, o.reason, o.by, o.until, o.owner)
+        print(f"{o.id}: " + ", ".join(x for x in (f"{o.status} until {o.until}" if o.status else "",
+                                                  f"owner {o.owner}" if o.owner else "") if x))
     return 0
 
 

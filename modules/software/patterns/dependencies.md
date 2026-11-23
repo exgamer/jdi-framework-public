@@ -9,12 +9,13 @@ Libraries, packages, SDKs and modules of any development — server, client, mob
 - First the standard library, then a dependency the project already has, then own code of a few lines. A new dependency — only when these do not fit.
 - A new dependency is the user's decision before code (`approaches/process/planning.md`, «Approval before code», «New technology»); the add command is a stop that asks for "yes".
 - One library per job: no second HTTP client, date library, logger or test framework next to the one the project uses.
+- A direct dependency nothing uses any more — removed with the lockfile update (`dependency-unused`).
 
 ## <a id="check"></a>Check before adding
 
 - Maintained: recent releases, issues answered, not archived.
 - No known vulnerabilities in the chosen version (the ecosystem's audit tool).
-- <a id="license"></a>License compatible with the project. A strong copyleft license (GPL, AGPL, SSPL) in a closed product — a question to the user (`dependency-license-copyleft`, checked by `tools/deps/licenses.py`). A weak copyleft one (LGPL, MPL) — check its linking and modification terms; no tag.
+- <a id="license"></a>License compatible with the project. A strong copyleft license (GPL, AGPL, SSPL, EUPL… — `../licenses.json`) in a closed product — a question to the user (`dependency-license-copyleft`, checked by `tools/deps/licenses.py`). A weak copyleft one (LGPL, MPL) — check its linking and modification terms; no tag.
 - The exact name, copied from the official source: a near-name of a popular package is a typosquatting risk.
 - Weight: what it pulls in transitively; in a client bundle or an app package — its size.
 - Violation — tag `dependency-risk`; a strong copyleft license — `dependency-license-copyleft`.

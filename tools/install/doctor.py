@@ -44,6 +44,40 @@ def os_key() -> str:
     return os.environ.get("JDI_OS") or {"Darwin": "macos", "Linux": "linux"}.get(platform.system(), "")
 
 
+_MANAGED = []
+
+
+def pip_managed() -> bool:
+    """`python3` on PATH is externally managed (PEP 668: Homebrew, Debian) — a plain `pip install` is refused."""
+    if not _MANAGED:
+        probe = ("import os, sys, sysconfig; "
+                 "print(os.path.exists(os.path.join(sysconfig.get_path('stdlib'), 'EXTERNALLY-MANAGED')), "
+                 "sys.prefix != sys.base_prefix)")
+        try:
+            out = subprocess.run(["python3", "-c", probe], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        _MANAGED.append(managed_from(out))
+    return _MANAGED[0]
+
+
+def managed_from(probe_out: str) -> bool:
+    """The probe's «<marker> <venv>»: the marker counts outside a venv only — pip in a venv ignores it and refuses `--user`."""
+    return probe_out.split() == ["True", "False"]
+
+
+PIP = "python3 -m pip install "
+PIP_MANAGED_NOTE = "Python is externally managed (PEP 668): pip installs into the user's folder; or use a venv"
+
+
+def install_cmd(t, managed=None) -> str:
+    """Install command of tool `t` for this OS; `python3 -m pip install` under PEP 668 — with `--user --break-system-packages`."""
+    cmd = t.get("install", {}).get(os_key(), "")
+    if PIP in cmd and (pip_managed() if managed is None else managed):
+        cmd = cmd.replace(PIP, PIP + "--user --break-system-packages ")
+    return cmd
+
+
 def tools_of(path: Path) -> list:
     try:
         return json.loads(path.read_text(encoding="utf-8")).get("tools", [])
@@ -118,12 +152,12 @@ def rows(names, allm, maintainer=False) -> list:
 
 
 def hint(r) -> str:
-    t, osk = r["tool"], os_key()
+    t = r["tool"]
     if r["state"] == "not ready":
         return f"fix: {t['ready'].get('fix', '')}"
-    cmd = t.get("install", {}).get(osk)
+    cmd = install_cmd(t)
     if cmd:
-        return f"install: {cmd}"
+        return f"install: {cmd}" + (f" ({PIP_MANAGED_NOTE})" if PIP + "--user" in cmd else "")
     url = t.get("install", {}).get("url")
     return f"install by hand: {url}" if url else "install by hand"
 
@@ -146,10 +180,9 @@ def failing(rs) -> list:
 
 def fix(rs, ask=None, say=print):
     """Install missing/old tools that have a command for this OS: `ask(question) -> bool`; None — print commands only."""
-    osk = os_key()
     for r in rs:
         t = r["tool"]
-        cmd = t.get("install", {}).get(osk)
+        cmd = install_cmd(t)
         if r["state"] not in ("missing", "old") or not cmd:
             continue
         if ask is None:
