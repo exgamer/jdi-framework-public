@@ -1,0 +1,12 @@
+{
+  "about": "Jira stops (core/contract.md, «Stops before action»): a write to Jira is visible to the team and sends notifications.",
+  "rules": [
+    {
+      "id": "jira-write",
+      "tool": "Bash",
+      "command": "\\b(?:curl|wget|https?|http)\\b(?=.*?/rest/(?:api|agile)/)(?!.*?/search(?:/jql|/approximate-count)?\\b)(?=.*?(?:(?:-X|--request)[\\s=]*['\"]?(?:POST|PUT|PATCH|DELETE)\\b|\\s(?:-d|--data|--data-raw|--data-binary|--data-urlencode|-F|--form|--json|--post-data|--post-file)\\b|--method=(?:POST|PUT|PATCH|DELETE)\\b|\\s(?:POST|PUT|PATCH|DELETE)\\s))",
+      "decision": "ask",
+      "reason": "A write to Jira (comment, field edit, transition, assignment, issue creation) is visible to the team and notifies people — only on the user's «yes» for this action (modules/jira/api.md, «Writes»)."
+    }
+  ]
+}

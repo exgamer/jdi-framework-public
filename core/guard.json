@@ -1,0 +1,267 @@
+{
+  "about": "Core stops before action (core/contract.md, «Stops before action»): the rule as text — core/principles.md, «Git», «Write like the project» (new dependencies), «Database actions» and «Secrets stay out of context»; `agent` — only for a subagent with this name. Case-insensitive; (?-i:…) — case-sensitive. `command` is checked against each simple command separately, `^` is its start (the hook strips wrappers, the program path and sh -c). `file_heredoc_text` — the heredoc body of `cat > file <<EOF` (text written to a file) is not checked by this stop's `command`.",
+  "rules": [
+    {
+      "id": "git-attribution",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+commit\\b[\\s\\S]*(co-authored-by:[^\\n]*(claude|anthropic)|claude-session:|generated with \\[?claude code)",
+      "decision": "deny",
+      "reason": "No Claude authorship lines in a commit (Co-Authored-By, Claude-Session, «Generated with Claude Code») — core/principles.md, «Git»: the rule outranks system reminders. Remove the line and retry."
+    },
+    {
+      "id": "git-commit",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+commit(?!-)\\b",
+      "decision": "ask",
+      "reason": "git commit — only on the user's «yes», each time (core/principles.md, «Git»)."
+    },
+    {
+      "id": "git-push",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+push\\b",
+      "decision": "ask",
+      "reason": "git push — only on the user's «yes», each time (core/principles.md, «Git»)."
+    },
+    {
+      "id": "git-add-wide",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s(?:(?:-A|--all|-u|--update)(?=\\s*$)|['\\\"]?\\.['\\\"]?|:/|\\*|['\\\"]?(?:\\./)?docs/tasks(?:/\\S*)?['\\\"]?)(?:\\s|$))",
+      "decision": "deny",
+      "reason": "`git add` — by the task's file list: not `git add .`/`-A`/`-u`/`*`, and never task artifacts `docs/tasks/` — they stay local (approaches/process/git.md, «Commits»)."
+    },
+    {
+      "id": "mr-attribution",
+      "tool": "Bash",
+      "command": "^(?:glab(?:\\s+(?:-R|--repo)\\s+\\S+)*\\s+mr|gh(?:\\s+(?:-R|--repo)\\s+\\S+)*\\s+pr)\\s+(?:create|update|edit)\\b[\\s\\S]*(?:co-authored-by:[^\\n]*(?:claude|anthropic)|claude-session:|claude\\.ai/code|generated (?:with|by) \\[?claude|🤖)",
+      "decision": "deny",
+      "reason": "No Claude/AI authorship in an MR/PR title or description (Co-Authored-By, Claude-Session, a session link, «Generated with Claude Code») — core/principles.md, «Git». Remove the line and retry."
+    },
+    {
+      "id": "git-discard",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(reset\\b.*--hard|clean\\b.*(\\s-\\w*f|--force)|checkout\\b.*(\\s--(\\s|$)|\\s\\.(\\s|$)|\\s(-f|--force)\\b)|restore\\s|switch\\b.*(--discard-changes|\\s-f\\b|--force)|stash(?!\\s+(list|show)\\b)\\b|branch\\b.*((?-i:\\s-D)\\b|(--delete|(?-i:\\s-d\\b)).*(--force|\\s-f\\b)|(--force|\\s-f\\b).*(--delete|(?-i:\\s-d\\b))))",
+      "decision": "ask",
+      "reason": "The git command may lose uncommitted work or a branch (reset --hard, clean -f, checkout -- / . / -f, restore, switch -f / --discard-changes, stash, branch -D) — only on the user's «yes»."
+    },
+    {
+      "id": "db-schema",
+      "tool": "Bash",
+      "command": "^(?!(?:\\w+=\\S*\\s+)*python3?\\s+-\\s*['\"]?<<[\\s\\S]*?(?:write_text\\(|\\.write\\(|open\\([^)]*['\"]w['\"])(?![\\s\\S]*?(?:\\.execute\\(|cursor\\(|connect\\(|psycopg|sqlite3\\.|pymysql|DB::|\\bpsql\\b)))(?!(?:\\w+=\\S*\\s+)*(?:(?:timeout\\s+\\S+|xargs(?:\\s+-\\S+)*|env|command|nice(?:\\s+-n\\s+\\d+)?|time)\\s+)*(?:grep|egrep|fgrep|rg|ag|git|gh|glab|cat|head|tail|less|more|wc|sed|awk|find|ls|echo|printf|diff|jq)\\b)[\\s\\S]*?(?:\\b(?:drop|truncate|alter|create)\\s+(?:table|index|database|schema|view|sequence|type|extension|materialized)\\b|\\btruncate\\s+(?:table\\s+)?[\\w.\"`]|\\bdelete\\s+from\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!where\\b|returning\\b)\\w+)?\\s*(?:;|\"|'|\\)|$|\\n|returning\\b)|\\bdelete\\s+from\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!where\\b)\\w+)?\\s+where\\b(?!\\s+(?:[\\w\"`]+\\.)?[\"`]?id[\"`]?\\s*(?:=\\s*[\\d'\"$:?][\\w'\"$:?-]*|in\\s*\\(\\s*[\\d'\"$:?][\\w'\"$:?,\\s-]*\\))\\s*(?:;|$|\\n|limit\\b|returning\\b|\"|'|\\)))|\\bupdate\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!set\\b)\\w+)?\\s+set\\b(?![\\s\\S]*\\bwhere\\b)|\\bupdate\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!set\\b)\\w+)?\\s+set\\b[^;]*?\\bwhere\\b(?!\\s+(?:[\\w\"`]+\\.)?[\"`]?id[\"`]?\\s*(?:=\\s*[\\d'\"$:?][\\w'\"$:?-]*|in\\s*\\(\\s*[\\d'\"$:?][\\w'\"$:?,\\s-]*\\))\\s*(?:;|$|\\n|limit\\b|returning\\b|\"|'|\\))))|\\b(?:dropdb|createdb|pg_restore)\\b",
+      "decision": "ask",
+      "reason": "DB schema or mass change (DDL, TRUNCATE, DELETE/UPDATE without a condition or by a condition other than the row key `id`, dump restore) — in any command that runs it (a DB client, `artisan tinker`, a script, `docker exec`), only on the user's «yes», each time (core/principles.md, «Database actions»)."
+    },
+    {
+      "id": "db-sql",
+      "tool": "Sql",
+      "query": "(?:\\b(?:drop|truncate|alter|create)\\s+(?:table|index|database|schema|view|sequence|type|extension|materialized)\\b|\\btruncate\\s+(?:table\\s+)?[\\w.\"`]|\\bdelete\\s+from\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!where\\b|returning\\b)\\w+)?\\s*(?:;|\"|'|\\)|$|\\n|returning\\b)|\\bdelete\\s+from\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!where\\b)\\w+)?\\s+where\\b(?!\\s+(?:[\\w\"`]+\\.)?[\"`]?id[\"`]?\\s*(?:=\\s*[\\d'\"$:?][\\w'\"$:?-]*|in\\s*\\(\\s*[\\d'\"$:?][\\w'\"$:?,\\s-]*\\))\\s*(?:;|$|\\n|limit\\b|returning\\b|\"|'|\\)))|\\bupdate\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!set\\b)\\w+)?\\s+set\\b(?![\\s\\S]*\\bwhere\\b)|\\bupdate\\s+[\\w.\"`]+(?:\\s+(?:as\\s+)?(?!set\\b)\\w+)?\\s+set\\b[^;]*?\\bwhere\\b(?!\\s+(?:[\\w\"`]+\\.)?[\"`]?id[\"`]?\\s*(?:=\\s*[\\d'\"$:?][\\w'\"$:?-]*|in\\s*\\(\\s*[\\d'\"$:?][\\w'\"$:?,\\s-]*\\))\\s*(?:;|$|\\n|limit\\b|returning\\b|\"|'|\\))))",
+      "decision": "ask",
+      "reason": "DB schema or mass change (DDL, TRUNCATE, DELETE/UPDATE without a condition or by a condition other than the row key `id`, dump restore) — in any command that runs it (a DB client, `artisan tinker`, a script, `docker exec`), only on the user's «yes», each time (core/principles.md, «Database actions»)."
+    },
+    {
+      "id": "db-select-all",
+      "tool": "Bash",
+      "command": "^(?!(?:\\w+=\\S*\\s+)*python3?\\s+-\\s*['\"]?<<[\\s\\S]*?(?:write_text\\(|\\.write\\(|open\\([^)]*['\"]w['\"])(?![\\s\\S]*?(?:\\.execute\\(|cursor\\(|connect\\(|psycopg|sqlite3\\.|pymysql|DB::|\\bpsql\\b)))(?!(?:\\w+=\\S*\\s+)*(?:(?:timeout\\s+\\S+|xargs(?:\\s+-\\S+)*|env|command|nice(?:\\s+-n\\s+\\d+)?|time)\\s+)*(?:grep|egrep|fgrep|rg|ag|git|gh|glab|cat|head|tail|less|more|wc|sed|awk|find|ls|echo|printf|diff|jq)\\b)[\\s\\S]*?\\bselect\\s+(?:distinct\\s+)?(?:[\\w\"`]+\\.)?\\*\\s*(?:,[^;]*?)?\\s+from\\s+[\\w.\"`]+(?![^;]*?\\blimit\\s+\\d)(?![^;]*?\\bwhere\\s+(?:[\\w\"`]+\\.)?[\"`]?id[\"`]?\\s*=\\s*[\\d'\"$:?][\\w'\"$:?-]*\\s*(?:;|$|\\n|\"|'|\\)))",
+      "decision": "ask",
+      "reason": "Reading whole rows (`SELECT *` without `LIMIT`) brings people's data into the model context — only the needed non-personal columns and a LIMIT, or «yes» if this is the agent's own test container (core/principles.md, «live-data»)."
+    },
+    {
+      "id": "db-select-all-sql",
+      "tool": "Sql",
+      "query": "\\bselect\\s+(?:distinct\\s+)?(?:[\\w\"`]+\\.)?\\*\\s*(?:,[^;]*?)?\\s+from\\s+[\\w.\"`]+(?![^;]*?\\blimit\\s+\\d)(?![^;]*?\\bwhere\\s+(?:[\\w\"`]+\\.)?[\"`]?id[\"`]?\\s*=\\s*[\\d'\"$:?][\\w'\"$:?-]*\\s*(?:;|$|\\n|\"|'|\\)))",
+      "decision": "ask",
+      "reason": "Reading whole rows (`SELECT *` without `LIMIT`) brings people's data into the model context — only the needed non-personal columns and a LIMIT, or «yes» if this is the agent's own test container (core/principles.md, «live-data»)."
+    },
+    {
+      "id": "db-volume",
+      "tool": "Bash",
+      "command": "^docker(?:\\s+(?:--(?:context|host|config|log-level)|-[cHl])\\s+\\S+|\\s+--[\\w-]+=\\S+)*\\s+(compose\\b.*\\sdown\\b.*\\s(-v|--volumes)\\b|volume\\s+(rm|prune)\\b|system\\s+prune\\b.*--volumes)|^docker-compose\\b.*\\sdown\\b.*\\s(-v|--volumes)\\b",
+      "decision": "ask",
+      "reason": "Removing container volumes — DB data will be lost (core/principles.md, «Database actions»): only on the user's «yes»."
+    },
+    {
+      "id": "git-merge-rebase",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(merge|rebase|cherry-pick|am|pull(?![\\s\\S]*\\s--ff-only\\b))(?![\\w-])(?!\\s+--(abort|quit)\\b)",
+      "decision": "ask",
+      "reason": "git merge / rebase / cherry-pick / am / pull change branch history — only on the user's «yes», each time; an «ok» to a list of commands is not permission for each (core/principles.md, «Git»)."
+    },
+    {
+      "id": "dependency-add",
+      "tool": "Bash",
+      "command": "^(?:(?:php\\s+(?:-\\S+\\s+)*)?composer(?:\\.phar)?\\s+(?:-\\S+\\s+)*(?:require|req)\\b|go\\s+get\\b|(?:npm|bun)\\s+(?:-\\S+\\s+)*(?:install|i|in|isntall|add)\\s+(?:-\\S+\\s+)*[^-\\s]|yarn\\s+(?:-\\S+\\s+)*(?:global\\s+)?add\\b|pnpm\\s+(?:-\\S+\\s+)*(?:add\\b|(?:install|i)\\s+(?:-\\S+\\s+)*[^-\\s])|(?:python3?\\s+-m\\s+)?pip3?\\s+install(?![\\s\\S]*\\s(?:-r|--requirement|-c|--constraint|-e|--editable)(?:\\s|=))(?:\\s+-\\S+)*\\s+(?!\\.(?:\\s|$))[^-\\s]|(?:uv|poetry)\\s+add\\b|cargo\\s+add\\b)",
+      "decision": "ask",
+      "reason": "Adding a dependency (composer require, go get, npm/yarn/pnpm/bun add or install <package>, pip install <package>, uv/poetry/cargo add) — a new library needs approval before code (core/principles.md, «Write like the project»): only on the user's «yes». Restoring from the lock file (composer install, npm install, npm ci, pip install -r) is not stopped."
+    },
+    {
+      "id": "wide-test-run",
+      "tool": "Bash",
+      "line": "^(?![\\s\\S]*\\bselfcheck\\.py\\s+run\\b)(?=[\\s\\S]*?(?:(?:^|[\\s;&|(]|\\b(?:sh|bash|zsh)\\s+-c\\s+['\"])go\\s+test\\b(?![^;&|\\n]*\\s-run[\\s=])[^;&|\\n]*?\\s\\./\\.\\.\\.(?=[\\s;&|)'\"]|$)|(?:^|[;&|(\\n]\\s*|\\b(?:npx|exec|pnpm|yarn|bunx)\\s+(?:--\\s+)?)(?:\\S*/)?(?:vitest(?:\\s+run)?|playwright\\s+test)(?:\\s+(?:--?[\\w-]+(?:=\\S+)?|\\d*>>?&?\\s*\\S+))*\\s*(?=[;&|)\\n]|$)))",
+      "decision": "deny",
+      "reason": "A wide test run outside the check gate (`go test ./...`, `vitest run` or `playwright test` without files) takes every core: with several agents or `/jdi-parallel` stages the machine stalls. Check through the gate (`selfcheck.py <project> --task KEY --base REV --files …` — the affected only) or run the command through `python3 .jdi/framework/tools/selfcheck/selfcheck.py run -- <command>` (a machine slot, nice, workers capped to DF_CPUS); a narrow run — a package, test files, `-run Name` — is free (approaches/process/self-check.md, check runs)."
+    },
+    {
+      "id": "pipe-exit-code",
+      "tool": "Bash",
+      "line": "^(?![\\s\\S]*(?:pipefail|PIPESTATUS))(?:[\\s\\S]*[;&|(\\n])?\\s*(?:(?:time|nice|sudo|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:(?:docker|podman|docker-compose)\\b(?:(?!\\b(?:find|ls|grep|rg|cat|echo|wc|stat|test)\\s)[^|;&\\n])*?\\s|(?:php|python3?|sh|bash)\\s+(?:-\\S+\\s+)*)?(?:\\S*/)?(?:go\\s+(?:test|build|vet)|make|npm\\s+(?:test|run)|pnpm|yarn|composer(?:\\.phar)?|phpunit|pest|phpstan|psalm|pytest|golangci-lint|selfcheck\\.py|lint\\.py|artisan\\s+test)(?![.\\w-])(?:>&|[^|;&\\n])*\\|(?!\\|)\\s*(?:tail|head|grep)\\b",
+      "decision": "deny",
+      "reason": "A check piped into tail/head/grep returns their exit code, not the check's: a red run looks green. Prefix `set -o pipefail;` or write the output to a file and use the command's own code (core/principles.md, «Honest result»)."
+    },
+    {
+      "id": "zsh-word-split",
+      "tool": "Bash",
+      "shell": "^zsh$",
+      "line": "^(?![\\s\\S]*\\b(?:ba|da)?sh\\s+(?:-\\w+\\s+)*(?:-\\w*c\\b|<<|-s\\b))(?![\\s\\S]*(?:\\bemulate\\s+(?:-\\w+\\s+)*k?sh\\b|sh_?word_?split))(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:set\\s+--|for\\s+\\w+\\s+in)\\s+\\$\\{?(\\w+)\\}?(?=\\s*(?:[;&|)\\n]|$)))(?![\\s\\S]*\\b\\1=\\()",
+      "decision": "deny",
+      "reason": "zsh does not split an unquoted `$var` into words: `set -- $p` or `for x in $list` gets one word, and the commands after it (cd, git) run in the wrong place or not at all. List the arguments separately, use an array (`a=(x y)`, `\"${a[@]}\"`) or `${=var}`, or run the script with `bash -c` (approaches/process/role-chain.md, «A file list in a command»)."
+    },
+    {
+      "id": "secret-files",
+      "tool": "Bash",
+      "command": "^(?!(?:(?:ls|stat|test|chmod|chown)\\b|grep\\s+(?:-\\S+\\s+)*(?-i:-[a-zA-Z]*[cql][a-zA-Z]*)\\s|'?\\['?\\s|(?:\\.|source)\\s|cut\\s(?=[^|;&]*-d\\s*['\\\"]?=)(?=[^|;&]*-f\\s*1(?![\\d,-]))|sed\\s+(?:-\\S+\\s+)*['\\\"]?s([/#|])=\\.\\*\\1|sed\\s+(?:-\\S+\\s+)*(?:-i\\b|--in-place\\b)|sed\\s[^|;&]*\\s'?>>?'?\\s*'?[^\\s']*\\.env[\\w.-]*'?(?:\\s+'?2>(?:&1|/dev/null)'?)*\\s*$|cp\\s+(?:-\\S+\\s+)*(?:\\S+\\s+)+[^\\s']*\\.env[\\w.-]*\\s*$))\\S+[\\s\\S]*?(?:^|[\\s/'\\\"=:<>])(?:(?<!--env-file\\s)(?<!--env-file=)\\.env(?:\\.(?!example\\b|dist\\b|sample\\b)[\\w.-]+)?|[\\w-]+\\.env|[\\w-][\\w.-]*\\.(?:pem|key|p12|pfx)|id_rsa\\w*|id_ed25519\\w*|\\.netrc|\\.pgpass|\\.git-credentials|auth\\.json|credentials[\\w.-]*\\.json)(?=$|[\\s'\\\">;|])",
+      "decision": "ask",
+      "reason": "The command reads or copies a secrets file (.env except .env.example/.dist/.sample, keys, credentials, auth.json): what is read goes to an external model — only on the user's «yes» (core/principles.md, «Secrets stay out of context»). Not asked: loading it into the environment (`. ./.env.test`, `source`, `--env-file`), names only (`cut -d= -f1`, `sed 's/=.*/…/'`), a copy into another secrets file (`cp a/.env.test b/.env.test`, `sed '…' a/.env.test > b/.env.test`, `sed -i`), `chmod`, `grep -c`/`-q`/`-l`, text written by `cat > file <<EOF`.",
+      "file_heredoc_text": true
+    },
+    {
+      "id": "secret-files-print",
+      "tool": "Bash",
+      "line": "^(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:\\.|source)\\s+['\\\"]?[^\\s'\\\";&|]*(?:\\.env|[\\w-]\\.env)(?!\\.(?:example|dist|sample)\\b)[^\\s'\\\";&|]*)(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:(?:echo|printf)\\b[^;&|\\n]*\\$\\{?[A-Za-z_]|printenv\\b|env\\s*(?:$|[;&|)])|(?:declare|export|typeset)\\s+-p\\b|set\\s*(?:$|[;&|)])))",
+      "decision": "ask",
+      "reason": "A secrets file is loaded into the shell and the same command prints variables (echo/printf of a `$VAR`, env, printenv, set, declare -p): the values reach the context — only on the user's «yes»; check a variable without its value: `[ -n \"$X\" ] && echo X set` (core/principles.md, «Secrets stay out of context»)."
+    },
+    {
+      "id": "network-upload",
+      "tool": "Bash",
+      "command": "^(?:(?:curl|wget)\\b(?![\\s\\S]*\\s'?https?://(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|host\\.docker\\.internal|\\[::1\\])(?:[:/'\\s]|$))[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*[dFT])|--data[\\w-]*|--json|--form[\\w-]*|--upload-file|--post-data|--post-file|--body-data|--body-file)(?:\\s|=|$|@|'|\\\")|(?:scp|sftp|socat)\\b|(?:nc|ncat)\\b(?![\\s\\S]*\\s-\\w*z)|rsync\\b[\\s\\S]*\\s[\\w.@-]+:)",
+      "decision": "ask",
+      "reason": "Sending data or a file outside (curl/wget with a body, scp, rsync to a host, nc) — only on the user's «yes»: this is how secrets and personal data leave the project (core/principles.md, «Secrets stay out of context»)."
+    },
+    {
+      "id": "review-edit",
+      "tool": "Edit",
+      "agent": "^jdi-review$",
+      "path": "^(?!docs/tasks/[^/]+/(?:[^/]+/)?review(?:-design)?\\.md$|/)",
+      "decision": "deny",
+      "reason": "The only project files this role writes are docs/tasks/<key>/review.md, review-design.md (UI design review) and <key>/<sub>/review.md of a subtask; temp files — outside the project (approaches/process/subagent.md)."
+    },
+    {
+      "id": "factcheck-edit",
+      "tool": "Edit",
+      "agent": "^jdi-factcheck$",
+      "path": "^(?!docs/tasks/[^/]+/factcheck\\.md$|/)",
+      "decision": "deny",
+      "reason": "The only project file this role writes is docs/tasks/<key>/factcheck.md; temp files — outside the project (approaches/process/subagent.md)."
+    },
+    {
+      "id": "critic-edit",
+      "tool": "Edit",
+      "agent": "^jdi-critic$",
+      "path": "^(?!docs/tasks/[^/]+/critique\\.md$|/)",
+      "decision": "deny",
+      "reason": "The only project file this role writes is docs/tasks/<key>/critique.md; temp files — outside the project (approaches/process/subagent.md)."
+    },
+    {
+      "id": "security-edit",
+      "tool": "Edit",
+      "agent": "^jdi-security$",
+      "path": "^(?!docs/tasks/[^/]+/(?:threats|plan)\\.md$|/)",
+      "decision": "deny",
+      "reason": "The security engineer writes only docs/tasks/<key>/threats.md and the measures in plan.md; temp files — outside the project (approaches/process/subagent.md)."
+    },
+    {
+      "id": "subagent-git-write",
+      "tool": "Bash",
+      "agent": "^jdi-",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(?:add|commit|push|checkout|switch|restore|reset|stash(?!\\s+(?:list|show)\\b)|rm|mv|clean(?![\\s\\S]*\\s(?:-\\w*n|--dry-run)\\b)|merge|rebase|cherry-pick|revert|apply|am|pull)\\b",
+      "decision": "deny",
+      "reason": "A subagent's git is read only (status, diff, log, show): agents share one working tree, and a write to the index, tree or history breaks the others' work. Revert your own edit with Edit/Write; commit and push — a question to the orchestrator (approaches/process/subagent.md)."
+    },
+    {
+      "id": "reviewer-write-cmd",
+      "tool": "Bash",
+      "agent": "^jdi-(review|security|factcheck|critic)$",
+      "command": "^(?:sed\\b[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[\\s\\S]*\\s(?-i:-[pn]?i)(?:\\s|\\.|$)|patch\\b(?![\\s\\S]*--dry-run)|(?:rm|rmdir|unlink)\\b[\\s\\S]*\\s(?!-|'?/|'?\\$)\\S|find\\b[\\s\\S]*\\s-delete\\b|truncate\\b|(?:gofmt|goimports)\\b[\\s\\S]*\\s-w\\b|(?:php-cs-fixer|pint|phpcbf|rector)\\b(?![\\s\\S]*--(?:dry-run|test)\\b)|[\\s\\S]*\\s--fix\\b|composer\\s+(?:install|update|require|remove)\\b|go\\s+(?:mod\\s+(?:tidy(?![\\s\\S]*\\s-diff\\b)|vendor)|get|generate)\\b)",
+      "decision": "deny",
+      "reason": "Reviewer, security, fact-checker and critic do not change the project: the command writes to the project (sed -i, rm, patch, a formatter that writes, installing dependencies) — forbidden; the report goes only to docs/tasks/<key>/ (approaches/process/subagent.md)."
+    },
+    {
+      "id": "task-artifact-shell-write",
+      "tool": "Bash",
+      "agent": "^jdi-(?:code|qa|ux|ui)$",
+      "write": "^docs/tasks/.+\\.md$",
+      "decision": "deny",
+      "reason": "A task artifact (docs/tasks/**/*.md) is written by a shell command (`>`, `>>`, `tee`, a heredoc): use Edit/Write — a shell command can paste output into the artifact."
+    },
+    {
+      "id": "subagent-rules-log",
+      "tool": "Edit",
+      "agent": "^jdi-",
+      "path": "(?:^|/)rules-log\\.md$",
+      "decision": "deny",
+      "reason": "A subagent does not write rules-log.md: return the lines in the result (type, where, essence, proposal) — the orchestrator writes them (approaches/process/subagent.md, core/rules-evolution.md)."
+    },
+    {
+      "id": "subagent-plan-edit",
+      "tool": "Edit",
+      "agent": "^jdi-(?!architect$|security$)",
+      "path": "(?:^|/)docs/tasks/[^/]+/plan\\.md$",
+      "decision": "deny",
+      "reason": "plan.md is written by the architect (the security engineer — its measures) and the orchestrator (status, «Now»): return the change as a question (approaches/process/subagent.md)."
+    },
+    {
+      "id": "code-shell-write",
+      "tool": "Bash",
+      "agent": "^jdi-(?:code|qa)$",
+      "command": "^(?:(?:cat|printf|echo)\\b[^\\n]*?\\s'>>?'?|tee\\b(?:\\s+-\\S+)*|(?:sed\\b[^\\n]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[^\\n]*\\s(?-i:-[pn]?i))[^\\n]*)['\\\"]?\\s*['\\\"]?(?![/~$]|\\.\\./)[^\\s'\\\"<>|;&]+\\.(?:go|php|ts|tsx|js|jsx|vue|py|kt|java|swift|dart)['\\\"]?(?=\\s|$)",
+      "decision": "deny",
+      "reason": "Code is edited with Edit/Write, not a shell write (heredoc, `>`, `tee`, `sed -i`, `perl -i`): Edit fails on a wrong match and the harness tracks the file, a shell write corrupts it silently (approaches/process/subagent.md). Temp files — outside the project."
+    },
+    {
+      "id": "interpreter-file-write",
+      "tool": "Bash",
+      "agent": "^jdi-(?:code|qa|ux|ui)$",
+      "command": "^(?:(?:uv|poetry|pipenv)\\s+run\\s+)?(?:python[\\d.]*|node|nodejs|deno|bun|php|ruby)\\b[\\s\\S]*?(?:\\b(?:open|fopen)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\bPath\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents|File\\.write)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*[,)]|\\$?\\b(\\w+)[\\s'\"\\\\]*=[\\s'\"\\\\]*(?:(?:pathlib\\.)?Path\\([\\s'\"\\\\]*)?(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)?[\\s\\S]{0,4000}?(?:\\b\\1[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:open|fopen)\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents)[\\s'\"\\\\]*\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,))",
+      "decision": "deny",
+      "reason": "Code and task artifacts (docs/tasks/**/*.md) are edited with Edit/Write, not an inline interpreter script (`python3 - <<EOF`, `python3 -c`, `node -e`, `php -r` writing the file): Edit fails on a wrong match and the harness tracks the file, a script write corrupts it silently (approaches/process/subagent.md). Temp files — outside the project; a project generator script (`python3 scripts/gen.py`) — allowed."
+    },
+    {
+      "id": "task-artifact-inplace-edit",
+      "tool": "Bash",
+      "agent": "^jdi-(?:code|qa|ux|ui)$",
+      "command": "\\b(?:sed|perl)\\b[^|;&\\n]*\\s-[a-zA-Z]*i[a-zA-Z.]*(?:\\s|=|$)[^|;&\\n]*\\bdocs/tasks/[^\\s'\"|;&]+\\.md\\b",
+      "decision": "deny",
+      "reason": "A task artifact (docs/tasks/**/*.md) is edited in place by `sed -i`/`perl -i`: use Edit — a regex replace in place corrupts the artifact silently (approaches/process/subagent.md)."
+    },
+    {
+      "id": "review-network",
+      "tool": "Bash",
+      "agent": "^jdi-review$",
+      "command": "^(?:curl|wget|http|https|xh)\\b(?![\\s\\S]*\\s'?https?://(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|host\\.docker\\.internal|\\[::1\\])(?:[:/'\\s]|$))",
+      "decision": "deny",
+      "reason": "The reviewer makes no external HTTP requests: it reads code, artifacts and runs local tests only (agents/jdi-review.md)."
+    },
+    {
+      "id": "subagent-kill-wide",
+      "tool": "Bash",
+      "agent": "^jdi-",
+      "command": "^pkill\\b(?![^\\n]*\\s-P\\s+'?\\$\\$'?(?:\\s|$))|^killall\\b|^fuser\\b[^\\n]*\\s-\\w*k|^(?:builtin\\s+)?kill\\s+(?:(?:-[sn]|--signal)\\s+\\S+|-(?!-)\\S+)\\s+(?:--\\s+)?(?:\\S+\\s+)*?(?:'?-[\\d$]|'?0'?(?=\\s|$))|^(?:builtin\\s+)?kill\\s+--\\s+(?:\\S+\\s+)*?'?-[\\d$]|^(?:builtin\\s+)?kill\\s+(?:(?!-)\\S+\\s+)*?'?0'?(?=\\s|$)|^(?:python[\\d.]*|node|ruby|perl)\\b[\\s\\S]*?(?:\\bos\\.killpg\\s*\\(|\\b(?:os|process)\\.kill\\s*\\(\\s*(?:-|0\\s*,)|\\bprocess_iter\\b|\\bpgrep\\b[\\s\\S]*\\b(?:os|process)\\.kill\\b|\\b(?:os|process)\\.kill\\b[\\s\\S]*\\bpgrep\\b)",
+      "line": "\\bkill\\b[^\\n;&|]*?\\\\?(?:\\$\\(|`)\\s*(?:\\S*/)?(?:pgrep|pidof|lsof|ps|fuser|pkill)\\b(?![^)`\\n]*\\s-P\\s+\\\\?'?\\$\\$)|(?:^|[;&(\\n]\\s*|(?<!-P \\$\\$ )(?<!-P \\$\\$)\\|\\s*)(?:\\S*/)?xargs(?:\\s+(?:-[IdEeLlnPs]\\s*(?:'[^']*'|\\\"[^\\\"]*\\\"|(?!p?kill\\b)\\S+)|--[\\w-]+(?:=\\S+)?|-[a-zA-Z0-9]+))*\\s+(?:\\S*/)?p?kill\\b|\\b(?:pgrep|pidof|lsof|ps)\\b(?![^|\\n]*\\s-P\\s+\\$\\$)[^\\n;&|]*\\|\\s*while\\b[\\s\\S]*?\\bkill\\b|\\bfor\\s+\\w+\\s+in\\s+[\\\"']?(?:\\$\\(|`)\\s*(?:\\S*/)?(?:pgrep|pidof|lsof|ps)\\b(?![^)`\\n]*\\s-P\\s+\\\\?'?\\$\\$)[\\s\\S]*?\\bkill\\b|\\b(\\w+)=[\\\"']?(?:\\$\\(|`)\\s*(?:\\S*/)?(?:pgrep|pidof|lsof|ps)\\b(?![^)`\\n]*\\s-P\\s+\\\\?'?\\$\\$)[\\s\\S]*?\\bkill\\b[^\\n;&|]*\\$\\{?\\1\\b",
+      "decision": "deny",
+      "reason": "A role stops only its own processes: `pkill`/`killall`/`fuser -k`, `kill` of pids from `pgrep`/`pidof`/`lsof`/`ps` (substitution, variable, loop, `xargs kill`), `kill 0`/`-1`/`-<pgid>` (a group — also your own `setsid` one: not checkable) and `os.kill`/`os.killpg` of a group in a script also hit check runs, servers and tests of other `/jdi-parallel` stages, agents and the user on this machine. Stop your own: `kill <pid>` you started (`$!`, `%1`, a saved pid; your group — `kill <leader pid>`), your children — `pkill -P $$`; a hung `selfcheck.py` part is killed by its own limit (DF_PART_TIMEOUT / `selfcheck.part_timeout`) — wait; a foreign or unclear process — a question to the orchestrator (approaches/process/subagent.md)."
+    },
+    {
+      "id": "parallel-files-edit",
+      "tool": "Edit",
+      "path": "(?:^|^/.*/)docs/parallel/[^/]+/(?:decisions\\.md|questions/[^/]+\\.md)$|^/.*/docs/parallel/[^/]+/program\\.md$",
+      "decision": "deny",
+      "reason": "Only `parallel.py <cmd>` writes a /jdi-parallel program's decisions.md, questions/ and another copy's program.md (approaches/process/parallel.md)."
+    },
+    {
+      "id": "parallel-files-cmd",
+      "tool": "Bash",
+      "command": "^(?:sed\\b[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[\\s\\S]*\\s(?-i:-[pn]?i)(?:\\s|\\.|$))[\\s\\S]*docs/parallel/[^/\\s'\\\"]+/(?:decisions\\.md|questions/[^/\\s'\\\"]+\\.md)(?=$|[\\s'\\\"])",
+      "decision": "deny",
+      "reason": "Only `parallel.py <cmd>` writes a /jdi-parallel program's decisions.md, questions/ and another copy's program.md (approaches/process/parallel.md)."
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+# Mechanical rules of the example: each rule below mirrors a checklist rule,
+# enabled only after checking that it catches a known violation and is quiet on the example.
+# Built by the framework's tools/lint/lint.py (lint.py go <project> --render); edit the generator, not this file.
+version: "2"
+
+run:
+  tests: true
+  relative-path-mode: gomod
+  build-tags: [integration]
+
+linters:
+  default: none
+  enable:
+    - containedctx # ctx is not stored in a struct
+    - depguard # layers and domain boundaries
+    - errcheck # an error is not ignored, including via _
+    - errorlint # sentinel errors — errors.Is/As, wrap — %w
+    - exhaustive # a switch on an enum covers every value
+    - forbidigo # forbidden calls
+    - goconst # a string literal repeated in an entry point package — a constant in enum.go
+    - gosec # secrets in code, SQL and command injection, path from input
+    - nestif # block depth
+    - nlreturn # blank line before return/continue/break (core/style.md, «Code form»)
+    - revive # ctx first, no else after return, ID in names
+    - staticcheck # deprecated API, ctx key of a built-in type
+  settings:
+    depguard:
+      rules:
+        domain-no-infra:
+          files:
+            - "**/internal/domains/**"
+            - "!$test" # the rule is about package code, the checklist does not restrict tests
+          deny:
+            - pkg: "example.com/parking-service/internal/infrastructure"
+              desc: "the domain does not know infrastructure — port in the domain, adapter in infrastructure"
+            - pkg: "example.com/parking-service/internal/entrypoints"
+              desc: "the domain does not know entry points"
+            - pkg: "example.com/parking-service/internal/workflows"
+              desc: "the domain does not call workflows"
+            - pkg: "example.com/parking-service/internal/app"
+              desc: "the domain does not know the assembly"
+            - pkg: "gorm.io"
+              desc: "domain without storage clients — queries in infrastructure"
+            - pkg: "database/sql"
+              desc: "domain without storage clients — queries in infrastructure"
+            - pkg: "github.com/jackc/pgx"
+              desc: "domain without storage clients — queries in infrastructure"
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "domain without storage clients — queries in infrastructure"
+            - pkg: "github.com/redis/go-redis"
+              desc: "domain without storage clients — queries in infrastructure"
+            - pkg: "github.com/go-redis/redis"
+              desc: "domain without storage clients — queries in infrastructure"
+            - pkg: "net/http"
+              desc: "domain without HTTP"
+        # Project domains do not import each other — a rule per domain (domain list — internal/domains/*)
+        billing-no-other-domains:
+          files:
+            - "**/internal/domains/billing/**"
+            - "!$test"
+          deny:
+            - pkg: "example.com/parking-service/internal/domains/identity"
+              desc: "another domain — via a workflow or internal/common"
+        identity-no-other-domains:
+          files:
+            - "**/internal/domains/identity/**"
+            - "!$test"
+          deny:
+            - pkg: "example.com/parking-service/internal/domains/billing"
+              desc: "another domain — via a workflow or internal/common"
+        identity-admin-no-other-modules:
+          files:
+            - "**/internal/domains/identity/admin/**"
+            - "!$test"
+          deny:
+            - pkg: "example.com/parking-service/internal/domains/identity/partner$"
+              desc: "sibling module of domain identity — link via the consumer module's interface (modules.go), shared code — internal/domains/identity/common"
+            - pkg: "example.com/parking-service/internal/domains/identity/partner/"
+              desc: "sibling module of domain identity — link via the consumer module's interface (modules.go), shared code — internal/domains/identity/common"
+        identity-partner-no-other-modules:
+          files:
+            - "**/internal/domains/identity/partner/**"
+            - "!$test"
+          deny:
+            - pkg: "example.com/parking-service/internal/domains/identity/admin$"
+              desc: "sibling module of domain identity — link via the consumer module's interface (modules.go), shared code — internal/domains/identity/common"
+            - pkg: "example.com/parking-service/internal/domains/identity/admin/"
+              desc: "sibling module of domain identity — link via the consumer module's interface (modules.go), shared code — internal/domains/identity/common"
+        workflow-no-workflow:
+          files:
+            - "**/internal/workflows/**"
+            - "!$test" # an external workflow test imports the workflow itself
+          deny:
+            - pkg: "example.com/parking-service/internal/workflows"
+              desc: "a workflow does not call another workflow"
+            - pkg: "example.com/parking-service/internal/infrastructure"
+              desc: "a workflow takes domain interfaces, not infrastructure"
+            - pkg: "example.com/parking-service/internal/entrypoints"
+              desc: "a workflow does not know entry points"
+        entrypoint-no-infra:
+          files:
+            - "**/internal/entrypoints/**"
+            - "!$test"
+          deny:
+            - pkg: "example.com/parking-service/internal/infrastructure"
+              desc: "entry point — via a service/workflow, infrastructure is assembled in bootstrap"
+            - pkg: "example.com/parking-service/internal/app"
+              desc: "an entry point does not know the assembly"
+        infrastructure-no-outer:
+          files:
+            - "**/internal/infrastructure/**"
+            - "!$test"
+          deny:
+            - pkg: "example.com/parking-service/internal/entrypoints"
+              desc: "infrastructure does not know entry points"
+            - pkg: "example.com/parking-service/internal/workflows"
+              desc: "infrastructure does not know workflows — a workflow port is implemented implicitly"
+        no-storage-client:
+          files:
+            - "**/internal/workflows/**"
+            - "**/internal/entrypoints/**"
+            - "!$test"
+          deny:
+            - pkg: "gorm.io"
+              desc: "storage query outside infrastructure — a repository method behind a domain interface"
+            - pkg: "database/sql"
+              desc: "storage query outside infrastructure — a repository method behind a domain interface"
+            - pkg: "github.com/jackc/pgx"
+              desc: "storage query outside infrastructure — a repository method behind a domain interface"
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "storage query outside infrastructure — a repository method behind a domain interface"
+            - pkg: "github.com/redis/go-redis"
+              desc: "storage query outside infrastructure — a repository method behind a domain interface"
+            - pkg: "github.com/go-redis/redis"
+              desc: "storage query outside infrastructure — a repository method behind a domain interface"
+        common-no-internal:
+          files:
+            - "**/internal/common/**"
+            - "!$test" # an external test package imports common itself
+          deny:
+            - pkg: "example.com/parking-service/internal/domains"
+              desc: "internal/common — shared vocabulary without layer dependencies"
+            - pkg: "example.com/parking-service/internal/infrastructure"
+              desc: "internal/common — shared vocabulary without layer dependencies"
+            - pkg: "example.com/parking-service/internal/entrypoints"
+              desc: "internal/common — shared vocabulary without layer dependencies"
+            - pkg: "example.com/parking-service/internal/workflows"
+              desc: "internal/common — shared vocabulary without layer dependencies"
+            - pkg: "example.com/parking-service/internal/app"
+              desc: "internal/common — shared vocabulary without layer dependencies"
+            - pkg: "context"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "net/http"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "gorm.io"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "database/sql"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "github.com/jackc/pgx"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "github.com/redis/go-redis"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+            - pkg: "github.com/go-redis/redis"
+              desc: "internal/common — values and pure functions, no I/O (modules/backend/architecture/layers.md, Common)"
+        pkg-no-internal:
+          files:
+            - "**/pkg/**"
+            - "!**/internal/pkg/**"
+          deny:
+            - pkg: "example.com/parking-service/internal"
+              desc: "pkg/ — code without a domain: does not import internal/** (incl. internal/common); need a domain type — put the code in the domain layer"
+        internal-pkg-no-layers:
+          files:
+            - "**/internal/pkg/**"
+          list-mode: lax
+          allow:
+            - "example.com/parking-service/internal/pkg/"
+          deny:
+            - pkg: "example.com/parking-service/internal"
+              desc: "internal/pkg/ — code without a domain: imports only its siblings in internal/pkg, nothing else of internal/"
+    errcheck:
+      check-blank: true # `_ =` and `v, _ :=` for an error are a loss too (checklist.md #error-not-dropped)
+    errorlint:
+      errorf: true # %w, not %v, for an error (checklist.md #error-wrap)
+      comparison: true # errors.Is, not == (checklist.md #sentinel-errors)
+      asserts: true # errors.As, not a type assertion
+    exhaustive:
+      default-signifies-exhaustive: true # a new enum value reaches every switch (review-checks.md #beyond-diff)
+    forbidigo:
+      forbid:
+        - pattern: '^context\.(Background|TODO)$'
+          msg: "in business code ctx comes as a parameter; Background — only in main/console/tests"
+        # debug output — in all code, including tests and entry points (debug-output-left, checklist.md #no-print)
+        - pattern: '^(fmt\.Print(f|ln)?|print|println)$'
+          msg: "debug output — use a logger (log/slog), in tests — t.Log"
+      analyze-types: false
+    goconst:
+      min-len: 2 # a 422 field key (`id`) counts too
+      min-occurrences: 2
+    gosec:
+      includes: [G110, G112, G114, G201, G202, G204, G304, G402, G701, G702, G703] # unpacking without a limit, server without read timeouts, SQL, command, file path from input, TLS checks off or below 1.2 (security.md); secrets — gocheck
+    nestif:
+      min-complexity: 3 # block depth at most two: `if` in `if` in `if` — 3 (core/style.md, «Code form»)
+    nlreturn:
+      block-size: 1
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: indent-error-flow # no else after a branch with return (checklist.md #no-else)
+        - name: superfluous-else # no else after continue/break/panic (checklist.md #no-else)
+        - name: unused-parameter # a repository parameter outside the query reads or writes every row (repository-param-unused)
+        - name: var-naming
+    staticcheck:
+      checks: [SA1019, SA1029] # no deprecated API (core/checklist.md #reuse-sdk), a ctx value key — own type (checklist.md #ctx-value-key)
+  exclusions:
+    # std-error-handling: errcheck does not check Close/Flush/os.Remove/print errors — deferred close after reading
+    # (modules/go/conventions.md, #error-not-dropped); close after writing (file, buffered writer) — checked by the reviewer
+    presets: [std-error-handling]
+    rules:
+      # main, cmd/ — entry points: the root ctx is created here (conventions.md item 1)
+      - path: '(^|/)(main\.go|cmd/)'
+        linters: [forbidigo]
+        text: 'context\.(Background|TODO)'
+      # a Prometheus collector: Collect has no incoming ctx — its root ctx (with a timeout) is created there (structure.md, path table)
+      - path: '(^|/)internal/entrypoints/system/prometheus/'
+        linters: [forbidigo]
+        text: 'context\.(Background|TODO)'
+      # tests create their own ctx — the rule is about business code (conventions.md item 1)
+      - path: '_test\.go$'
+        linters: [forbidigo]
+        text: 'context\.(Background|TODO)'
+      # ctx is a business-code rule (conventions.md item 1): pkg/ and migrations are not business code
+      - path: '(^|/)(pkg/|internal/migrations/)'
+        linters: [forbidigo]
+        text: 'context\.(Background|TODO)'
+      # test code outside _test.go (structure.md): e2e harness tests/ and shared fakes internal/testsupport/
+      - path: '(^|/)(tests/|internal/testsupport/)'
+        linters: [forbidigo]
+        text: 'context\.(Background|TODO)'
+      # gosec, containedctx — package code: test data holds fake tokens, queries and paths, a test case table — ctx
+      - path: '(_test\.go$|(^|/)(tests/|internal/testsupport/))'
+        linters: [gosec, containedctx]
+      # goconst — entry point package code only (422 keys, error texts — enum.go, checklist.md #literal-repeated), not tests
+      - path-except: '(^|/)internal/entrypoints/'
+        linters: [goconst]
+      # goconst — tests repeat literals by design (case tables, expected values)
+      - path: '_test\.go$'
+        linters: [goconst]
+      # a dictionary entry key = value (sort whitelist `"created_at": "created_at"`) — not a repeat to name
+      - source: '^\s*"[A-Za-z0-9_.]+":\s*"[A-Za-z0-9_.]+",?\s*$'
+        linters: [goconst]
+      # unused-parameter — infrastructure package code only (repositories, adapters: a parameter outside the query —
+      # a missing condition, backend architecture/layers.md); elsewhere an unused parameter is not the rule
+      - path-except: '(^|/)internal/infrastructure/'
+        linters: [revive]
+        text: 'unused-parameter'
+      # unused-parameter in tests — a fake or stub implements the interface and ignores arguments by design
+      - path: '_test\.go$'
+        linters: [revive]
+        text: 'unused-parameter'
+      # var-naming — abbreviations only (checklist.md #naming); the framework does not forbid ALL_CAPS and underscores
+      - linters: [revive]
+        text: "(don't use ALL_CAPS|don't use an underscore|don't use underscores|should not use underscores)"
+
+formatters:
+  enable:
+    - gci # imports in three groups: std / external / own (checklist.md #gofmt-imports)
+  settings:
+    gci:
+      sections: [standard, default, localmodule]
+# findings are not truncated (default — 3 identical, 50 per linter): the project's own golangci run sees them all
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

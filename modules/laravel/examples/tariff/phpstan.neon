@@ -1,0 +1,19 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/phpat/phpat/extension.neon
+    - vendor/spaze/phpstan-disallowed-calls/extension.neon
+    # Правила фреймворка (собраны modules/php/lint/php_rules.py): слои и домены, состояние, связи моделей, фасады, env()
+    - phpstan-rules.neon
+
+parameters:
+    level: 6
+    paths:
+        - app
+        - bootstrap/app.php
+        - bootstrap/providers.php
+        - config
+        - database
+        - lang
+        - routes
+        - tests
+    tmpDir: storage/phpstan

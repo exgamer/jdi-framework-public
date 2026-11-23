@@ -1,0 +1,33 @@
+{
+  "about": "GitLab hosting stops (core/contract.md, «Stops before action»): writes to an MR are visible to the team.",
+  "rules": [
+    {
+      "id": "gitlab-resolve",
+      "tool": "Bash",
+      "command": "^glab\\s+api\\b.*resolved=true",
+      "decision": "deny",
+      "reason": "Threads are not resolved: the one who opened a thread closes it (approaches/process/mr-threads.md)."
+    },
+    {
+      "id": "gitlab-review-post",
+      "tool": "Bash",
+      "command": "review_post(\\.py)?\\b.*(-[\"'\\\\]*-[\"'\\\\]*p[\"'\\\\]*o|[$`])|\\s-\\w*[mc]\\b.*review_post",
+      "decision": "ask",
+      "reason": "Review findings into the MR are visible to the team — only on the user's «yes» to the plan printed without --post (approaches/process/review.md, «Publishing to the MR»); the plan — without variables, -m or -c."
+    },
+    {
+      "id": "gitlab-review-post-xargs",
+      "tool": "Bash",
+      "line": "\\bxargs\\b[^;&\\n]*\\breview_post\\b",
+      "decision": "ask",
+      "reason": "Arguments of review_post through xargs are not visible to the stop — run the plan and the post with literal arguments (approaches/process/review.md, «Publishing to the MR»)."
+    },
+    {
+      "id": "gitlab-write",
+      "tool": "Bash",
+      "command": "^glab\\s+((mr\\s+(note|approve|revoke|merge|close|reopen|update|create)|issue\\s+(create|note|close|update))\\b|api\\b.*((-X|--method)[\\s=]*(POST|PUT|PATCH|DELETE)\\b|\\s(-f|-F|--field|--raw-field)\\s))",
+      "decision": "ask",
+      "reason": "A write to GitLab (comment, thread reply, resolve, approve, merge) is visible to the team — only on the user's «yes»; threads are not resolved (approaches/process/mr-threads.md)."
+    }
+  ]
+}

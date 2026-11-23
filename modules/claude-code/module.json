@@ -1,0 +1,60 @@
+{
+  "name": "claude-code",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "runtime",
+  "title": "Claude Code",
+  "description": "Role runtime — Claude Code",
+  "requires": [],
+  "detect": [],
+  "default": true,
+  "tools": [
+    {"name": "claude", "check": "claude --version", "required": true, "why": "the Claude Code runtime", "install": {"macos": "curl -fsSL https://claude.ai/install.sh | bash", "linux": "curl -fsSL https://claude.ai/install.sh | bash", "url": "https://docs.anthropic.com/en/docs/claude-code/setup"}}
+  ],
+  "slots": {
+    "runtime.ops": "ops.md",
+    "agents.bridge": ["CLAUDE.md: @AGENTS.md"],
+    "runtime.install": [
+      "python3 {DF}/modules/claude-code/hooks.py <action> <project root>",
+      "python3 {DF}/tools/resume/resume.py <action> <project root>"
+    ],
+    "runtime.context": [
+      "python3 {DF}/tools/usage/usage.py --project <project root> --context"
+    ],
+    "runtime.usage": [
+      "python3 {DF}/tools/usage/usage.py --project <project root> --task <key> --write"
+    ],
+    "runtime.spend-window": [
+      "python3 {DF}/tools/usage/usage.py --window <hours>"
+    ],
+    "runtime.launch": [
+      "python3 {DF}/modules/claude-code/launch.py <folder> <prompt file>  # a fresh session (start; restart by context — the restart prompt file); a crashed one: <folder> --continue"
+    ],
+    "runtime.session-state": [
+      "python3 {DF}/modules/claude-code/sessions.py state <folder>"
+    ],
+    "runtime.session-self": [
+      "python3 {DF}/modules/claude-code/sessions.py self"
+    ],
+    "runtime.request": [
+      "python3 {DF}/modules/claude-code/hooks.py request <project root>"
+    ],
+    "runtime.roles": [
+      ".claude/skills",
+      ".claude/agents"
+    ],
+    "runtime.local": [
+      ".claude/settings.local.json"
+    ],
+    "model.cards": {
+      "opus": "models/opus.json",
+      "sonnet": "models/sonnet.json",
+      "haiku": "models/haiku.json"
+    },
+    "model.default": "models/default.json"
+  },
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

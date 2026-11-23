@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>{{title}}</title>
+<style>
+{{css}}
+@page { @top-left { content: "{{running}}"; } }
+</style>
+</head>
+<body>
+{{back}}
+<header class="cover">
+<div class="cover-top">{{stamp}}</div>
+<div class="cover-main">
+<h1>{{title}}</h1>
+{{subtitle}}
+</div>
+{{meta}}
+</header>
+{{toc}}
+<main>
+{{body}}
+</main>
+</body>
+</html>

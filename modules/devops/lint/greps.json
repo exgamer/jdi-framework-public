@@ -1,0 +1,419 @@
+[
+ {
+  "id": "image-latest",
+  "tag": "image-not-pinned",
+  "message": "image with the `latest` tag — a fixed version or digest (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*.yml",
+   "*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*(?:FROM\\s+(?:--platform=\\S+\\s+)?|-?\\s*image:\\s*[\\\"']?)[^\\s\\\"'#]+:latest\\b"
+ },
+ {
+  "id": "image-untagged",
+  "tag": "image-not-pinned",
+  "message": "image without a tag — runs whatever `latest` is today; a fixed version or digest (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*.yml",
+   "*.yaml"
+  ],
+  "exclude": [
+   "*compose*.yml",
+   "*compose*.yaml"
+  ],
+  "regex": "^\\s*-?\\s*image:\\s*[\\\"']?[a-z0-9][a-z0-9._/-]*[\\\"']?\\s*(?:#.*)?$"
+ },
+ {
+  "id": "image-untagged-compose",
+  "tag": "image-not-pinned",
+  "candidate": true,
+  "message": "compose image without a tag — with `build:` it names the local build; otherwise a fixed version or digest (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*compose*.yml",
+   "*compose*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*-?\\s*image:\\s*[\\\"']?[a-z0-9][a-z0-9._/-]*[\\\"']?\\s*(?:#.*)?$"
+ },
+ {
+  "id": "action-branch",
+  "tag": "ci-dependency-unpinned",
+  "message": "CI action by a branch — any push to it runs in your pipeline; a commit SHA (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/action.yml",
+   "*/action.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*-?\\s*uses:\\s*[\\\"']?[\\w.-]+/[\\w./-]+@(?:main|master|latest|dev|develop|HEAD)[\\\"']?\\s*(?:#.*)?$"
+ },
+ {
+  "id": "action-unpinned",
+  "tag": "ci-dependency-unpinned",
+  "candidate": true,
+  "message": "third-party CI action by a mutable tag — pin the full commit SHA with the version in a comment (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/action.yml",
+   "*/action.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*-?\\s*uses:\\s*[\\\"']?(?!actions/|github/|docker://|\\./)[\\w.-]+/[\\w./-]+@(?![0-9a-f]{40}\\b)(?!(?:main|master|latest|dev|develop|HEAD)\\b)\\S+"
+ },
+ {
+  "id": "workflow-no-permissions",
+  "tag": "ci-token-overprivileged",
+  "candidate": true,
+  "message": "workflow without `permissions:` — the job token gets the repository default; set `contents: read` at the top (devops security.md#ci)",
+  "include": [
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml"
+  ],
+  "exclude": [],
+  "missing": "(?m)^\\s*permissions:"
+ },
+ {
+  "id": "pr-target",
+  "tag": "ci-secret-exposure",
+  "candidate": true,
+  "message": "`pull_request_target` runs with secrets — the PR head must not be checked out or run (devops security.md#ci)",
+  "include": [
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml"
+  ],
+  "exclude": [],
+  "regex": "\\bpull_request_target\\b"
+ },
+ {
+  "id": "privileged-container",
+  "tag": "container-privileged",
+  "message": "privileged container or privilege escalation — drop it; a needed capability by name (devops security.md#runtime)",
+  "include": [
+   "*.yml",
+   "*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*(?:privileged|allowPrivilegeEscalation):\\s*true\\b"
+ },
+ {
+  "id": "host-access",
+  "tag": "container-privileged",
+  "candidate": true,
+  "message": "Docker socket or a host namespace in a container — root on the host; is there a reason? (devops security.md#runtime)",
+  "include": [
+   "*.yml",
+   "*.yaml"
+  ],
+  "exclude": [],
+  "regex": "/var/run/docker\\.sock|^\\s*host(?:Network|PID|IPC):\\s*true\\b|^\\s*(?:network_mode|pid|ipc):\\s*[\\\"']?host\\b"
+ },
+ {
+  "id": "dockerfile-no-user",
+  "tag": "container-runs-as-root",
+  "candidate": true,
+  "message": "Dockerfile without `USER` — the process runs as root unless the base image sets a user (devops patterns/containers.md#build)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile"
+  ],
+  "exclude": [],
+  "missing": "(?m)^\\s*USER\\s+\\S"
+ },
+ {
+  "id": "dockerfile-secret-arg",
+  "tag": "secret-in-build-arg",
+  "candidate": true,
+  "message": "a secret-named ARG/ENV — stays in the image history; BuildKit `RUN --mount=type=secret` (devops security.md#secrets)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile"
+  ],
+  "exclude": [],
+  "regex": "^\\s*(?:ARG|ENV)\\s+\\w*(?i:password|passwd|secret|token|api_?key|private_?key|credentials)\\w*"
+ },
+ {
+  "id": "remote-script-pipe",
+  "tag": "remote-script-unverified",
+  "candidate": true,
+  "message": "a downloaded script piped to a shell — a pinned version with a checksum (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml",
+   "*.sh"
+  ],
+  "exclude": [],
+  "regex": "\\b(?:curl|wget)\\b[^|\\n]*\\|\\s*(?:sudo\\s+(?:-\\S+\\s+)*)?(?:ba|z|da)?sh\\b"
+ },
+ {
+  "id": "add-url",
+  "tag": "remote-script-unverified",
+  "candidate": true,
+  "message": "`ADD <url>` without `--checksum` — the content can change under you (devops patterns/supply-chain.md#pinning)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile"
+  ],
+  "exclude": [],
+  "regex": "^\\s*ADD\\s+(?![^\\n]*--checksum)[^\\n]*https?://"
+ },
+ {
+  "id": "k8s-secret-manifest",
+  "tag": "secret-in-manifest",
+  "candidate": true,
+  "message": "a Kubernetes Secret in the repository — values from a secret store or encrypted (SOPS, Sealed Secrets)? (devops security.md#secrets)",
+  "include": [
+   "*.yml",
+   "*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^kind:\\s*Secret\\s*$"
+ },
+ {
+  "id": "compose-secret-literal",
+  "tag": "secret-in-manifest",
+  "candidate": true,
+  "message": "a secret-named value in a compose file — from a git-ignored `.env`, not a literal (devops security.md#secrets)",
+  "include": [
+   "*compose*.yml",
+   "*compose*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*-?\\s*[\\\"']?\\w*(?i:password|passwd|secret|token|api_?key)\\w*[\\\"']?\\s*[:=]\\s*[\\\"']?(?![$<{])[^\\s\\\"'#][^\\s\\\"']{3,}",
+  "skip": "_FILE\\b|/run/secrets/"
+ },
+ {
+  "id": "tls-verify-off",
+  "tag": "tls-verification-off",
+  "message": "TLS check off — trust the CA instead (devops security.md#network)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml",
+   "*.yml",
+   "*.yaml",
+   "*.sh"
+  ],
+  "exclude": [],
+  "regex": "\\bcurl\\b[^\\n|;&]*\\s(?:-[a-zA-Z]*k[a-zA-Z]*|--insecure)(?=\\s|$)|\\bwget\\b[^\\n]*--no-check-certificate|NODE_TLS_REJECT_UNAUTHORIZED[\\\"']?\\s*[:=]\\s*[\\\"']?0\\b|GIT_SSL_NO_VERIFY[\\\"']?\\s*[:=]\\s*[\\\"']?(?:1|true)\\b|\\binsecureSkipVerify:\\s*true\\b|--insecure-skip-tls-verify\\b"
+ },
+ {
+  "id": "weak-tls",
+  "tag": "weak-tls-config",
+  "message": "TLS 1.0/1.1 or SSLv3 enabled — TLS 1.2+ only (devops security.md#tls)",
+  "include": [
+   "*.conf",
+   "*.conf.template",
+   "*/nginx/*"
+  ],
+  "exclude": [],
+  "regex": "^\\s*ssl_protocols\\b[^;\\n]*\\b(?:SSLv3|TLSv1(?![.\\d])|TLSv1\\.1\\b)"
+ },
+ {
+  "id": "tfstate-committed",
+  "tag": "iac-state-exposed",
+  "message": "infrastructure state in the repository — it holds secrets; remote encrypted state, `*.tfstate` in .gitignore (devops security.md#iac)",
+  "include": [
+   "*.tfstate",
+   "*.tfstate.backup"
+  ],
+  "exclude": [],
+  "regex": "\\\"terraform_version\\\""
+ },
+ {
+  "id": "cmd-shell-form",
+  "tag": "termination-unplanned",
+  "message": "CMD/ENTRYPOINT in shell form — the shell swallows SIGTERM; exec form `[\"app\"]` (devops patterns/containers.md#build)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile"
+  ],
+  "exclude": [],
+  "regex": "(?<!\\\\\\n)^[ \\t]*(?:CMD|ENTRYPOINT)[ \\t]+(?!\\[)\\S"
+ },
+ {
+  "id": "apt-no-recommends",
+  "tag": "image-build-inefficient",
+  "candidate": true,
+  "message": "apt-get install without --no-install-recommends — and the lists cleanup in the same RUN (devops patterns/containers.md#build)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile"
+  ],
+  "exclude": [],
+  "regex": "\\bapt-get\\s+(?:-\\S+\\s+)*install\\b(?![^\\n]*--no-install-recommends)"
+ },
+ {
+  "id": "install-not-locked",
+  "tag": "dependency-risk",
+  "message": "`npm install` / `composer update` in a build or CI — the lockfile install (`npm ci`, `composer install`) (devops patterns/ci.md, patterns/containers.md#build)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml"
+  ],
+  "exclude": [],
+  "regex": "\\bnpm\\s+(?:install|i)(?![\\w-])(?![^\\n]*(?:\\s-g\\b|--global))|\\bcomposer\\s+update\\b",
+  "skip": "^\\s*#"
+ },
+ {
+  "id": "allow-failure",
+  "tag": "pipeline-gate-missing",
+  "candidate": true,
+  "message": "a job allowed to fail — only an informational one, with a comment why; never tests, lint, scan or migrations (devops patterns/ci.md)",
+  "include": [
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*(?:allow_failure|continue-on-error):\\s*true\\b"
+ },
+ {
+  "id": "compose-port-public",
+  "tag": "admin-surface-exposed",
+  "candidate": true,
+  "message": "a compose port published on all interfaces — `127.0.0.1:<port>:<port>` for local work (devops security.md#network)",
+  "include": [
+   "*compose*.yml",
+   "*compose*.yaml"
+  ],
+  "exclude": [],
+  "regex": "^\\s*-\\s*[\"']?(?:0\\.0\\.0\\.0:)?\\d{2,5}(?:-\\d{2,5})?:\\d{2,5}(?:-\\d{2,5})?(?:/(?:tcp|udp))?[\"']?\\s*(?:#.*)?$"
+ },
+ {
+  "id": "sslmode-disable",
+  "tag": "tls-verification-off",
+  "candidate": true,
+  "message": "`sslmode=disable` — TLS to a remote DB stays on; only a local or same-network container may skip it (devops security.md#network)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*.yml",
+   "*.yaml",
+   "*.env",
+   "*.env.*",
+   "*/.env",
+   "*/.env.*",
+   "*.sh",
+   "*.tf",
+   "*.tfvars"
+  ],
+  "exclude": [],
+  "regex": "\\bsslmode=disable\\b",
+  "skip": "localhost|127\\.0\\.0\\.1|@(?:db|postgres|postgresql|database|pg)[:/]|host=(?:db|postgres|localhost)\\b"
+ },
+ {
+  "id": "extra-index-url",
+  "tag": "dependency-confusion",
+  "message": "`--extra-index-url` — the resolver takes a higher public version of an internal name; `--index-url` to the private index (approaches/process/security.md, «Dependency confusion»)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml",
+   "*.sh",
+   "*requirements*.txt",
+   "*/pip.conf",
+   "*/pip.ini"
+  ],
+  "exclude": [],
+  "regex": "--extra-index-url\\b|^\\s*extra-index-url\\s*=|\\bPIP_EXTRA_INDEX_URL\\s*[:=]",
+  "skip": "^\\s*#"
+ },
+ {
+  "id": "npm-ci-scripts",
+  "tag": "install-scripts-unrestricted",
+  "candidate": true,
+  "message": "`npm ci` with lifecycle scripts on — `--ignore-scripts` or `ignore-scripts=true` in `.npmrc` (approaches/process/security.md, «Install scripts»)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml"
+  ],
+  "exclude": [],
+  "regex": "\\bnpm\\s+ci\\b(?![^\\n]*--ignore-scripts)",
+  "skip": "^\\s*#"
+ },
+ {
+  "id": "rm-unguarded-var",
+  "tag": "unsafe-delete-in-script",
+  "message": "a recursive delete by a bare variable — empty or unset deletes the wrong tree; `\"${DIR:?}\"/…` with `--` (devops security.md, «Scripts on data»)",
+  "include": [
+   "*/Dockerfile",
+   "*/Dockerfile.*",
+   "*.Dockerfile",
+   "*.dockerfile",
+   "*/.github/workflows/*.yml",
+   "*/.github/workflows/*.yaml",
+   "*/.gitlab-ci.yml",
+   "*/.gitlab/*.yml",
+   "*/.gitlab/*.yaml",
+   "*.sh"
+  ],
+  "exclude": [],
+  "regex": "\\brm\\s+(?:-[a-zA-Z]*[rR][a-zA-Z]*\\s+|--recursive\\s+)(?:-\\S+\\s+)*(?:--\\s+)?[\\\"']?\\$(?:\\{[A-Za-z_]\\w*\\}|[A-Za-z_]\\w*|\\d)",
+  "skip": "^\\s*#"
+ },
+ {
+  "id": "tf-output-not-sensitive",
+  "tag": "sensitive-data-in-logs",
+  "candidate": true,
+  "message": "a secret-named Terraform output without `sensitive = true` — plan and apply print it to CI logs (devops architecture/iac.md)",
+  "include": [
+   "*.tf"
+  ],
+  "exclude": [],
+  "regex": "output\\s+\\\"\\w*(?i:password|passwd|secret|token|private_key|api_key|access_key)\\w*\\\"\\s*\\{(?![^{}]*\\bsensitive\\s*=\\s*true)"
+ }
+]

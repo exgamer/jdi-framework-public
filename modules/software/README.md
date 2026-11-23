@@ -1,0 +1,8 @@
+# software
+
+Direction module "development" (`kind: "direction"`, `core/modules.md`, «Direction module»): any development — server, web, mobile app — not outside it. Manifest — `module.json`. Attached via `requires` of development directions (`backend`, `frontend`, `mobile` → `software`) and stands first in the chain. Task process, git, tests and roles live in the core.
+
+- `architecture/` — slot `architecture` (map, `replace` by key; declared by this module, directions on top of it add topics): `modularity.md` — domain and module, dependency direction inward, where interfaces and where scenario, shared business glossary; `contracts.md` — interfaces and contracts.
+- `checklist.md` — checklist (slot `checklist`, first layer), `review-tags.md` — tags (slot `review.tags`, first layer).
+- `patterns/` — slot `patterns` (map, `replace` by key; declared here, directions add topics: server — `backend`, web client — `frontend` with `web-*` keys). Common topics: `code-errors` — `errors.md`, `code-config` — `config.md`, `code-logging` — `logging.md`, `code-external-calls` — `external-calls.md`, `code-refactoring` — `refactoring.md`, `code-testing` — `testing.md`, `code-performance` — `performance.md`, `code-concurrency` — `concurrency.md`, `code-dependencies` — `dependencies.md`, `code-caching` — `caching.md`, `code-design-patterns` — `design-patterns.md`, `code-client` — `client.md` (apps with screens: API client, token refresh, screen states, state, session reset, offline changes, locales, accessibility basics).
+- Slot `ui.done` (declared here, filled by client directions) — "done" criteria for a screen.

@@ -1,0 +1,92 @@
+{
+  "name": "design",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "design",
+  "title": "UI/UX design",
+  "description": "UI design step of tasks with screens and the assessment of a built product (by code or running): UX designer (jobs, flows, screen states, IA, content, accessibility, walkthrough) and UI designer (visual system on design tokens, components and states, contrast, mockups as HTML) before the architect; mockups approved by the user before code",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "design.ux": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "UX practices: jobs, flows, screen states, IA, forms, content, accessibility, honest patterns, walkthrough",
+      "missing": "skip: no UX role"
+    },
+    "design.visual": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "UI practices: the project's system first, tokens (DTCG), color and contrast, type, space, components and states, motion, mockups, hand-off",
+      "missing": "skip: no UI role"
+    },
+    "design.results": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result forms of the design step: ux.md, ui.md, design/ (tokens, mockups) — what verify.py reads",
+      "missing": "skip: no design step"
+    },
+    "design.verify": {
+      "kind": "commands",
+      "assembly": "replace",
+      "about": "program check of the design results of a task",
+      "missing": "skip: design results checked by review only"
+    },
+    "design.assess": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "assessing a built product (modes code and live): the project's priorities, roles and jobs, scenarios, heuristics, accessibility, consistency, opinion, research plan → ux-review.md",
+      "missing": "skip: built screens assessed by the checklist #built only"
+    },
+    "design.checklist": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "reviewer checklist of the design results (ux.md, ui.md, design/) — read by the codeless review of the design step, not by code review",
+      "missing": "skip: the design results reviewed by the core rules only"
+    },
+    "design.tags": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "tag catalog of the design results review",
+      "missing": "skip: core tags only"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "guard": "guard.json",
+    "design.roles": [
+      "jdi-ux",
+      "jdi-ui"
+    ],
+    "design.ux": "ux.md",
+    "design.visual": "ui.md",
+    "design.results": "results.md",
+    "design.assess": "assess.md",
+    "design.verify": [
+      "python3 {DF}/modules/design/verify.py <project root> <key>"
+    ],
+    "design.checklist": "checklist.md",
+    "design.tags": "review-tags.md",
+    "roles": [
+      "skills/jdi-ux/",
+      "skills/jdi-ui/",
+      "agents/jdi-ux.md",
+      "agents/jdi-ui.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "ux.md",
+      "ui.md",
+      "results.md"
+    ],
+    "review": [
+      "assess.md",
+      "checklist.md",
+      "review-tags.md",
+      "ux.md",
+      "ui.md"
+    ]
+  }
+}

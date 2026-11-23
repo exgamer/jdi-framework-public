@@ -1,0 +1,12 @@
+{
+  "about": "Laravel stops (core/contract.md, «Stops before action»).",
+  "rules": [
+    {
+      "id": "laravel-migrate",
+      "tool": "Bash",
+      "command": "\\bartisan\\s+(migrate(?!:status\\b)(:\\w+)?|db:wipe|db:seed|schema:dump\\s+[^\\n|;&]*--prune)\\b",
+      "decision": "ask",
+      "reason": "Migrations, seeds, DB wipe (artisan migrate*, db:seed, db:wipe) — only on the user's «yes», each time (core/principles.md, «Database actions»)."
+    }
+  ]
+}

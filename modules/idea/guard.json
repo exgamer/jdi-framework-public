@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "id": "ide-other-tools",
+      "tool": "Tool",
+      "name": "^(mcp__idea__|idea_)(?!(search_symbol|get_symbol_info|search_structural|lint_files)$)",
+      "agent": "^jdi-",
+      "decision": "deny",
+      "reason": "Roles use only the read-only IDE tools search_symbol, get_symbol_info, search_structural, lint_files: edits, terminal, runs and DB through the IDE bypass the task file list and the stops (modules/idea/navigation.md, «What not to do through the IDE»)."
+    }
+  ]
+}

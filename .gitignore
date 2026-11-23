@@ -1,0 +1,28 @@
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Temporary output of reference generators (the references in modules/*/reference/ are committed)
+tools/sdk-ref/out/
+tmp/
+
+# Developer's PHP containers (modules/php/lint/php_container.py): names differ per developer
+modules/php/lint/.php-containers.json
+
+# Local Claude Code settings
+.claude/settings.json
+.claude/settings.local.json
+
+# Analyzer binary after a manual `go build` (lint.py builds its own in a cache outside the repository)
+modules/go/lint/gocheck/gocheck
+
+# Local JDI state when the repository itself is a JDI project: resume mark, intro mark (tools/resume/resume.py)
+.jdi/resume.json
+.jdi/intro-shown
+.jdi/stops.jsonl

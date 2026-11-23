@@ -1,0 +1,294 @@
+{
+ "about": "end of support of this module's platforms: products (an endoflife.date snapshot, `tools/deps/eol.py update`) and where their version is written (`tools/deps/eol.py`)",
+ "snapshot": "2026-11-22",
+ "products": {
+  "nodejs": {
+   "source": "nodejs",
+   "cycles": [
+    {
+     "cycle": "26",
+     "eol": "2029-04-30",
+     "latest": "26.13.1"
+    },
+    {
+     "cycle": "25",
+     "eol": "2026-06-01",
+     "latest": "25.9.0"
+    },
+    {
+     "cycle": "24",
+     "eol": "2028-04-30",
+     "latest": "24.22.3"
+    },
+    {
+     "cycle": "23",
+     "eol": "2025-06-01",
+     "latest": "23.11.1"
+    },
+    {
+     "cycle": "22",
+     "eol": "2027-04-30",
+     "latest": "22.23.5"
+    },
+    {
+     "cycle": "21",
+     "eol": "2024-06-01",
+     "latest": "21.7.3"
+    },
+    {
+     "cycle": "20",
+     "eol": "2026-04-30",
+     "latest": "20.20.2"
+    },
+    {
+     "cycle": "19",
+     "eol": "2023-06-01",
+     "latest": "19.9.0"
+    },
+    {
+     "cycle": "18",
+     "eol": "2025-04-30",
+     "latest": "18.20.8"
+    },
+    {
+     "cycle": "17",
+     "eol": "2022-06-01",
+     "latest": "17.9.1"
+    },
+    {
+     "cycle": "16",
+     "eol": "2023-09-11",
+     "latest": "16.20.2"
+    },
+    {
+     "cycle": "15",
+     "eol": "2021-06-01",
+     "latest": "15.14.0"
+    },
+    {
+     "cycle": "14",
+     "eol": "2023-04-30",
+     "latest": "14.21.3"
+    },
+    {
+     "cycle": "13",
+     "eol": "2020-06-01",
+     "latest": "13.14.0"
+    },
+    {
+     "cycle": "12",
+     "eol": "2022-04-30",
+     "latest": "12.22.12"
+    },
+    {
+     "cycle": "11",
+     "eol": "2019-06-30",
+     "latest": "11.15.0"
+    },
+    {
+     "cycle": "10",
+     "eol": "2021-04-30",
+     "latest": "10.24.1"
+    },
+    {
+     "cycle": "9",
+     "eol": "2018-06-30",
+     "latest": "9.11.2"
+    },
+    {
+     "cycle": "8",
+     "eol": "2019-12-31",
+     "latest": "8.17.0"
+    },
+    {
+     "cycle": "7",
+     "eol": "2017-06-30",
+     "latest": "7.10.1"
+    },
+    {
+     "cycle": "6",
+     "eol": "2019-04-30",
+     "latest": "6.17.1"
+    },
+    {
+     "cycle": "5",
+     "eol": "2016-06-30",
+     "latest": "5.12.0"
+    },
+    {
+     "cycle": "4",
+     "eol": "2018-04-30",
+     "latest": "4.9.1"
+    },
+    {
+     "cycle": "3",
+     "eol": true,
+     "latest": "3.3.1"
+    },
+    {
+     "cycle": "2",
+     "eol": true,
+     "latest": "2.5.0"
+    },
+    {
+     "cycle": "1",
+     "eol": true,
+     "latest": "1.8.4"
+    }
+   ]
+  },
+  "nuxt": {
+   "source": "nuxt",
+   "cycles": [
+    {
+     "cycle": "4",
+     "eol": false,
+     "latest": "4.6.4"
+    },
+    {
+     "cycle": "3",
+     "eol": "2026-07-31",
+     "latest": "3.21.11"
+    },
+    {
+     "cycle": "2",
+     "eol": "2024-06-30",
+     "latest": "2.18.1"
+    },
+    {
+     "cycle": "1",
+     "eol": "2019-09-21",
+     "latest": "1.4.5"
+    }
+   ]
+  },
+  "vue": {
+   "source": "vue",
+   "cycles": [
+    {
+     "cycle": "3.5",
+     "eol": false,
+     "latest": "3.5.46"
+    },
+    {
+     "cycle": "3.4",
+     "eol": "2024-09-03",
+     "latest": "3.4.38"
+    },
+    {
+     "cycle": "3.3",
+     "eol": "2023-12-29",
+     "latest": "3.3.13"
+    },
+    {
+     "cycle": "2.7",
+     "eol": "2023-12-31",
+     "latest": "2.7.16"
+    },
+    {
+     "cycle": "3.2",
+     "eol": "2023-05-11",
+     "latest": "3.2.47"
+    },
+    {
+     "cycle": "3.1",
+     "eol": "2021-08-09",
+     "latest": "3.1.5"
+    },
+    {
+     "cycle": "3.0",
+     "eol": "2021-06-07",
+     "latest": "3.0.11"
+    },
+    {
+     "cycle": "2.6",
+     "eol": "2022-07-01",
+     "latest": "2.6.14"
+    },
+    {
+     "cycle": "2.5",
+     "eol": "2019-02-04",
+     "latest": "2.5.22"
+    },
+    {
+     "cycle": "2.4",
+     "eol": "2017-10-13",
+     "latest": "2.4.4"
+    },
+    {
+     "cycle": "2.3",
+     "eol": "2017-07-13",
+     "latest": "2.3.4"
+    },
+    {
+     "cycle": "2.2",
+     "eol": "2017-04-27",
+     "latest": "2.2.6"
+    },
+    {
+     "cycle": "2.1",
+     "eol": "2017-02-26",
+     "latest": "2.1.10"
+    },
+    {
+     "cycle": "2.0",
+     "eol": "2016-11-22",
+     "latest": "2.0.8"
+    },
+    {
+     "cycle": "1",
+     "eol": true,
+     "latest": "1.0.28"
+    }
+   ]
+  }
+ },
+ "detect": [
+  {
+   "product": "nodejs",
+   "file": "*/.nvmrc",
+   "regex": "^\\s*v?(\\d+(?:\\.\\d+){0,2})"
+  },
+  {
+   "product": "nodejs",
+   "file": "*/.node-version",
+   "regex": "^\\s*v?(\\d+(?:\\.\\d+){0,2})"
+  },
+  {
+   "product": "nodejs",
+   "file": "*/package.json",
+   "json": [
+    "engines",
+    "node"
+   ]
+  },
+  {
+   "product": "nodejs",
+   "image": "node"
+  },
+  {
+   "product": "nuxt",
+   "lock": "nuxt"
+  },
+  {
+   "product": "vue",
+   "lock": "vue"
+  },
+  {
+   "product": "nuxt",
+   "file": "*/package.json",
+   "json": [
+    "dependencies",
+    "nuxt"
+   ]
+  },
+  {
+   "product": "vue",
+   "file": "*/package.json",
+   "json": [
+    "dependencies",
+    "vue"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,154 @@
+{
+ "about": "end of support of this module's platforms: products (an endoflife.date snapshot, `tools/deps/eol.py update`) and where their version is written (`tools/deps/eol.py`)",
+ "snapshot": "2026-11-22",
+ "products": {
+  "php": {
+   "source": "php",
+   "cycles": [
+    {
+     "cycle": "8.6",
+     "eol": "2030-12-31",
+     "latest": "8.6.0"
+    },
+    {
+     "cycle": "8.5",
+     "eol": "2029-12-31",
+     "latest": "8.5.13"
+    },
+    {
+     "cycle": "8.4",
+     "eol": "2028-12-31",
+     "latest": "8.4.28"
+    },
+    {
+     "cycle": "8.3",
+     "eol": "2027-12-31",
+     "latest": "8.3.37"
+    },
+    {
+     "cycle": "8.2",
+     "eol": "2026-12-31",
+     "latest": "8.2.36"
+    },
+    {
+     "cycle": "8.1",
+     "eol": "2025-12-31",
+     "latest": "8.1.34"
+    },
+    {
+     "cycle": "8.0",
+     "eol": "2023-11-26",
+     "latest": "8.0.30"
+    },
+    {
+     "cycle": "7.4",
+     "eol": "2022-11-28",
+     "latest": "7.4.33"
+    },
+    {
+     "cycle": "7.3",
+     "eol": "2021-12-06",
+     "latest": "7.3.33"
+    },
+    {
+     "cycle": "7.2",
+     "eol": "2020-11-30",
+     "latest": "7.2.34"
+    },
+    {
+     "cycle": "7.1",
+     "eol": "2019-12-01",
+     "latest": "7.1.33"
+    },
+    {
+     "cycle": "7.0",
+     "eol": "2019-01-10",
+     "latest": "7.0.33"
+    },
+    {
+     "cycle": "5.6",
+     "eol": "2018-12-31",
+     "latest": "5.6.40"
+    },
+    {
+     "cycle": "5.5",
+     "eol": "2016-07-21",
+     "latest": "5.5.38"
+    },
+    {
+     "cycle": "5.4",
+     "eol": "2015-09-14",
+     "latest": "5.4.45"
+    },
+    {
+     "cycle": "5.3",
+     "eol": "2014-08-14",
+     "latest": "5.3.29"
+    },
+    {
+     "cycle": "5.2",
+     "eol": "2011-01-06",
+     "latest": "5.2.17"
+    },
+    {
+     "cycle": "5.1",
+     "eol": "2006-08-24",
+     "latest": "5.1.6"
+    },
+    {
+     "cycle": "4.4",
+     "eol": "2008-08-07",
+     "latest": "4.4.9"
+    },
+    {
+     "cycle": "5.0",
+     "eol": "2005-09-05",
+     "latest": "5.0.5"
+    },
+    {
+     "cycle": "4.3",
+     "eol": "2005-03-31",
+     "latest": "4.3.11"
+    },
+    {
+     "cycle": "4.2",
+     "eol": "2002-09-06",
+     "latest": "4.2.3"
+    },
+    {
+     "cycle": "4.1",
+     "eol": "2002-03-12",
+     "latest": "4.1.2"
+    },
+    {
+     "cycle": "4.0",
+     "eol": "2001-06-23",
+     "latest": "4.0.6"
+    }
+   ]
+  }
+ },
+ "detect": [
+  {
+   "product": "php",
+   "file": "*/composer.json",
+   "json": [
+    "config",
+    "platform",
+    "php"
+   ]
+  },
+  {
+   "product": "php",
+   "file": "*/composer.json",
+   "json": [
+    "require",
+    "php"
+   ]
+  },
+  {
+   "product": "php",
+   "image": "php"
+  }
+ ]
+}

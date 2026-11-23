@@ -1,0 +1,17 @@
+{
+  "name": "sonnet",
+  "id": "claude-sonnet-5-5",
+  "provider": "runtime",
+  "context_tokens": 1000000,
+  "output_tokens": 128000,
+  "tools": "native",
+  "task_limit": {"files": 6, "layers": 2, "steps": 120, "lines": null},
+  "like_limit": {"files": 12, "layers": 2, "steps": 120, "lines": null},
+  "rules": "full",
+  "roles": ["analyst", "architect", "security", "qa-cases", "code", "qa-tests", "review", "factcheck", "critic"],
+  "parallel": 5,
+  "retries": 1,
+  "chars_per_token": 3.5,
+  "web": true,
+  "price": 2
+}

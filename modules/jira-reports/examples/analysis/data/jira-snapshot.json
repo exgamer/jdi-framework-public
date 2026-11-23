@@ -1,0 +1,487 @@
+{
+ "issues": [
+  {
+   "assignee": {
+    "id": "acc-carol",
+    "name": "Carol"
+   },
+   "category": "done",
+   "components": [
+    "web"
+   ],
+   "created": "2026-01-02T09:00:00Z",
+   "estimate_hours": null,
+   "events": [
+    {
+     "at": "2026-01-06T09:00:00Z",
+     "by": "Alice",
+     "field": "status",
+     "from": "To Do",
+     "to": "В работе"
+    },
+    {
+     "at": "2026-01-08T09:00:00Z",
+     "by": "Alice",
+     "field": "status",
+     "from": "В работе",
+     "to": "Код ревью"
+    },
+    {
+     "at": "2026-01-09T09:00:00Z",
+     "by": "Alice",
+     "field": "assignee",
+     "from": "Alice",
+     "to": "Carol"
+    },
+    {
+     "at": "2026-01-09T09:00:00Z",
+     "by": "Alice",
+     "field": "status",
+     "from": "Код ревью",
+     "to": "Тестирование"
+    },
+    {
+     "at": "2026-01-10T09:00:00Z",
+     "by": "Carol",
+     "field": "status",
+     "from": "Тестирование",
+     "to": "Готово"
+    }
+   ],
+   "flow": {
+    "category_hours": {
+     "done": 735.0,
+     "indeterminate": 96.0,
+     "new": 96.0
+    },
+    "cycle_hours": 96.0,
+    "dev_entries": 1,
+    "dev_hours_by_assignee": {
+     "Alice": 48.0
+    },
+    "developer": "Alice",
+    "done_at": "2026-01-10T09:00:00Z",
+    "in_progress_at": "2026-01-06T09:00:00Z",
+    "lead_hours": 192.0,
+    "reopened": 0,
+    "sprints": {
+     "S1": {
+      "added_at": null,
+      "at_end": true,
+      "at_start": true,
+      "done_in_sprint": true,
+      "removed_at": null,
+      "sp_at_end": 3.0,
+      "sp_at_start": 3.0
+     }
+    },
+    "status_hours": {
+     "To Do": 96.0,
+     "В работе": 48.0,
+     "Готово": 735.0,
+     "Код ревью": 24.0,
+     "Тестирование": 24.0
+    }
+   },
+   "key": "CD-1",
+   "labels": [],
+   "parent": null,
+   "reporter": {
+    "id": "acc-lead",
+    "name": "Lead"
+   },
+   "resolved": "2026-01-10T09:00:00Z",
+   "sprints": [
+    "S1"
+   ],
+   "status": "Готово",
+   "story_points": 3,
+   "subtask": false,
+   "summary": "CD-1 work",
+   "timespent_hours": null,
+   "type": "История"
+  },
+  {
+   "assignee": {
+    "id": "acc-bob",
+    "name": "Bob"
+   },
+   "category": "done",
+   "components": [
+    "web"
+   ],
+   "created": "2026-01-07T09:00:00Z",
+   "estimate_hours": null,
+   "events": [
+    {
+     "at": "2026-01-07T10:00:00Z",
+     "by": "Lead",
+     "field": "sprint",
+     "from": "",
+     "to": "S1"
+    },
+    {
+     "at": "2026-01-08T09:00:00Z",
+     "by": "Bob",
+     "field": "status",
+     "from": "To Do",
+     "to": "В работе"
+    },
+    {
+     "at": "2026-01-09T09:00:00Z",
+     "by": "Bob",
+     "field": "status",
+     "from": "В работе",
+     "to": "Готово"
+    },
+    {
+     "at": "2026-01-12T09:00:00Z",
+     "by": "Lead",
+     "field": "status",
+     "from": "Готово",
+     "to": "В работе"
+    },
+    {
+     "at": "2026-01-13T09:00:00Z",
+     "by": "Bob",
+     "field": "status",
+     "from": "В работе",
+     "to": "Готово"
+    }
+   ],
+   "flow": {
+    "category_hours": {
+     "done": 735.0,
+     "indeterminate": 48.0,
+     "new": 24.0
+    },
+    "cycle_hours": 120.0,
+    "dev_entries": 2,
+    "dev_hours_by_assignee": {
+     "Bob": 48.0
+    },
+    "developer": "Bob",
+    "done_at": "2026-01-13T09:00:00Z",
+    "in_progress_at": "2026-01-08T09:00:00Z",
+    "lead_hours": 144.0,
+    "reopened": 1,
+    "sprints": {
+     "S1": {
+      "added_at": "2026-01-07T10:00:00Z",
+      "at_end": true,
+      "at_start": false,
+      "done_in_sprint": true,
+      "removed_at": null,
+      "sp_at_end": 1.0,
+      "sp_at_start": null
+     }
+    },
+    "status_hours": {
+     "To Do": 24.0,
+     "В работе": 48.0,
+     "Готово": 735.0
+    }
+   },
+   "key": "CD-2",
+   "labels": [],
+   "parent": null,
+   "reporter": {
+    "id": "acc-lead",
+    "name": "Lead"
+   },
+   "resolved": "2026-01-13T09:00:00Z",
+   "sprints": [
+    "S1"
+   ],
+   "status": "Готово",
+   "story_points": 1,
+   "subtask": false,
+   "summary": "CD-2 work",
+   "timespent_hours": null,
+   "type": "Баг"
+  },
+  {
+   "assignee": {
+    "id": "acc-bob",
+    "name": "Bob"
+   },
+   "category": "indeterminate",
+   "components": [
+    "web"
+   ],
+   "created": "2026-01-02T09:00:00Z",
+   "estimate_hours": null,
+   "events": [
+    {
+     "at": "2026-01-03T09:00:00Z",
+     "by": "Lead",
+     "field": "sprint",
+     "from": "",
+     "to": "S1"
+    },
+    {
+     "at": "2026-01-12T09:00:00Z",
+     "by": "Bob",
+     "field": "status",
+     "from": "To Do",
+     "to": "В работе"
+    },
+    {
+     "at": "2026-01-19T08:00:00Z",
+     "by": "Lead",
+     "field": "sprint",
+     "from": "S1",
+     "to": "S1, S2"
+    },
+    {
+     "at": "2026-01-20T09:00:00Z",
+     "by": "Bob",
+     "field": "sp",
+     "from": "5",
+     "to": "8"
+    }
+   ],
+   "flow": {
+    "category_hours": {
+     "indeterminate": 687.0,
+     "new": 240.0
+    },
+    "cycle_hours": null,
+    "dev_entries": 1,
+    "dev_hours_by_assignee": {
+     "Bob": 687.0
+    },
+    "developer": "Bob",
+    "done_at": null,
+    "in_progress_at": "2026-01-12T09:00:00Z",
+    "lead_hours": null,
+    "reopened": 0,
+    "sprints": {
+     "S1": {
+      "added_at": null,
+      "at_end": true,
+      "at_start": true,
+      "done_in_sprint": false,
+      "removed_at": null,
+      "sp_at_end": 5.0,
+      "sp_at_start": 5.0
+     },
+     "S2": {
+      "added_at": null,
+      "at_end": true,
+      "at_start": true,
+      "done_in_sprint": false,
+      "removed_at": null,
+      "sp_at_end": 8.0,
+      "sp_at_start": 5.0
+     }
+    },
+    "status_hours": {
+     "To Do": 240.0,
+     "В работе": 687.0
+    }
+   },
+   "key": "CD-3",
+   "labels": [],
+   "parent": null,
+   "reporter": {
+    "id": "acc-lead",
+    "name": "Lead"
+   },
+   "resolved": null,
+   "sprints": [
+    "S1",
+    "S2"
+   ],
+   "status": "В работе",
+   "story_points": 8,
+   "subtask": false,
+   "summary": "CD-3 work",
+   "timespent_hours": null,
+   "type": "История"
+  },
+  {
+   "assignee": {
+    "id": "acc-alice",
+    "name": "Alice"
+   },
+   "category": "new",
+   "components": [
+    "web"
+   ],
+   "created": "2026-01-15T09:00:00Z",
+   "estimate_hours": null,
+   "events": [
+    {
+     "at": "2026-01-16T09:00:00Z",
+     "by": "Lead",
+     "field": "sprint",
+     "from": "",
+     "to": "S2"
+    },
+    {
+     "at": "2026-01-25T09:00:00Z",
+     "by": "Lead",
+     "field": "sprint",
+     "from": "S2",
+     "to": ""
+    }
+   ],
+   "flow": {
+    "category_hours": {
+     "new": 615.0
+    },
+    "cycle_hours": null,
+    "dev_entries": 0,
+    "dev_hours_by_assignee": {},
+    "developer": "Alice",
+    "done_at": null,
+    "in_progress_at": null,
+    "lead_hours": null,
+    "reopened": 0,
+    "sprints": {
+     "S2": {
+      "added_at": null,
+      "at_end": false,
+      "at_start": true,
+      "done_in_sprint": false,
+      "removed_at": "2026-01-25T09:00:00Z",
+      "sp_at_end": 2.0,
+      "sp_at_start": 2.0
+     }
+    },
+    "status_hours": {
+     "To Do": 615.0
+    }
+   },
+   "key": "CD-4",
+   "labels": [],
+   "parent": null,
+   "reporter": {
+    "id": "acc-lead",
+    "name": "Lead"
+   },
+   "resolved": null,
+   "sprints": [],
+   "status": "To Do",
+   "story_points": 2,
+   "subtask": false,
+   "summary": "CD-4 work",
+   "timespent_hours": null,
+   "type": "История"
+  },
+  {
+   "assignee": {
+    "id": "acc-alice",
+    "name": "Alice"
+   },
+   "category": "done",
+   "components": [
+    "web"
+   ],
+   "created": "2026-01-20T09:00:00Z",
+   "estimate_hours": null,
+   "events": [
+    {
+     "at": "2026-01-21T09:00:00Z",
+     "by": "Alice",
+     "field": "status",
+     "from": "To Do",
+     "to": "В работе"
+    }
+   ],
+   "flow": {
+    "category_hours": {
+     "indeterminate": 471.0,
+     "new": 24.0
+    },
+    "cycle_hours": 24.0,
+    "dev_entries": 1,
+    "dev_hours_by_assignee": {
+     "Alice": 471.0
+    },
+    "developer": "Alice",
+    "done_at": "2026-01-22T09:00:00Z",
+    "in_progress_at": "2026-01-21T09:00:00Z",
+    "lead_hours": 48.0,
+    "reopened": 0,
+    "sprints": {
+     "S2": {
+      "added_at": "2026-01-20T09:00:00Z",
+      "at_end": true,
+      "at_start": false,
+      "done_in_sprint": true,
+      "removed_at": null,
+      "sp_at_end": null,
+      "sp_at_start": null
+     }
+    },
+    "status_hours": {
+     "To Do": 24.0,
+     "В работе": 471.0
+    }
+   },
+   "key": "CD-5",
+   "labels": [],
+   "parent": null,
+   "reporter": {
+    "id": "acc-lead",
+    "name": "Lead"
+   },
+   "resolved": "2026-01-22T09:00:00Z",
+   "sprints": [
+    "S2"
+   ],
+   "status": "Готово",
+   "story_points": null,
+   "subtask": false,
+   "summary": "CD-5 work",
+   "timespent_hours": null,
+   "type": "Баг"
+  }
+ ],
+ "meta": {
+  "board": {
+   "id": 7,
+   "name": "CarcityDev",
+   "type": "scrum"
+  },
+  "changelog_incomplete": [
+   "CD-5"
+  ],
+  "dev_status": "в работе|in progress|in development|разработк",
+  "fetched_at": "2026-02-10T00:00:00Z",
+  "issues": 5,
+  "jql": "updated >= 2026-01-01",
+  "site": "127.0.0.1",
+  "source": "jira",
+  "sp_field": "customfield_10016"
+ },
+ "sprints": [
+  {
+   "complete": "2026-01-19T08:00:00Z",
+   "end": "2026-01-19T09:00:00Z",
+   "goal": "auth",
+   "id": 1,
+   "name": "S1",
+   "start": "2026-01-05T09:00:00Z",
+   "state": "closed"
+  },
+  {
+   "complete": "2026-02-02T08:00:00Z",
+   "end": "2026-02-02T09:00:00Z",
+   "goal": "",
+   "id": 2,
+   "name": "S2",
+   "start": "2026-01-19T09:00:00Z",
+   "state": "closed"
+  }
+ ],
+ "statuses": {
+  "To Do": "new",
+  "В работе": "indeterminate",
+  "Готово": "done",
+  "Код ревью": "indeterminate",
+  "Тестирование": "indeterminate"
+ }
+}

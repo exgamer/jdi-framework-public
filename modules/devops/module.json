@@ -1,0 +1,72 @@
+{
+  "name": "devops",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "DevOps and delivery",
+  "description": "DevOps direction: delivery and operation of any service — CI/CD, container images, Kubernetes and Helm, environments, config and secrets, releases and rollback, migrations in deploy, observability, reverse proxy for a web client, backups, infrastructure as code, supply chain, resources and cost",
+  "requires": [
+    "software"
+  ],
+  "detect": [],
+  "suggest": [
+    {"file": "Dockerfile"},
+    {"file": "Dockerfile.*"},
+    {"file": "docker-compose.yml"},
+    {"file": "docker-compose.yaml"},
+    {"file": "compose.yaml"},
+    {"file": ".gitlab-ci.yml"},
+    {"file": ".github/workflows/*.yml"},
+    {"file": ".github/workflows/*.yaml"},
+    {"file": "Chart.yaml"},
+    {"file": "k8s"},
+    {"file": "helm"},
+    {"file": "*.tf"}
+  ],
+  "tools": [
+    {"name": "hadolint", "check": "hadolint --version", "required": false, "why": "Dockerfile rules (slot scanners, tools/scan/scan.py): changed Dockerfiles in lint, the whole repository in an audit", "install": {"macos": "brew install hadolint", "url": "https://github.com/hadolint/hadolint/releases"}},
+    {"name": "checkov", "check": "checkov --version", "required": false, "why": "misconfigurations of Dockerfile, Kubernetes, Helm, Terraform and CI (slot scanners, tools/scan/scan.py): changed files in lint, the whole repository in an audit", "install": {"macos": "brew install checkov", "linux": "pipx install checkov", "url": "https://www.checkov.io/2.Basics/Installing%20Checkov.html"}}
+  ],
+  "slots": {
+    "scanners": "scanners.json",
+    "deps.eol": "eol.json",
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "security": "security.md",
+    "architecture": {
+      "ops-environments": "architecture/environments.md",
+      "ops-observability": "architecture/observability.md",
+      "ops-iac": "architecture/iac.md"
+    },
+    "patterns": {
+      "ops-ci": "patterns/ci.md",
+      "ops-containers": "patterns/containers.md",
+      "ops-kubernetes": "patterns/kubernetes.md",
+      "ops-release": "patterns/release.md",
+      "ops-proxy": "patterns/proxy.md",
+      "ops-backups": "patterns/backups.md",
+      "ops-supply-chain": "patterns/supply-chain.md",
+      "ops-cost": "patterns/cost.md"
+    },
+    "lint": [
+      "python3 {DF}/tools/lint/greps.py <project root> devops --base <base>",
+      "python3 {DF}/tools/scan/scan.py <project root> devops --base <base>"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "security.md",
+      "architecture/**",
+      "patterns/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "security.md",
+      "architecture/**",
+      "patterns/**"
+    ]
+  }
+}

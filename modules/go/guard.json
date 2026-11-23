@@ -1,0 +1,19 @@
+{
+  "about": "Go stack stops (core/contract.md, «Stops before action»).",
+  "rules": [
+    {
+      "id": "go-migrate",
+      "tool": "Bash",
+      "command": "^(?:\\w+=\\S*\\s+)*(?:(?:docker|podman)\\s+exec\\b.*?\\s|go\\s+run\\b.*?\\s)?(?:\\S*/)?goose\\b.*\\s(?:up|up-by-one|up-to|down|down-to|redo|reset)\\b|^(?:\\w+=\\S*\\s+)*(?:(?:docker|podman)\\s+exec\\b.*?\\s|go\\s+run\\b.*?\\s)?(?:\\S*/)?migrate\\b.*\\s(?:up|down|drop|force|goto)\\b",
+      "decision": "ask",
+      "reason": "Running migrations (goose, migrate) — only on the user's «yes», each time (core/principles.md, «Database actions»)."
+    },
+    {
+      "id": "go-dependency-source",
+      "tool": "Edit",
+      "path": "(?-i:^vendor/)|^/.*/pkg/mod/",
+      "decision": "deny",
+      "reason": "Dependency code (vendor/ in the project root, Go module cache) is not edited: the package has its own owner and versions (core/principles.md, «Where»). What you need goes into the project; shared fixes — into the task result as a proposal to the SDK owner."
+    }
+  ]
+}

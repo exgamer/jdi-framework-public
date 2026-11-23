@@ -1,0 +1,15 @@
+{
+  "name": "qwen-coder-14b",
+  "provider": "openai-compatible",
+  "context_tokens": 32768,
+  "output_tokens": 8192,
+  "tools": "json",
+  "task_limit": {"files": 4, "layers": 1, "steps": 60, "lines": 300},
+  "rules": "pack",
+  "pack_budget": 16000,
+  "roles": ["code", "qa-tests"],
+  "parallel": 1,
+  "retries": 1,
+  "chars_per_token": 3.5,
+  "about": "synthetic local model card for the proofs of tools/models, tools/context"
+}

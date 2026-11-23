@@ -1,0 +1,59 @@
+{
+  "name": "legal",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Legal documents",
+  "description": "Direction «contract review»: contract type, all points with default law, rated risks, redline proposals with fallback, jurisdiction specifics — not a substitute for a lawyer",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "legal.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result form: contract review `docs/tasks/<key>/legal-review.md`",
+      "missing": "above: ask the user for the result form"
+    },
+    "legal.jurisdiction": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "country specifics a contract review checks: laws and their official source, personal data, language, tax, signature, disputes",
+      "missing": "above: ask the user for the jurisdiction; only the form points"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "legal.result": "results/legal-review.md",
+    "legal.jurisdiction": "jurisdictions/kz.md",
+    "verify.commands": [
+      "python3 {DF}/modules/legal/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-legal-reviewer:program",
+      "critic:critic"
+    ],
+    "roles": [
+      "skills/jdi-legal-reviewer/",
+      "agents/jdi-legal-reviewer.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/legal-review.md",
+      "jurisdictions/kz.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

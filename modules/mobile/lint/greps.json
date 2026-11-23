@@ -1,0 +1,490 @@
+[
+  {
+    "id": "app-secret",
+    "tag": "secret-in-app-binary",
+    "message": "a secret in app code or build config — the binary is public (mobile security.md)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.m",
+      "*.dart",
+      "*.js",
+      "*.ts",
+      "*.tsx",
+      "*.gradle",
+      "*.kts",
+      "*.plist",
+      "*.xml"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*/test/*",
+      "*/androidTest/*"
+    ],
+    "regex": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\bAKIA[0-9A-Z]{16}\\b|\\bgh[pousr]_[A-Za-z0-9]{36}\\b|\\bglpat-[A-Za-z0-9_-]{20,}|\\bsk_live_[A-Za-z0-9]{16,}|(?i:secret|api_?key|access_?key|private_?key|client_?secret|password|token)\\w*[\"']?\\s*[:=]\\s*[\"'][A-Za-z0-9_\\-./+=]{16,}[\"']"
+  },
+  {
+    "id": "cleartext",
+    "tag": "cleartext-traffic",
+    "message": "cleartext traffic allowed (mobile security.md)",
+    "include": [
+      "*.xml",
+      "*.plist"
+    ],
+    "exclude": [],
+    "regex": "usesCleartextTraffic=\"true\"|cleartextTrafficPermitted=\"true\"|<key>NSAllowsArbitraryLoads</key>\\s*<true\\s*/>|<key>NSExceptionAllowsInsecureHTTPLoads</key>\\s*<true\\s*/>"
+  },
+  {
+    "id": "exported-component",
+    "tag": "exported-component-unprotected",
+    "candidate": true,
+    "message": "exported component without android:permission — launcher or protected? (mobile security.md)",
+    "include": [
+      "*AndroidManifest.xml"
+    ],
+    "exclude": [],
+    "regex": "<(?:activity|activity-alias|receiver|provider|service)\\b(?![^>]*android:permission)[^>]*android:exported=\"true\""
+  },
+  {
+    "id": "plain-storage",
+    "tag": "insecure-local-storage",
+    "message": "a token or password in plain local storage — Keychain/Keystore-backed storage (mobile security.md#storage)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.dart",
+      "*.js",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*/test/*"
+    ],
+    "regex": "(?:putString|setString|AsyncStorage\\.setItem|UserDefaults\\.standard\\.set|\\.set)\\([^\\n]*[\"'](?i:\\w*(?:token|password|secret|pin_?code))[\"']"
+  },
+  {
+    "id": "cert-validation-off",
+    "tag": "cleartext-traffic",
+    "message": "certificate or hostname validation disabled — any proxy reads the traffic (mobile security.md#network)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.m",
+      "*.dart",
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "ALLOW_ALL_HOSTNAME_VERIFIER|\\bNoopHostnameVerifier\\b|hostnameVerifier\\s*\\{\\s*_\\s*,\\s*_\\s*->\\s*true\\s*\\}|setHostnameVerifier\\(\\s*\\(?\\s*\\w+\\s*,\\s*\\w+\\s*\\)?\\s*->\\s*true|badCertificateCallback\\s*=\\s*\\([^)]*\\)\\s*=>\\s*true|checkServerTrusted\\([^)]*\\)\\s*(?:throws\\s+[\\w.]+\\s*)?\\{\\s*\\}|onReceivedSslError\\b[^{]*\\{[^}]{0,200}?\\.proceed\\(\\s*\\)"
+  },
+  {
+    "id": "http-url",
+    "tag": "cleartext-traffic",
+    "message": "an http:// URL in app code — HTTPS only (mobile security.md#network)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.m",
+      "*.dart",
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "[\"'`]http://(?!localhost\\b|127\\.0\\.0\\.1\\b|10\\.0\\.2\\.2\\b|0\\.0\\.0\\.0\\b|www\\.w3\\.org/|schemas\\.android\\.com/)[A-Za-z0-9]",
+    "skip": "^\\s*(?://|\\*|/\\*|#)",
+    "candidate": true
+  },
+  {
+    "id": "log-secret",
+    "tag": "sensitive-data-in-logs",
+    "message": "a token or password value in a log call — device logs and crash breadcrumbs are readable (mobile security.md#logs)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.m",
+      "*.dart",
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\b(?:Log\\.[vdiwe]|Timber\\.[vdiwe]|println|print|debugPrint|NSLog|console\\.(?:log|debug|info|warn))\\([^\\n]*?(?:(?:\\$\\{?|\\\\\\(|\\+\\s*)[\\w.?!]*?(?i:token|password|passwd|secret)\\b(?![.?(\\w])|(?:\\(|,)\\s*[\\w.?!]*?(?i:token|password|passwd|secret)\\s*[,)])",
+    "candidate": true
+  },
+  {
+    "id": "debuggable",
+    "tag": "debuggable-release",
+    "message": "android:debuggable in the manifest — the build type decides it, a release must not be debuggable (mobile security.md#build)",
+    "include": [
+      "*AndroidManifest.xml"
+    ],
+    "exclude": [
+      "*/debug/*"
+    ],
+    "regex": "android:debuggable=\"true\""
+  },
+  {
+    "id": "webview-file-access",
+    "tag": "webview-unsafe-config",
+    "message": "WebView file or universal access from file URLs, or any origin allowed (mobile security.md#webview)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.m",
+      "*.dart",
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "setAllow(?:Universal|File)AccessFromFileURLs\\(\\s*true|allow(?:Universal|File)AccessFromFileURLs\\s*=\\s*true|originWhitelist=\\{\\[\\s*[\"']\\*[\"']\\s*\\]\\}"
+  },
+  {
+    "id": "webview-js-bridge",
+    "tag": "webview-bridge-exposed",
+    "candidate": true,
+    "message": "a JavaScript bridge into a WebView — only own origins from an allowlist reach it? (mobile security.md#webview)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift",
+      "*.m",
+      "*.dart",
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\.addJavascriptInterface\\(|\\.add\\(\\s*\\w+\\s*,\\s*name:|\\baddScriptMessageHandler\\(|\\baddJavaScriptChannel\\(|\\bJavascriptChannel\\("
+  },
+  {
+    "id": "backup-allowed",
+    "tag": "backup-includes-secrets",
+    "candidate": true,
+    "message": "app backup on — tokens and the user DB excluded (dataExtractionRules/fullBackupContent)? (mobile security.md#storage)",
+    "include": [
+      "*AndroidManifest.xml"
+    ],
+    "exclude": [],
+    "regex": "<application\\b(?![^>]*android:(?:dataExtractionRules|fullBackupContent))[^>]*android:allowBackup=\"true\""
+  },
+  {
+    "id": "api-call-in-loop",
+    "tag": "external-call-in-loop",
+    "candidate": true,
+    "message": "a network or storage call per item in a loop — one request for the list (a batch endpoint), a batch DB write, or bounded parallelism (software code-external-calls #batch)",
+    "include": [
+      "*.kt",
+      "*.swift",
+      "*.dart",
+      "*.ts",
+      "*.tsx",
+      "*.js",
+      "*.jsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.*",
+      "*.test.*",
+      "*.spec.*",
+      "*/build/*"
+    ],
+    "regex": "(?:\\bfor\\s*\\(?\\s*(?:(?:val|let|var|final|const)\\s+)?(?:[A-Z]\\w*(?:<[^>{}\\n]*>)?\\??\\s+)?\\w+\\s+(?:in|of)\\b[^{\\n]*\\{|\\.forEach\\s*\\{|\\.map\\s*\\{\\s*(?:\\w+\\s*->\\s*)?async\\b|\\.(?:map|forEach)\\(\\s*async\\b)[\\s\\S]{0,300}?(?<![\\w$])(?:await\\s+)?(?!analytics)(?:(?:api|client|service|http|dio|repository|dao)\\w*|\\w+(?:Api|Client|Service|Repository|Dao))\\.(?!(?:track|logEvent|log)\\b)\\w+\\s*\\("
+  },
+  {
+    "id": "logic-in-view",
+    "tag": "logic-in-view",
+    "message": "the ViewModel/Bloc imports the UI framework (Context, View, UIKit, SwiftUI, Flutter widgets) — platform things through interfaces (mobile architecture/layers.md#layers)",
+    "include": [
+      "*ViewModel.kt",
+      "*ViewModel.java",
+      "*ViewModel.swift",
+      "*ViewModel.dart",
+      "*Cubit.dart",
+      "*Bloc.dart"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "^import\\s+(?:android\\.content\\.Context\\b|android\\.view\\.|android\\.widget\\.|UIKit\\b|SwiftUI\\b)|^import\\s+[\\\"']package:flutter/(?:material|widgets|cupertino)\\.dart[\\\"']"
+  },
+  {
+    "id": "lifecycle-leak",
+    "tag": "lifecycle-leak",
+    "candidate": true,
+    "message": "GlobalScope, a detached task or a raw thread — an owner scope tied to the lifecycle (mobile architecture/layers.md#concurrency)",
+    "include": [
+      "*.kt",
+      "*.java",
+      "*.swift"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\bGlobalScope\\.|\\bTask\\.detached\\b|\\bThread\\s*\\{|\\bnew\\s+Thread\\(|\\bDispatchQueue\\.global\\("
+  },
+  {
+    "id": "destructive-migration",
+    "tag": "old-client-broken",
+    "candidate": true,
+    "message": "destructive DB migration — drops unsent changes of released versions; a versioned migration (mobile architecture/data.md)",
+    "include": [
+      "*.kt",
+      "*.java"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\bfallbackToDestructiveMigration\\w*\\("
+  },
+  {
+    "id": "notify-all",
+    "tag": "mobile-list-performance",
+    "message": "notifyDataSetChanged() — ListAdapter with DiffUtil (mobile patterns/lists.md)",
+    "include": [
+      "*.kt",
+      "*.java"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\.notifyDataSetChanged\\(\\s*\\)"
+  },
+  {
+    "id": "deprecated-back",
+    "tag": "platform-guidelines-ignored",
+    "message": "deprecated onBackPressed override — OnBackPressedDispatcher/BackHandler for predictive back (mobile patterns/adaptive.md)",
+    "include": [
+      "*.kt",
+      "*.java"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\boverride\\s+fun\\s+onBackPressed\\s*\\(\\s*\\)|\\bpublic\\s+void\\s+onBackPressed\\s*\\(\\s*\\)"
+  },
+  {
+    "id": "text-size-fixed",
+    "tag": "mobile-a11y-violation",
+    "message": "text size in dp/px — sp, so the system font size applies (mobile patterns/a11y.md)",
+    "include": [
+      "*.xml",
+      "*.kt"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "android:textSize=\\\"\\d+(?:\\.\\d+)?(?:dp|dip|px|pt)\\\"|\\bfontSize\\s*=\\s*\\d+(?:\\.\\d+)?\\.dp\\b"
+  },
+  {
+    "id": "font-scaling-off",
+    "tag": "mobile-a11y-violation",
+    "candidate": true,
+    "message": "text scaling turned off — body text scales; a cap only for space-limited items (mobile patterns/a11y.md)",
+    "include": [
+      "*.dart",
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "allowFontScaling=\\{\\s*false\\s*\\}|maxFontSizeMultiplier=\\{\\s*1(?:\\.0)?\\s*\\}|\\bTextScaler\\.noScaling\\b|\\btextScaleFactor:\\s*1(?:\\.0)?\\b"
+  },
+  {
+    "id": "index-key",
+    "tag": "mobile-list-performance",
+    "candidate": true,
+    "message": "the item index as a list key — a stable key from the id (mobile patterns/lists.md)",
+    "include": [
+      "*.js",
+      "*.jsx",
+      "*.ts",
+      "*.tsx",
+      "*.dart",
+      "*.kt"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "keyExtractor=\\{\\s*\\(\\s*[\\w$]*\\s*,\\s*(?:index|idx|i)\\s*\\)\\s*=>\\s*(?:String\\(\\s*)?(?:index|idx|i)\\b|\\bValueKey\\(\\s*(?:index|idx|i)\\s*\\)|\\bkey\\s*=\\s*\\{\\s*(?:index|idx|i)\\s*,\\s*\\w+\\s*->\\s*(?:index|idx|i)\\s*\\}"
+  },
+  {
+    "id": "encrypted-prefs-deprecated",
+    "tag": "insecure-local-storage",
+    "candidate": true,
+    "message": "EncryptedSharedPreferences is deprecated — the project's wrapper over a Keystore key (mobile security.md#storage)",
+    "include": [
+      "*.kt",
+      "*.java"
+    ],
+    "exclude": [
+      "*Test.*",
+      "*Tests.*",
+      "*_test.dart",
+      "*.test.*",
+      "*.spec.*",
+      "*/test/*",
+      "*/tests/*",
+      "*/androidTest/*",
+      "*/__tests__/*"
+    ],
+    "regex": "\\bEncryptedSharedPreferences\\b"
+  },
+  {
+    "id": "test-sleep",
+    "tag": "test-fixed-sleep",
+    "candidate": true,
+    "message": "a fixed pause in a test — a test dispatcher or clock, idling resources, waitUntil (mobile patterns/testing.md)",
+    "include": [
+      "*Test.kt",
+      "*Tests.kt",
+      "*Test.java",
+      "*Test.swift",
+      "*Tests.swift",
+      "*_test.dart",
+      "*.test.ts",
+      "*.test.tsx",
+      "*.test.js",
+      "*.test.jsx",
+      "*.spec.ts",
+      "*.spec.js",
+      "*/androidTest/*",
+      "*/e2e/*"
+    ],
+    "exclude": [],
+    "regex": "\\bThread\\.sleep\\(|\\bSystemClock\\.sleep\\(|\\bTask\\.sleep\\(|(?<![\\w.])u?sleep\\(\\s*\\d|\\bFuture\\.delayed\\(|\\bwaitForTimeout\\(|\\bcy\\.wait\\(\\s*\\d|new\\s+Promise\\(\\s*\\(?\\s*[\\w$]+\\s*\\)?\\s*=>\\s*setTimeout\\(|\\bawait\\s+(?:sleep|delay|wait|pause)\\(\\s*\\d",
+    "skip": "^\\s*(?://|/\\*|\\*)"
+  }
+]

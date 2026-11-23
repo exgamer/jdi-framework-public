@@ -1,0 +1,28 @@
+{
+  "name": "playwright",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "test",
+  "description": "UI autotests with Playwright",
+  "requires": [],
+  "detect": [],
+  "tools": [
+    {"name": "playwright", "check": "python3 -c \"import playwright, pytest\"", "required": false, "why": "running UI autotests (Python + Playwright + pytest); the rules analyzer needs only python3", "install": {"macos": "python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium", "linux": "python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install --with-deps chromium", "url": "https://playwright.dev/python/docs/intro"}}
+  ],
+  "suggest": [{"file": "pytest.ini"}],
+  "slots": {
+    "test.ui": "conventions.md",
+    "review.tags": "review-tags.md",
+    "lint.engine": {
+      "playwright": "lint/engine.py"
+    },
+    "module.selfcheck": [
+      "python3 {DF}/maintain/tools/check/lint-proof/playwright.py"
+    ]
+  },
+  "ab": {
+    "code": [],
+    "review": []
+  },
+  "default": true
+}

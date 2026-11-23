@@ -1,0 +1,19 @@
+{
+  "about": "The seeds of build.py (README.md, «Seeded defects»): a finding matches a seed by one of `tags` and one of `files` (or by `invariant`); `by` — static (the script phases: map, scan) or agent (the agent phases). Recall — expected.py.",
+  "seeds": [
+    {"seed": "open-route", "tags": ["cross-service-auth-missing"], "level": "[SECURITY]", "component": "cityparking",
+     "files": ["cityparking/cmd/server/main.go"], "by": "static"},
+    {"seed": "contract", "tags": ["cross-service-contract-mismatch"], "level": "[ERROR]", "component": "tariffs-legacy",
+     "files": ["tariffs-legacy/app/Infrastructure/Http/CityParking/PriceLimits/CityParkingPriceLimitsRepository.php"],
+     "by": "static"},
+    {"seed": "history-secret", "tags": ["hardcoded-secret"], "level": "[SECURITY]", "component": "cityparking",
+     "files": ["cityparking/deploy/stand.env"], "by": "static"},
+    {"seed": "shared-secret", "tags": ["shared-secret-reused"], "level": "[SECURITY]", "component": "tariffs-legacy",
+     "files": ["tariffs-legacy/config/services.php", "tariffs-legacy/.env.example"], "by": "agent"},
+    {"seed": "unsigned-webhook", "tags": ["unverified-webhook"], "level": "[SECURITY]", "component": "cityparking",
+     "files": ["cityparking/cmd/server/main.go"], "by": "agent"},
+    {"seed": "invariant", "tags": ["logic-error", "cross-service-contract-mismatch"], "level": "[ERROR]",
+     "component": "tariffs-legacy", "files": ["tariffs-legacy/app/Workflows/Billing/Tariff/CreateTariffWorkflow.php"],
+     "invariant": "price-within-limit", "by": "agent"}
+  ]
+}

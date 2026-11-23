@@ -1,0 +1,158 @@
+{
+  "name": "go",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "stack",
+  "description": "Go — language without an SDK",
+  "requires": [
+    "backend"
+  ],
+  "detect": [
+    {
+      "file": "go.mod"
+    }
+  ],
+  "tools": [
+    {"name": "go", "check": "go version", "version": "go(\\d+\\.\\d+)", "min": "1.21", "required": true, "why": "build and tests (verify.commands); 1.21+ fetches the go.mod toolchain itself", "install": {"macos": "brew install go", "url": "https://go.dev/doc/install"}},
+    {"name": "golangci-lint", "check": "golangci-lint --version", "version": "version v?(\\d+\\.\\d+)", "min": "2.0", "required": true, "why": "framework rules on Go code (tools/lint/lint.py go)", "install": {"macos": "brew install golangci-lint", "linux": "curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b \"$(go env GOPATH)/bin\"", "url": "https://golangci-lint.run/welcome/install/"}},
+    {"name": "gosec", "check": "gosec -version", "required": false, "why": "Go security rules over the whole repository in an audit (slot scanners, tools/scan/scan.py); development — inside golangci-lint", "install": {"macos": "brew install gosec", "linux": "go install github.com/securego/gosec/v2/cmd/gosec@latest", "url": "https://github.com/securego/gosec"}},
+    {"name": "govulncheck", "check": "govulncheck -version", "required": false, "why": "known vulnerabilities the code reaches (slot deps.audit, tools/deps/audit.py)", "install": {"macos": "brew install govulncheck", "linux": "go install golang.org/x/vuln/cmd/govulncheck@latest", "url": "https://go.dev/doc/tutorial/govulncheck"}}
+  ],
+  "slots": {
+    "deps.eol": "eol.json",
+    "deps.licenses": [
+      "go: */go.mod"
+    ],
+    "scanners": "scanners.json",
+    "paths.domain": [
+      "*/internal/domains/**",
+      "*/internal/workflows/**"
+    ],
+    "guard": "guard.json",
+    "format": {
+      "*.go": "gofmt -w <files>"
+    },
+    "map.build": [
+      "python3 {DF}/modules/go/map.py <project root>"
+    ],
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "structure.tests": "structure.md#tests",
+    "conventions": "conventions.md",
+    "style": "style.md",
+    "security": "security.md",
+    "review.tags": "review-tags.md",
+    "review.checks": "review-checks.md",
+    "deps.outdated": [
+      "python3 {DF}/tools/deps/outdated.py probe go-list -- go list -m -u -json all  # direct modules of go.mod; a major update (a /v2 path) is not shown"
+    ],
+    "deps.audit": [
+      "python3 {DF}/tools/deps/audit.py probe govulncheck -- govulncheck -json ./...  # only vulnerabilities the code reaches"
+    ],
+    "test.coverage": [
+      "out=$(mktemp) && go test -coverprofile=\"$out\" ./... >/dev/null && go tool cover -func=\"$out\" | tail -n 1; s=$?; rm -f \"$out\"; exit $s  # the last line: «total: (statements) NN.N%»"
+    ],
+    "verify.commands": [
+      "go build ./...",
+      "go vet ./...",
+      "go test ./...",
+      "{ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git ls-files -z -co --exclude-standard -- '*.go' ':!:vendor/'; else find . -name '*.go' -not -path './vendor/*' -not -path '*/node_modules/*' -print0; fi; } | xargs -0 sh -c 'for f; do [ -f \"$f\" ] && printf \"%s\\0\" \"$f\"; done; :' _ | xargs -0 gofmt -l 2>&1 | sed -E '/:[0-9]+:[0-9]+: /!s/$/:1: not formatted (gofmt -l)/' | grep . && exit 1 || true  # files of the repository (outside git — all but vendor/, node_modules): not vendor/, not ignored (web/node_modules, builds), names with spaces kept; a listed file or a file gofmt cannot parse — a failure"
+    ],
+    "verify.affected": [
+      "python3 {DF}/modules/go/affected.py <project root>"
+    ],
+    "verify.failures": [
+      "^\\s*--- FAIL: (\\S+)",
+      "^FAIL\\s+(\\S+)\\s",
+      "^(?:vet: )?(\\S+?\\.go):\\d+(?::\\d+)?: (.+)$",
+      "^(\\S*swagger\\.(?:json|ya?ml)):\\d+(?::\\d+)?: (.+)$"
+    ],
+    "verify.build-errors": [
+      "\\[build failed\\]$",
+      "does not implement",
+      "undefined: ",
+      "(?:not enough|too many) arguments",
+      "cannot use .+ as .+ value",
+      "could not import",
+      "has no field or method"
+    ],
+    "verify.integration": [
+      "go vet -tags integration ./...",
+      "go test -tags integration -count=1 -p <integration p> -timeout ${DF_INTEGRATION_TIMEOUT:-600s} -v ./...  # DB — TEST_DATABASE_URL; -count=1 — the DB is outside go test's cache key; -p — selfcheck.integration_p of .jdi/settings.json, default 1: one DB for all packages (structure.md#integration-parallel); -timeout — set by selfcheck unless in the environment: selfcheck.integration_timeout, else 2 × the median slowest package of the green runs, at least 10m, below the part limit"
+    ],
+    "plan.shared-files": [
+      "errors.go  # errors",
+      "enum.go  # constants (SQL too)",
+      "dto.go"
+    ],
+    "plan.contract-types": [
+      "entity.go"
+    ],
+    "verify.integration-env": [
+      "TEST_DATABASE_URL"
+    ],
+    "verify.integration-services": [
+      "TEST_DATABASE_URL",
+      "TEST_REDIS_ADDR"
+    ],
+    "verify.integration-files": [
+      "^//go:build .*\\bintegration\\b"
+    ],
+    "verify.test": [
+      "go test -tags integration -count=1 -v -run '^<test>$' ./<test dir>  # the bug test's package only; -tags integration — the bug test may be an integration one"
+    ],
+    "verify.passed": [
+      "^ok\\s+(\\S+)",
+      "^\\?\\s+(\\S+)\\s+\\[no test files\\]"
+    ],
+    "verify.skipped": [
+      "^\\s*--- SKIP: (\\S+)"
+    ],
+    "verify.env": [
+      "go"
+    ],
+    "machine.cache": [
+      "printf '{\"path\": \"%s\", \"clean\": \"go clean -cache\"}\\n' \"$(go env GOCACHE)\""
+    ],
+    "structure.layers": "structure.md#layers",
+    "structure.layer-contents": "structure.md#layer-contents",
+    "structure.paths": [
+      "structure.md#paths",
+      "structure.md#paths-table"
+    ],
+    "structure.new-module": "structure.md#new-module",
+    "example": [
+      "examples/tariff/",
+      "examples/tariff/README.md"
+    ],
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py go <project root> --base <base>"
+    ],
+    "lint.engine": {
+      "go": "lint/engine.py"
+    },
+    "module.selfcheck": [
+      "cd {DF}/modules/go/examples/tariff && go build ./... && go vet ./... && go test ./... && test -z \"$(gofmt -l .)\"",
+      "python3 {DF}/tools/lint/lint.py go {DF}/modules/go/examples/tariff",
+      "python3 {DF}/maintain/tools/check/lint-proof/go.py {DF}/modules/go/examples/tariff"
+    ],
+    "ab.task": "{DF}/maintain/tools/ab/task/go-std"
+  },
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "style.md",
+      "structure.md",
+      "security.md",
+      "review-checks.md",
+      "examples/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "review-checks.md",
+      "security.md"
+    ]
+  }
+}

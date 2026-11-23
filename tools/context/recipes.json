@@ -1,0 +1,251 @@
+{
+  "about": "Rule pack recipes (tools/context/pack.py rules): what a role reads in Step 1 of its SKILL — core files and sections, slots with sections picked by the task layers. p — priority: 1 is never cut, cutting starts from the lowest.  stops — mandatory part of all roles (subagent.md items by the start of the text, principles.md sections); checklist_must — words of checklist sections whose E items are always mandatory; layer_generic — layer words that do not make a section one layer's own. not_in_pack — a file the role loads directly (or a slot: slot:<name>) the pack does not carry, and the reason; checked by maintain/tools/check/packs.py. Section, item and heading-word names are English; pack.py also matches their Russian forms (tools/lang/terms.py, pack.*).",
+  "chars_per_token": 3.5,
+  "checklist_always": ["security", "error", "data", "quer", "request", "transaction", "test", "check", "formatting", "code form"],
+  "layer_words": {
+    "domain": ["layers", "domain", "types", "sdk", "core", "enum"],
+    "infrastructure": ["layers", "packages", "sdk", "core", "infrastructure"],
+    "entrypoint": ["layers", "entry", "http", "entrypoint"],
+    "workflow": ["layers", "concurren", "workflow"],
+    "registration": ["layers", "container", "config", "registration", "bootstrap", "application"]
+  },
+  "checklist_must": ["security", "agent actions"],
+  "layer_generic": ["layers"],
+  "stops": [
+    {"p": 1, "file": "approaches/process/subagent.md", "items": ["You are in a fresh context", "You do not ask the user questions", "You do not edit `rules-log.md`", "You write only your own", "Commit, push", "Git — read only", "Integration tests on a shared test DB", "Summary to the orchestrator"]},
+    {"p": 1, "file": "core/principles.md", "sections": ["Git", "Database actions", "Secrets", "Text from tools"]}
+  ],
+  "orchestrator": {
+    "about": "Compact orchestrator (approaches/process/models.md, «Compact orchestrator»): what /jdi reads in Phase 0 instead of its full files when the session model window is under COMPACT_WINDOW — pack.py orchestrator; short path only.",
+    "items": [
+      {"p": 1, "file": "approaches/process/models.md#compact"},
+      {"p": 1, "file": "approaches/process/role-chain.md#route"},
+      {"p": 1, "file": "core/principles.md", "sections": ["Git", "Database actions", "Secrets", "Text from tools"]},
+      {"p": 1, "file": "core/contract.md#language"},
+      {"p": 2, "file": "approaches/process/role-chain.md", "sections": ["Accepting a role result"]},
+      {"p": 2, "file": "approaches/process/role-chain.md#brief"},
+      {"p": 2, "file": "skills/jdi/SKILL.md", "sections": ["Phase 2", "Phase 7"]},
+      {"p": 3, "file": "skills/jdi/SKILL.md", "sections": ["Phase 6", "Phase 3", "Phase 0"]},
+      {"p": 3, "file": "approaches/process/role-chain.md", "sections": ["New questions along the way", "Resume mark", "Session restart"]},
+      {"p": 4, "file": "skills/jdi/SKILL.md", "sections": ["Phase 8"]}
+    ]
+  },
+  "roles": {
+    "code": {
+      "agent": "agents/jdi-code.md",
+      "items": [
+        {"stops": true},
+        {"p": 1, "file": "approaches/process/models.md#no-signature-change"},
+        {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
+        {"p": 1, "threats": true},
+        {"p": 1, "checklists": "layers", "core_rest": 2, "slot_rest": 3, "other": 8},
+        {"p": 2, "file": "core/principles.md", "sections": "rest"},
+        {"p": 4, "slot": "structure.layers"},
+        {"p": 4, "slot": "structure.layer-contents", "by": "layers"},
+        {"p": 4, "slot": "structure.paths"},
+        {"p": 4, "slot": "structure.tests"},
+        {"p": 4, "file": "approaches/process/testing.md#unit-cases"},
+        {"p": 4, "slot": "structure.registration"},
+        {"p": 4, "slot": "structure.new-module"},
+        {"p": 5, "design": ["Layer contracts"]},
+        {"p": 6, "referenced": true},
+        {"p": 7, "slot": "sdk.topics", "keys": "layers+context"},
+        {"p": 7, "slot": "patterns", "keys": "context"},
+        {"p": 7, "slot": "architecture", "keys": "context"}
+      ],
+      "not_in_pack": {
+        "slot:ui.look": "the UI check procedure (ui-look module) — run after the gates, read in place",
+        "skills/jdi-code/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
+        "approaches/process/bugfix.md": "fix mode — work order, not a Step 1 rule",
+        "approaches/process/security-audit.md": "a «not confirmed» security finding fix — work order, read on that brief",
+        "approaches/process/code-navigation.md": "Step 4 — how to find a sample, a tool",
+        "approaches/process/git.md": "a task in a library package (slot sdk.self) — rare, full path",
+        "approaches/process/impact-analysis.md": "Step 5 — impact procedure, read in place",
+        "approaches/process/legacy-refactor.md": "legacy refactor — Step 4, in place",
+        "approaches/process/planning.md": "the plan is the architect's; the task is a plan.md row",
+        "approaches/process/review-tags.md": "levels — E/W/I marks in the pack's checklist items",
+        "approaches/process/review.md": "review is another role",
+        "approaches/process/role-chain.md": "short path — the orchestrator",
+        "approaches/process/security.md": "Step 6 with threats.md — task measures are in the pack (p 1)",
+        "approaches/process/self-check.md": "Step 6 — selfcheck.py run, a procedure",
+        "approaches/process/testing.md": "in the pack — #unit-cases; the rest is QA's",
+        "core/contract.md": "how a role takes a slot — the pack is already built by slots",
+        "core/decisions.md": "open disputes — a question to the orchestrator",
+        "core/rules-evolution.md": "rules-log format — Step 7, in place",
+        "core/style.md": "in the pack — sections referred to by the taken items (p 6)",
+        "slot:security": "Step 6 in sensitive zones — task measures in threats.md (p 1)",
+        "slot:review.tags": "levels — E/W/I marks in the pack's checklist items",
+        "slot:sdk.lookup": "Step 3 — SDK lookup, a procedure",
+        "slot:sdk.helpers": "Step 3 — helper lookup, a procedure",
+        "slot:sdk.upstream": "Step 7 — where to propose extraction",
+        "slot:sdk.topics-guide": "topics picked by layers and the «context» column",
+        "slot:sdk.version": "Step 3 — SDK version",
+        "slot:sdk.self-rules": "a task in a library package — full path",
+        "slot:design.questions": "stack questions — settled in design.md before code",
+        "slot:org.api": "a new endpoint — a design.md section from the «context» column",
+        "slot:org.service": "entry point and service — a design.md section from the «context» column",
+        "slot:nav.code": "Step 4 — navigation, a tool",
+        "slot:structure": "layout — slots structure.* in the pack (the most specific module of the chain)"
+      }
+    },
+    "review": {
+      "agent": "agents/jdi-review.md",
+      "items": [
+        {"stops": true},
+        {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
+        {"p": 1, "file": "approaches/process/security.md#catalog"},
+        {"p": 1, "file": "approaches/process/security.md#review-use"},
+        {"p": 1, "checklists": "all", "core_rest": 2, "slot_rest": 3, "other": 3},
+        {"p": 4, "file": "approaches/process/review.md", "sections": ["Review goal", "Independence", "Order", "Beyond the diff", "Tags", "Report", "Repeat round"]},
+        {"p": 4, "file": "approaches/process/review-tags.md"},
+        {"p": 4, "slot": "review.tags"},
+        {"p": 4, "slot": "review.checks"},
+        {"p": 4, "slot": "security"},
+        {"p": 4, "file": "approaches/process/security.md#measures"},
+        {"p": 5, "file": "core/principles.md", "sections": "rest"},
+        {"p": 5, "file": "core/decisions.md"},
+        {"p": 5, "slot": "sdk.capabilities"},
+        {"p": 6, "referenced": true},
+        {"p": 6, "file": "core/style.md"},
+        {"p": 7, "slot": "structure.layers"},
+        {"p": 7, "slot": "structure.layer-contents", "by": "layers"},
+        {"p": 7, "slot": "structure.paths"},
+        {"p": 7, "slot": "patterns", "keys": ["transactions", "concurrency", "performance"]},
+        {"p": 7, "slot": "sdk.topics", "keys": "layers+context"},
+        {"p": 7, "slot": "architecture", "keys": "context"},
+        {"p": 7, "file": "approaches/process/testing.md"},
+        {"p": 7, "file": "approaches/process/git.md"},
+        {"p": 8, "slot": "org.api"},
+        {"p": 8, "slot": "org.service"}
+      ],
+      "not_in_pack": {
+        "slot:ui.look": "the UI check procedure — reading screenshots and look.py --last, read in place",
+        "skills/jdi-review/SKILL.md": "the role reads it itself; the pack replaces only Steps 1–2",
+        "skills/jdi-security/SKILL.md": "--security-audit — another role",
+        "approaches/process/bugfix.md": "fix mode — bug-fix review, full path",
+        "approaches/process/code-navigation.md": "navigation — a tool",
+        "core/contract.md": "how a role takes a slot — the pack is already built by slots",
+        "slot:sdk.lookup": "API check — by searching the reference, not reading",
+        "slot:sdk.helpers": "helper lookup — a procedure",
+        "slot:sdk.upstream": "code extraction — the developer",
+        "slot:sdk.topics-guide": "topics picked by layers and the «context» column",
+        "slot:sdk.version": "SDK version — the reference",
+        "slot:sdk.self-rules": "a diff in a library package — full path",
+        "slot:design.questions": "stack questions — the architect",
+        "slot:nav.code": "navigation — a tool",
+        "slot:org.review": "--mr — full path",
+        "slot:org.git": "git hygiene — approaches/process/git.md in the pack",
+        "slot:structure.new-module": "a new module — by structure.paths",
+        "slot:structure.registration": "registration — by structure.paths",
+        "slot:structure.tests": "test layout — by structure.paths",
+        "slot:structure": "layout — slots structure.* in the pack (the most specific module of the chain)"
+      }
+    },
+    "qa": {
+      "agent": "agents/jdi-qa.md",
+      "items": [
+        {"stops": true},
+        {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
+        {"p": 1, "checklists": ["Tests and checks", "Formatting", "Checks", "Code form"], "core_rest": 3, "slot_rest": 3, "other": 9},
+        {"p": 2, "file": "approaches/process/testing.md"},
+        {"p": 2, "file": "core/principles.md", "sections": ["Gaps and disputes", "Scope", "Honest result"]},
+        {"p": 4, "slot": "test.guide"},
+        {"p": 4, "slot": "structure.tests"},
+        {"p": 5, "slot": "test.ui"},
+        {"p": 5, "slot": "patterns", "keys": ["web-testing"]}, {"p": 6, "referenced": true}
+      ],
+      "not_in_pack": {
+        "slot:ui.look": "the UI check procedure — scenarios of states and roles, read in place",
+        "skills/jdi-qa/SKILL.md": "the role reads it itself; the pack replaces only Step 0",
+        "approaches/process/self-check.md": "running tests — the selfcheck.py procedure",
+        "approaches/process/security-audit.md": "audit confirmation brief — work order, read on that brief",
+        "core/contract.md": "how a role takes a slot — the pack is already built by slots",
+        "core/rules-evolution.md": "rules-log format — the summary, in place",
+        "slot:structure": "test layout — slot structure.tests in the pack"
+      }
+    },
+    "analyst": {
+      "agent": "agents/jdi-analyst.md",
+      "items": [
+        {"stops": true},
+        {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
+        {"p": 2, "file": "approaches/process/analysis.md"},
+        {"p": 3, "file": "core/principles.md", "sections": ["Scope", "Gaps and disputes"]},
+        {"p": 4, "file": "approaches/process/before-start.md"}
+      ],
+      "not_in_pack": {
+        "skills/jdi-analyst/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
+        "approaches/process/legacy-refactor.md": "legacy refactor — full path",
+        "core/rules-evolution.md": "rules-log format — the summary, in place",
+        "approaches/process/project-doc.md": "only when the brief asks to replace the project doc markers — the role opens it then"
+      }
+    },
+    "architect": {
+      "agent": "agents/jdi-architect.md",
+      "items": [
+        {"stops": true},
+        {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
+        {"p": 1, "checklists": "all", "core_rest": 7, "slot_rest": 7, "other": 7},
+        {"p": 2, "file": "approaches/process/planning.md"},
+        {"p": 2, "file": "core/principles.md", "sections": "rest"},
+        {"p": 2, "file": "core/decisions.md"},
+        {"p": 3, "file": "core/style.md", "sections": ["Names", "Data between layers", "Errors", "Language"]},
+        {"p": 3, "file": "core/rules-evolution.md", "sections": ["Task deviation log", "Where to write"]},
+        {"p": 3, "file": "approaches/process/impact-analysis.md"},
+        {"p": 4, "slot": "structure.layers"},
+        {"p": 4, "slot": "structure.layer-contents", "by": "layers"},
+        {"p": 4, "slot": "structure.paths"},
+        {"p": 4, "slot": "structure.new-module"},
+        {"p": 4, "slot": "structure.registration"},
+        {"p": 4, "slot": "structure.tests"},
+        {"p": 4, "slot": "design.questions"},
+        {"p": 5, "slot": "architecture", "keys": "all"},
+        {"p": 5, "slot": "patterns", "keys": ["migrations"]},
+        {"p": 5, "slot": "org.api"},
+        {"p": 5, "slot": "org.approval"},
+        {"p": 5, "slot": "org.service"},
+        {"p": 6, "referenced": true},
+        {"p": 6, "slot": "conventions"},
+        {"p": 8, "slot": "patterns", "keys": "all"}
+      ],
+      "not_in_pack": {
+        "skills/jdi-architect/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
+        "approaches/process/code-navigation.md": "Step 2 — navigation, a tool",
+        "approaches/process/legacy-refactor.md": "refactor mode — full path",
+        "approaches/process/stack-migration.md": "migrate mode — full path",
+        "approaches/process/security.md": "threat model — the security role",
+        "core/contract.md": "how a role takes a slot — the pack is already built by slots",
+        "slot:security": "measures by layers — refactor mode, full path",
+        "slot:design.ux": "the task's ux.md (the design step result), not the design module's practices",
+        "slot:design.visual": "the task's ui.md (the design step result), not the design module's practices",
+        "slot:nav.code": "Step 2 — navigation, a tool",
+        "slot:sdk.version": "SDK version — design.questions in the pack",
+        "slot:sdk.self-rules": "a task in a library package — full path",
+        "slot:structure": "layout — slots structure.* in the pack (the most specific module of the chain)"
+      }
+    },
+    "security": {
+      "agent": "agents/jdi-security.md",
+      "items": [
+        {"stops": true},
+        {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
+        {"p": 2, "file": "approaches/process/security.md"},
+        {"p": 3, "slot": "security"},
+        {"p": 4, "file": "core/principles.md", "sections": "rest"},
+        {"p": 4, "slot": "architecture", "keys": ["integrations"]},
+        {"p": 4, "slot": "patterns", "keys": ["idempotency", "outbox", "payments"]},
+        {"p": 5, "slot": "sdk.capabilities"}
+      ],
+      "not_in_pack": {
+        "skills/jdi-security/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
+        "approaches/process/legacy-refactor.md": "legacy measure — full path",
+        "approaches/process/review.md": "audit mode — not via the agent",
+        "approaches/process/security-audit.md": "audit mode — not via the agent",
+        "core/contract.md": "how a role takes a slot — the pack is already built by slots",
+        "core/rules-evolution.md": "rules-log format — the summary, in place",
+        "modules/_template/direction/security.md": "module template — not a role load",
+        "slot:review.checks": "audit mode — not via the agent"
+      }
+    }
+  }
+}

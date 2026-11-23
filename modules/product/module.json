@@ -1,0 +1,70 @@
+{
+  "name": "product",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Product (requirements)",
+  "description": "Direction «product»: PRD, development task, decomposition, estimate, prioritization, release, status, meeting, roadmap",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "product.results": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "product result forms: files in docs/tasks/<key>/ (results/README.md)",
+      "missing": "above: ask the user for the result form"
+    },
+    "task.ready": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "task (spec) readiness form for development: what the analyst checks",
+      "missing": "above: core minimum — approaches/process/before-start.md#user-spec"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "product.results": [
+      "results/README.md",
+      "results/prd.md",
+      "results/task.md",
+      "results/decomposition.md",
+      "results/estimate.md",
+      "results/prioritization.md",
+      "results/release-notes.md",
+      "results/status.md",
+      "results/meeting.md",
+      "results/roadmap.md"
+    ],
+    "task.ready": "results/task.md",
+    "verify.commands": [
+      "python3 {DF}/modules/product/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-product-writer:program",
+      "critic:critic",
+      "review"
+    ],
+    "roles": [
+      "skills/jdi-product-writer/",
+      "agents/jdi-product-writer.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/README.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

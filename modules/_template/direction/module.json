@@ -1,0 +1,37 @@
+{
+  "name": "area",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Area",
+  "description": "Direction <area>: what all tasks of the area have in common",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "area.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result forms of the area (document, table, code) and where they live",
+      "missing": "above: result — by the task, ask the user for the form"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "security": "security.md",
+    "area.result": "result.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "result.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "security.md"
+    ]
+  }
+}

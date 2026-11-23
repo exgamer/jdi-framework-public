@@ -1,0 +1,53 @@
+{
+  "name": "data",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Data analysis",
+  "description": "Direction «data analysis»: analysis scripts and a report whose numbers the scripts reproduce",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "data.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result form: analysis report `docs/tasks/<key>/data-analysis.md`",
+      "missing": "above: ask the user for the result form"
+    }
+  },
+  "tools": [
+    {"name": "python3", "check": "python3 --version", "version": "Python (\\d+\\.\\d+)", "min": "3.9", "required": true, "why": "analysis scripts that reproduce the report numbers", "install": {"macos": "brew install python3", "linux": "sudo apt-get install -y python3", "url": "https://www.python.org/downloads/"}}
+  ],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "data.result": "results/data-analysis.md",
+    "verify.commands": [
+      "python3 {DF}/modules/data/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-data-analyst:program",
+      "critic:critic"
+    ],
+    "roles": [
+      "skills/jdi-data-analyst/",
+      "agents/jdi-data-analyst.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/data-analysis.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

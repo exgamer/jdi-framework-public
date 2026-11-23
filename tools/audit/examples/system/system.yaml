@@ -1,0 +1,18 @@
+# The reference system of /jdi-audit (README.md): build.py copies this manifest next to the repositories it builds.
+system: parking
+ref: main
+repos:
+  - src/tariffs
+  - src/tariffs-legacy
+  - src/cityparking
+  - src/web
+links:
+  - from: tariffs
+    var: CITYPARKING_BASE_URL
+    to: cityparking
+  - from: tariffs-legacy
+    var: CITYPARKING_BASE_URL
+    to: cityparking
+invariants:
+  - id: price-within-limit
+    text: a tariff's hourly price never exceeds the partner's price limit of cityparking (both in minor units)

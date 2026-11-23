@@ -1,0 +1,74 @@
+{
+  "name": "docs",
+  "version": "0.2.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Documentation",
+  "description": "Direction «documentation»: Diátaxis types, README, API reference, ADR, runbook, postmortem, changelog, onboarding; style, structure, diagrams, docs as code, accessibility, localization — working links, paths and examples",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "docs.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result form: documentation `docs/tasks/<key>/docs.md`",
+      "missing": "above: ask the user for the result form"
+    },
+    "docs.guides": {
+      "kind": "map",
+      "assembly": "replace",
+      "about": "documentation rules by topic: «topic → file» (doc-types, doc-style, doc-structure, doc-readme, doc-api, doc-adr, doc-ops, doc-changelog, doc-onboarding, doc-diagrams, doc-as-code (also previews, versioned docs, freshness, AI readers, measuring), doc-access); a topic file names its template in `results/`",
+      "missing": "above: checklist items only, «no direction guides» — in the result"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "docs.result": "results/docs.md",
+    "docs.guides": {
+      "doc-types": "guides/types.md",
+      "doc-style": "guides/style.md",
+      "doc-structure": "guides/structure.md",
+      "doc-readme": "guides/readme.md",
+      "doc-api": "guides/api.md",
+      "doc-adr": "guides/adr.md",
+      "doc-ops": "guides/operations.md",
+      "doc-changelog": "guides/changelog.md",
+      "doc-onboarding": "guides/onboarding.md",
+      "doc-diagrams": "guides/diagrams.md",
+      "doc-as-code": "guides/docs-as-code.md",
+      "doc-access": "guides/access.md",
+      "doc-report": "guides/report.md"
+    },
+    "verify.commands": [
+      "python3 {DF}/modules/docs/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-tech-writer:program",
+      "critic:critic"
+    ],
+    "roles": [
+      "skills/jdi-tech-writer/",
+      "agents/jdi-tech-writer.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/**",
+      "guides/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "guides/**"
+    ]
+  }
+}

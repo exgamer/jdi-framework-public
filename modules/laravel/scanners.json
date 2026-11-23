@@ -1,0 +1,29 @@
+{
+ "about": "External scanners of a Laravel application, run by `tools/scan/scan.py` in an audit on the whole repository. Larastan runs the repository's code (`composer install` without scripts or plugins, then the application booted by Larastan: no network, the tool copy read-only) — only with the user's «yes» to run that repository's code (`--allow-run`) and the network permission (`--network`): `lint/larastan_scan.py`, the analysis in Docker (the image — `lint/larastan.Dockerfile`, built once; `vendor/` — composer in the container with `COMPOSER_AUTH` and the host's `auth.json` read-only; the host's composer and its SSH keys — only with `--host-keys`, the user's «yes» for that repository). Only general errors of phpstan (the application did not boot) — «not run», not 0 findings. No tag map: every row is a candidate for the agent. Development — the project's own phpstan in `verify.commands` (with Larastan when the project has it). Docker — `tools` of the `php` module.",
+ "scanners": [
+  {
+   "name": "larastan",
+   "tool": "docker",
+   "files": [
+    "*/artisan"
+   ],
+   "per_dir": "artisan",
+   "runs_code": true,
+   "network": true,
+   "cmd": [
+    "python3",
+    "{DF}/modules/laravel/lint/larastan_scan.py",
+    "{dir}"
+   ],
+   "ok": [
+    0
+   ],
+   "format": "phpstan",
+   "timeout": 1800,
+   "tags": {},
+   "host_args": [
+    "--host-composer"
+   ]
+  }
+ ]
+}

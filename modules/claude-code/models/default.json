@@ -1,0 +1,1 @@
+{"mode": "per-role", "default": "opus", "roles": {"qa-tests": "sonnet"}, "ladder": ["sonnet", "opus", "human"], "pick": true}

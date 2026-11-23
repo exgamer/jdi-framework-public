@@ -1,0 +1,26 @@
+{
+  "name": "gitlab",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "host",
+  "description": "GitLab hosting: MRs, threads and replies via glab",
+  "requires": [],
+  "detect": [
+    {"file": ".gitlab-ci.yml"},
+    {"file": ".git/config", "contains": "gitlab"}
+  ],
+  "tools": [
+    {"name": "glab", "check": "glab --version", "required": false, "why": "MR, threads, replies and review findings (/jdi-review --mr, /jdi-mr)", "ready": {"check": "glab auth status", "fix": "glab auth login"}, "install": {"macos": "brew install glab", "url": "https://gitlab.com/gitlab-org/cli#installation"}}
+  ],
+  "slots": {
+    "guard": "guard.json",
+    "host.mr": "host.md#mr",
+    "host.threads": "host.md#threads",
+    "host.reply": "host.md#reply"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

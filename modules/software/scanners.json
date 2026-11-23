@@ -1,0 +1,49 @@
+{
+ "about": "External scanners of any code, run by `tools/scan/scan.py`: at review on the changed files (`approaches/process/review.md#duplicates`), in an audit on the whole repository and once over all repositories (`cross`, `--cross`). jscpd — code duplication of at least 30 lines; no tag: every pair is a candidate the reviewer classifies by `core/style.md` or drops; a pair inside the domain and workflow layers (slot `paths.domain`) — dropped. Install — `tools` of `module.json`.",
+ "scanners": [
+  {
+   "name": "jscpd",
+   "tool": "jscpd",
+   "files": [
+    "*/*.go",
+    "*/*.php",
+    "*/*.js",
+    "*/*.jsx",
+    "*/*.ts",
+    "*/*.tsx",
+    "*/*.py",
+    "*/*.java",
+    "*/*.kt",
+    "*/*.swift",
+    "*/*.cs",
+    "*/*.rb",
+    "*/*.dart"
+   ],
+   "cmd": [
+    "jscpd",
+    "--min-lines",
+    "30",
+    "--format",
+    "go,php,javascript,jsx,typescript,tsx,python,java,kotlin,swift,csharp,ruby,dart",
+    "--ignore",
+    "**/vendor/**,**/node_modules/**,**/testdata/**,**/generated/**,**/dist/**,**/build/**,**/.git/**,**/.jdi/**,**/*.min.js,**/*.pb.go,**/*_gen.go,**/*.gen.go,**/*.generated.*,**/*.lock,**/*-lock.json,**/*.lock.json",
+    "--reporters",
+    "json",
+    "--output",
+    "{out}",
+    "--silent",
+    "."
+   ],
+   "result": "jscpd-report.json",
+   "ok": [
+    0,
+    1
+   ],
+   "format": "jscpd",
+   "timeout": 600,
+   "tags": {},
+   "hint": "the reviewer classifies it by core/style.md: domain repetition is allowed (O-25); infrastructure — infra-logic-duplicated, duplicated-handler-skeleton, duplicated-format-logic; else drop",
+   "cross": true
+  }
+ ]
+}

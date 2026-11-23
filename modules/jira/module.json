@@ -1,0 +1,27 @@
+{
+  "name": "jira",
+  "version": "0.2.0",
+  "contract": "0.20",
+  "kind": "tracker",
+  "title": "Jira",
+  "description": "Jira task tracker for any direction: access and REST API (Cloud and Data Center), issue model, a task read by key, read-only board snapshot; writes only on the user's «yes»",
+  "requires": [],
+  "detect": [],
+  "tools": [
+    {"name": "python3", "check": "python3 --version", "version": "Python (\\d+\\.\\d+)", "min": "3.9", "required": true, "why": "issue.py (a task by key) and fetch.py (board snapshot)", "install": {"macos": "brew install python3", "linux": "sudo apt-get install -y python3", "url": "https://www.python.org/downloads/"}}
+  ],
+  "slots": {
+    "tracker.issue": "issue.md",
+    "tracker.api": {
+      "api": "api.md",
+      "model": "model.md",
+      "snapshot": "snapshot.md"
+    },
+    "guard": "guard.json"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

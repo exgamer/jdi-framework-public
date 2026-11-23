@@ -1,0 +1,16 @@
+{
+  "name": "haiku",
+  "id": "claude-haiku-5-5",
+  "provider": "runtime",
+  "context_tokens": 1000000,
+  "output_tokens": 128000,
+  "tools": "native",
+  "task_limit": {"files": 2, "layers": 1, "steps": 60, "lines": 300},
+  "rules": "full",
+  "roles": ["analyst", "architect", "security", "qa-cases", "code", "qa-tests", "review", "factcheck", "critic"],
+  "parallel": 5,
+  "retries": 1,
+  "chars_per_token": 3.5,
+  "web": true,
+  "price": 0.1
+}

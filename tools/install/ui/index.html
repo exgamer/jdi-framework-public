@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JDI Installer</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6eb; --accent: #2f6fde;
+  --accent-text: #ffffff; --ok: #1f8a4c; --warn: #b26b00; --bad: #c4352b; --chip: #eef2f8; --code: #0f1420; --code-text: #d6deeb;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1218; --panel: #171b23; --text: #e6e9ef; --muted: #98a2b3; --line: #2a303b; --accent: #5b8ff0;
+    --accent-text: #0b0e13; --ok: #4cc27f; --warn: #e3a33b; --bad: #ef6b5f; --chip: #222937; --code: #0b0e13; --code-text: #d6deeb; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+header .fw { color: var(--muted); font-size: 13px; flex: 1; min-width: 200px; }
+.layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 54px); }
+aside { border-right: 1px solid var(--line); padding: 16px; background: var(--panel); }
+main { padding: 16px; min-width: 0; }
+@media (max-width: 820px) { .layout { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+h2 { font-size: 14px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+h3 { font-size: 15px; margin: 0 0 8px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+input[type=text], select { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+.projects { list-style: none; padding: 0; margin: 0 0 12px; }
+.projects li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; word-break: break-all; }
+.projects li.active { background: var(--chip); }
+.projects li .x { margin-left: auto; border: 0; padding: 0 4px; color: var(--muted); background: none; }
+.row { display: flex; gap: 8px; align-items: center; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.opt { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; }
+.opt input { margin-top: 3px; }
+.opt .d { color: var(--muted); font-size: 12px; }
+.chip { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--chip); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
+.chip.pack { color: var(--accent); }
+.chip.det { color: var(--ok); }
+.muted { color: var(--muted); }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+pre.out { background: var(--code); color: var(--code-text); padding: 12px; border-radius: 8px; max-height: 420px; overflow: auto; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; margin: 0; }
+code.cmd { display: block; background: var(--chip); padding: 8px 10px; border-radius: 6px; font: 12px ui-monospace, Menlo, monospace; word-break: break-all; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.empty { color: var(--muted); padding: 40px 0; text-align: center; }
+.indent1 { padding-left: 20px; } .indent2 { padding-left: 40px; } .indent3 { padding-left: 60px; }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(640px, 92vw); padding: 16px; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+.dirs { max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin: 10px 0; }
+.dirs div { padding: 5px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.dirs div:hover { background: var(--chip); }
+.error { color: var(--bad); white-space: pre-wrap; }
+.langs { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.langs button { border: 0; border-radius: 0; padding: 6px 10px; }
+.langs button.on { background: var(--accent); color: var(--accent-text); }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="title">JDI Installer</h1>
+  <span class="fw" id="fw">…</span>
+  <button id="fwCheck" data-i18n="checkUpd">Check for updates</button>
+  <button id="fwPull" data-i18n="pull">Pull fresh version</button>
+  <span class="langs" id="langs"><button data-lang="en">EN</button><button data-lang="ru">RU</button><button data-lang="kk">KZ</button></span>
+</header>
+<div class="layout">
+  <aside>
+    <h2 data-i18n="projects">Projects</h2>
+    <ul class="projects" id="projects"></ul>
+    <div class="row"><input type="text" id="newProject" placeholder="/path/to/project"></div>
+    <div class="actions"><button id="addProject" class="primary" data-i18n="add">Add</button><button id="browseProject" data-i18n="browse">Browse…</button></div>
+    <p class="muted" style="font-size:12px" data-i18n="listLocal">The list lives in this browser only.</p>
+  </aside>
+  <main id="main"><div class="empty" data-i18n="addLeft">Add a project folder on the left.</div></main>
+</div>
+<dialog id="browser">
+  <h3 id="bPath"></h3>
+  <div class="row"><button id="bUp" data-i18n="up">↑ Up</button><span class="muted" id="bMarks"></span></div>
+  <div class="dirs" id="bDirs"></div>
+  <div class="actions"><button class="primary" id="bPick" data-i18n="pickFolder">Select this folder</button><button id="bCancel" data-i18n="cancel">Cancel</button></div>
+</dialog>
+<script>
+"use strict";
+const TOKEN = new URLSearchParams(location.search).get("t") || "";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+async function api(path, body) {
+  const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-JDI-Token": TOKEN, "Content-Type": "application/json"},
+                               body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json().catch(() => ({error: `HTTP ${r.status}`}));
+  if (!r.ok) throw new Error(data.error || data.output || `HTTP ${r.status}`);
+  return data;
+}
+
+// interface language (module titles and descriptions come from the manifests, installer output from install.sh — English)
+const I18N = {
+  en: {
+    title: "JDI Installer", checkUpd: "Check for updates", pull: "Pull fresh version", projects: "Projects", add: "Add",
+    browse: "Browse…", listLocal: "The list lives in this browser only.", addLeft: "Add a project folder on the left.",
+    up: "↑ Up", pickFolder: "Select this folder", cancel: "Cancel", fw: "framework", localEdits: "(local edits)",
+    contract: "contract", newCommits: (n) => `${n} new commit(s) upstream`, upToDateUp: "up to date with upstream",
+    removeFromList: "Remove from the list", reading: "Reading", retry: "Retry", dropRetry: "Drop unapplied packs and retry",
+    noStack: "No stack module yet — general rules of the direction only.", detected: "detected", on: (x) => `on ${x}`,
+    updatePack: "Update pack", updatePackTip: "git pull in this folder — fetch the pack's latest version",
+    unpackTip: "Disconnect the pack on Apply (unselect its modules first)", notRead: "not read yet — press Add",
+    firstTick: (d) => ` (first tick «${d}» in Directions)`, org: "Organization", stack: "Stack", under: (x) => `, under ${x}`,
+    extras: "Hosting / IDE / tests / tracker", installed: "installed", selectedApply: "selected — press Apply", pickIn: "pick it in",
+    compatible: "compatible", notFit: "does not fit", saved: "saved in the project",
+    notApplied: "not applied yet — press Apply settings",
+    connectedNote: "Connected: its modules are offered in the lists above, nothing is installed until you select them and apply.",
+    noneAvail: "none available", selectedNoCode: "selected, though the directions have no code — untick if not needed",
+    codeTools: (n) => `Code tools (MRs, IDE navigation, UI tests) — not needed for ${n}.`, show: "Show", noDirection: "no direction",
+    recent: "Recent packs", notInstalled: "not installed", upToDate: "up to date", updAvail: "update available",
+    installedOn: "installed", modules: "modules", packs: "packs", pack: "pack", apply: "Apply settings", install: "Install",
+    update: "Update to this framework version", doctor: "Check requirements", remove: "Remove JDI", stackChip: "stack",
+    cloud: "Cloud", cloudD: "the environment's model", ladder: "Cloud by task size", ladderD: "sonnet for small plan tasks, opus for large",
+    local: "Local", localD: "one model for everything", hybrid: "Hybrid", hybridD: "chosen roles on a local model",
+    roles: "Cloud per role", rolesD: "a cloud model per role and your own escalation ladder",
+    session: "Session model", sessionD: "every role on the environment's model (a gateway with one model, no opus access)", defaultModel: "Session and unlisted roles",
+    ladderL: "Escalation ladder, cheap to strong (human is added last)", pickL: "also pick the model per plan task by its size",
+    language: "Language", notSet: "Not set — the language of each request", other: "Other…", langPh: "language name or code",
+    env: "Environment", dirs: "Directions", pickCodeDir: "Pick a code direction to choose its stack.", none: "None",
+    packsT: "Module packs",
+    packsHelp: "A folder or git URL with <code>pack.json</code>. Its modules join the lists above; the chosen ones are copied into the project. The source is kept in <code>.jdi/settings.json</code> for updates.",
+    noneLower: "none", packPh: "~/path/to/pack or https://host/group/pack.git", models: "Models", modelServer: "model server",
+    findModels: "Find models", modelName: "model name", cloudOther: "Cloud model for the other roles",
+    localRoles: "Roles on the local model", unchanged: "Unchanged — the current model setup is kept.",
+    warnLine: "Red status line: no personal data, passwords or corporate information in the chat (if you have no status line of your own)",
+    kindT: "How to install", kindCopy: "Copy (recommended)", kindLink: "Symlinks to the clone (--link)", kindMaint: "Maintainer: symlinks and rule maintenance /jdi-rule (--maintainer)",
+    stats: "Shared task statistics", statsHelp: "A folder shared by your projects to pool task spend and timing (not in git); empty — off.",
+    emptyOff: "empty — off", command: "Command", output: "Output", running: "running…", done: "done", exit: "exit",
+    removeConfirm: (p) => `Remove JDI from ${p}? The copy, roles, hooks and project map are removed; .jdi settings stay.`,
+    alreadyUp: "up to date", noSub: "no subfolders", packMark: "module pack",
+    pullConfirm: "git pull --ff-only in the framework clone?", noToken: "No launch token — open the address printed by install.sh --ui.",
+    act: {install: "install", update: "update", doctor: "requirements", remove: "removal"},
+  },
+  ru: {
+    title: "Установщик JDI", checkUpd: "Проверить обновления", pull: "Скачать свежую версию", projects: "Проекты", add: "Добавить",
+    browse: "Обзор…", listLocal: "Список хранится только в этом браузере.", addLeft: "Добавьте папку проекта слева.",
+    up: "↑ Вверх", pickFolder: "Выбрать эту папку", cancel: "Отмена", fw: "фреймворк", localEdits: "(локальные правки)",
+    contract: "контракт", newCommits: (n) => `новых коммитов в upstream: ${n}`, upToDateUp: "совпадает с upstream",
+    removeFromList: "Убрать из списка", reading: "Читаю", retry: "Повторить", dropRetry: "Убрать неприменённые наборы и повторить",
+    noStack: "Модуля стека пока нет — только общие правила направления.", detected: "найдено", on: (x) => `на ${x}`,
+    updatePack: "Обновить набор", updatePackTip: "git pull в этой папке — взять свежую версию набора",
+    unpackTip: "Отключить набор при применении (сначала снимите его модули)", notRead: "ещё не прочитан — нажмите «Добавить»",
+    firstTick: (d) => ` (сначала отметьте «${d}» в Направлениях)`, org: "Организация", stack: "Стек", under: (x) => `, под ${x}`,
+    extras: "Хостинг / IDE / тесты / трекер", installed: "установлен", selectedApply: "выбран — нажмите «Применить»", pickIn: "где выбрать",
+    compatible: "совместим", notFit: "не подходит", saved: "сохранён в проекте",
+    notApplied: "ещё не применён — нажмите «Применить настройки»",
+    connectedNote: "Подключён: его модули предлагаются в списках выше, ничего не ставится, пока вы их не выберете и не примените.",
+    noneAvail: "нет доступных", selectedNoCode: "выбрано, хотя в направлениях нет кода — снимите, если не нужно",
+    codeTools: (n) => `Инструменты для кода (MR, навигация IDE, UI-тесты) не нужны для: ${n}.`, show: "Показать", noDirection: "нет направления",
+    recent: "Недавние наборы", notInstalled: "не установлен", upToDate: "актуален", updAvail: "доступно обновление",
+    installedOn: "установлен", modules: "модули", packs: "наборы", pack: "набор", apply: "Применить настройки", install: "Установить",
+    update: "Обновить до этой версии фреймворка", doctor: "Проверить требования", remove: "Удалить JDI", stackChip: "стек",
+    cloud: "Облако", cloudD: "модель среды", ladder: "Облако по размеру задачи", ladderD: "sonnet для малых задач плана, opus для крупных",
+    local: "Локальная", localD: "одна модель на всё", hybrid: "Гибрид", hybridD: "выбранные роли на локальной модели",
+    roles: "Облако по ролям", rolesD: "своя облачная модель для каждой роли и своя лесенка",
+    session: "Модель сессии", sessionD: "все роли на модели среды (шлюз с одной моделью, нет доступа к opus)", defaultModel: "Сессия и остальные роли",
+    ladderL: "Лесенка эскалации, от дешёвой к сильной (человек добавится последним)", pickL: "ещё и выбирать модель для задачи плана по её размеру",
+    language: "Язык", notSet: "Не задан — язык каждого запроса", other: "Другой…", langPh: "название или код языка",
+    env: "Среда", dirs: "Направления", pickCodeDir: "Отметьте направление с кодом, чтобы выбрать стек.", none: "Нет",
+    packsT: "Наборы модулей",
+    packsHelp: "Папка или git URL с <code>pack.json</code>. Его модули появляются в списках выше; выбранные копируются в проект. Источник сохраняется в <code>.jdi/settings.json</code> для обновлений.",
+    noneLower: "нет", packPh: "~/путь/к/набору или https://host/group/pack.git", models: "Модели", modelServer: "сервер моделей",
+    findModels: "Найти модели", modelName: "имя модели", cloudOther: "Облачная модель для остальных ролей",
+    localRoles: "Роли на локальной модели", unchanged: "Без изменений — текущая настройка моделей сохраняется.",
+    warnLine: "Красная строка состояния: без личных данных, паролей и корпоративных сведений в чате (если нет своей строки состояния)",
+    kindT: "Как ставить", kindCopy: "Копия (рекомендуется)", kindLink: "Ссылки на клон (--link)", kindMaint: "Мейнтейнер: ссылки и обслуживание правил /jdi-rule (--maintainer)",
+    stats: "Общая статистика задач", statsHelp: "Общая папка ваших проектов: расходы и время задач (не в git); пусто — выключено.",
+    emptyOff: "пусто — выключено", command: "Команда", output: "Вывод", running: "выполняется…", done: "готово", exit: "код",
+    removeConfirm: (p) => `Удалить JDI из ${p}? Будут удалены копия, роли, хуки и карта проекта; настройки .jdi останутся.`,
+    alreadyUp: "уже актуально", noSub: "нет подпапок", packMark: "набор модулей",
+    pullConfirm: "Выполнить git pull --ff-only в клоне фреймворка?", noToken: "Нет токена запуска — откройте адрес, который вывел install.sh --ui.",
+    act: {install: "установка", update: "обновление", doctor: "требования", remove: "удаление"},
+  },
+  kk: {
+    title: "JDI орнатқышы", checkUpd: "Жаңартуларды тексеру", pull: "Жаңа нұсқаны жүктеу", projects: "Жобалар", add: "Қосу",
+    browse: "Шолу…", listLocal: "Тізім тек осы браузерде сақталады.", addLeft: "Сол жақтан жоба қалтасын қосыңыз.",
+    up: "↑ Жоғары", pickFolder: "Осы қалтаны таңдау", cancel: "Болдырмау", fw: "фреймворк", localEdits: "(жергілікті өзгерістер)",
+    contract: "контракт", newCommits: (n) => `upstream-та ${n} жаңа коммит`, upToDateUp: "upstream-пен сәйкес",
+    removeFromList: "Тізімнен алып тастау", reading: "Оқып жатыр", retry: "Қайталау", dropRetry: "Қолданылмаған жиынтықтарды алып тастап, қайталау",
+    noStack: "Стек модулі әлі жоқ — тек бағыттың жалпы ережелері.", detected: "табылды", on: (x) => `${x} негізінде`,
+    updatePack: "Жиынтықты жаңарту", updatePackTip: "осы қалтада git pull — жиынтықтың соңғы нұсқасын алу",
+    unpackTip: "Қолдану кезінде жиынтықты ажырату (алдымен оның модульдерін алып тастаңыз)", notRead: "әлі оқылмаған — «Қосу» басыңыз",
+    firstTick: (d) => ` (алдымен «Бағыттар» ішінде «${d}» белгілеңіз)`, org: "Ұйым", stack: "Стек", under: (x) => `, ${x} астында`,
+    extras: "Хостинг / IDE / тесттер / трекер", installed: "орнатылған", selectedApply: "таңдалды — «Қолдану» басыңыз", pickIn: "қай жерде таңдау",
+    compatible: "үйлесімді", notFit: "сәйкес емес", saved: "жобада сақталған",
+    notApplied: "әлі қолданылмаған — «Баптауларды қолдану» басыңыз",
+    connectedNote: "Қосылды: оның модульдері жоғарыдағы тізімдерде ұсынылады, таңдап, қолданбайынша ештеңе орнатылмайды.",
+    noneAvail: "қолжетімдісі жоқ", selectedNoCode: "таңдалған, бірақ бағыттарда код жоқ — қажет болмаса, алып тастаңыз",
+    codeTools: (n) => `Код құралдары (MR, IDE навигациясы, UI тесттер) мыналарға қажет емес: ${n}.`, show: "Көрсету", noDirection: "бағыт жоқ",
+    recent: "Соңғы жиынтықтар", notInstalled: "орнатылмаған", upToDate: "өзекті", updAvail: "жаңарту бар",
+    installedOn: "орнатылған", modules: "модульдер", packs: "жиынтықтар", pack: "жиынтық", apply: "Баптауларды қолдану", install: "Орнату",
+    update: "Фреймворктің осы нұсқасына жаңарту", doctor: "Талаптарды тексеру", remove: "JDI жою", stackChip: "стек",
+    cloud: "Бұлт", cloudD: "ортаның моделі", ladder: "Тапсырма көлемі бойынша бұлт", ladderD: "жоспардың кіші тапсырмаларына sonnet, үлкендеріне opus",
+    local: "Жергілікті", localD: "барлығына бір модель", hybrid: "Гибрид", hybridD: "таңдалған рөлдер жергілікті модельде",
+    roles: "Рөлдер бойынша бұлт", rolesD: "әр рөлге өз бұлттық моделі және өз сатысы",
+    session: "Сессия моделі", sessionD: "барлық рөлдер ортаның моделінде (бір модельді шлюз, opus қолжетімсіз)", defaultModel: "Сессия және қалған рөлдер",
+    ladderL: "Эскалация сатысы, арзаннан күштіге (адам соңында қосылады)", pickL: "жоспар тапсырмасының моделін көлемі бойынша да таңдау",
+    language: "Тіл", notSet: "Орнатылмаған — әр сұраудың тілі", other: "Басқа…", langPh: "тілдің атауы немесе коды",
+    env: "Орта", dirs: "Бағыттар", pickCodeDir: "Стекті таңдау үшін код бағытын белгілеңіз.", none: "Жоқ",
+    packsT: "Модуль жиынтықтары",
+    packsHelp: "<code>pack.json</code> бар қалта немесе git URL. Оның модульдері жоғарыдағы тізімдерге қосылады; таңдалғандары жобаға көшіріледі. Дереккөз жаңартулар үшін <code>.jdi/settings.json</code> ішінде сақталады.",
+    noneLower: "жоқ", packPh: "~/жиынтыққа/жол немесе https://host/group/pack.git", models: "Модельдер", modelServer: "модель сервері",
+    findModels: "Модельдерді табу", modelName: "модель атауы", cloudOther: "Қалған рөлдерге арналған бұлттық модель",
+    localRoles: "Жергілікті модельдегі рөлдер", unchanged: "Өзгеріссіз — модельдердің ағымдағы баптауы сақталады.",
+    warnLine: "Қызыл күй жолы: чатта жеке деректер, құпиясөздер мен корпоративтік мәліметтер жоқ (өз күй жолыңыз болмаса)",
+    kindT: "Қалай орнату", kindCopy: "Көшірме (ұсынылады)", kindLink: "Клонға сілтемелер (--link)", kindMaint: "Мейнтейнер: сілтемелер және ережелерге қызмет /jdi-rule (--maintainer)",
+    stats: "Тапсырмалардың ортақ статистикасы", statsHelp: "Жобаларыңызға ортақ қалта: тапсырмалардың шығыны мен уақыты (git-те емес); бос — өшірулі.",
+    emptyOff: "бос — өшірулі", command: "Команда", output: "Шығыс", running: "орындалуда…", done: "дайын", exit: "код",
+    removeConfirm: (p) => `${p} ішінен JDI жою керек пе? Көшірме, рөлдер, хуктар және жоба картасы жойылады; .jdi баптаулары қалады.`,
+    alreadyUp: "өзекті", noSub: "ішкі қалталар жоқ", packMark: "модуль жиынтығы",
+    pullConfirm: "Фреймворк клонында git pull --ff-only орындау керек пе?", noToken: "Іске қосу токені жоқ — install.sh --ui шығарған мекенжайды ашыңыз.",
+    act: {install: "орнату", update: "жаңарту", doctor: "талаптар", remove: "жою"},
+  },
+};
+const guessLang = () => { const l = (navigator.language || "en").slice(0, 2); return l === "ru" ? "ru" : l === "kk" ? "kk" : "en"; };
+const urlLang = new URLSearchParams(location.search).get("lang");  // ?lang=ru — a link in a given language
+let LANG = (urlLang in I18N && urlLang) || store.get("jdi.lang", null) || guessLang();
+const T = (k, ...a) => { const v = (I18N[LANG] || I18N.en)[k] ?? I18N.en[k]; return typeof v === "function" ? v(...a) : v; };
+function applyStatic() {
+  document.documentElement.lang = LANG === "kk" ? "kk" : LANG;
+  document.title = T("title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = T(el.dataset.i18n));
+  $("newProject").placeholder = "/path/to/project";
+  document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+}
+function setLang(l) {
+  LANG = l; store.set("jdi.lang", l); applyStatic(); showFramework(); renderProjects();
+  if (desc && form) { collect(); render(); } else if (!current) $("main").innerHTML = `<div class="empty">${esc(T("addLeft"))}</div>`;
+}
+
+let fw = null, projects = store.get("jdi.projects", []), current = store.get("jdi.current", null);
+let desc = null, form = null, modelsTouched = false, running = false, serverModels = [], showCodeTools = false;
+
+async function loadFramework(fetchRemote) {
+  try {
+    fw = await api("/api/framework" + (fetchRemote ? "?fetch=1" : ""));
+    showFramework();
+  } catch (e) { $("fw").textContent = T("fw") + ": " + e.message; }
+}
+function showFramework() {
+  if (!fw) return;
+  let s = `${T("fw")} ${fw.version || "?"}${fw.dirty ? " " + T("localEdits") : ""} · ${T("contract")} ${fw.contract} · ${fw.clone}`;
+  if (fw.behind !== undefined) s += " · " + (fw.behind ? T("newCommits", fw.behind) : T("upToDateUp"));
+  if (fw.fetch_error) s += ` · fetch: ${fw.fetch_error}`;
+  $("fw").textContent = s;
+}
+
+function renderProjects() {
+  $("projects").innerHTML = projects.map((p) =>
+    `<li data-p="${esc(p)}" class="${p === current ? "active" : ""}"><span>${esc(p.split("/").pop())}<br><span class="muted" style="font-size:11px">${esc(p)}</span></span><button class="x" title="${esc(T("removeFromList"))}">×</button></li>`).join("");
+  $("projects").querySelectorAll("li").forEach((li) => {
+    li.onclick = (e) => {
+      if (e.target.classList.contains("x")) {
+        projects = projects.filter((p) => p !== li.dataset.p); store.set("jdi.projects", projects);
+        if (current === li.dataset.p) { current = null; store.set("jdi.current", null); $("main").innerHTML = `<div class="empty">${esc(T("addLeft"))}</div>`; }
+        renderProjects(); return;
+      }
+      select(li.dataset.p);
+    };
+  });
+}
+
+function addProject(path) {
+  path = path.trim().replace(/\/+$/, "");
+  if (!path) return;
+  if (!projects.includes(path)) { projects.push(path); store.set("jdi.projects", projects); }
+  $("newProject").value = "";
+  select(path);
+}
+
+// packs connected on the page but not applied yet — per project, in this browser (applied ones live in .jdi/settings.json)
+const pending = (path) => (store.get("jdi.pending", {})[path] || []);
+function setPending(path, list) { const all = store.get("jdi.pending", {}); if (list.length) all[path] = list; else delete all[path]; store.set("jdi.pending", all); }
+function dropPending() { setPending(current, []); select(current, []); }
+
+async function select(path, packs) {
+  current = path; store.set("jdi.current", path); renderProjects();
+  $("main").innerHTML = `<div class="empty">${T("reading")} ${esc(path)}…</div>`;
+  packs = packs ?? pending(path);
+  try {
+    desc = await api("/api/describe", {project: path, packs});
+  } catch (e) {
+    $("main").innerHTML = `<div class="card"><h3>${esc(path)}</h3><div class="error">${esc(e.message)}</div><div class="actions"><button onclick="select(current)">${T("retry")}</button>${packs.length ? `<button onclick="dropPending()">${T("dropRetry")}</button>` : ""}</div></div>`;
+    return;
+  }
+  const c = desc.current;
+  const keepPacks = form && form.project === path ? form.packs : null;
+  form = {project: path, lang: c.lang || "", runtimes: [...c.runtimes], dirs: [...c.dirs], stacks: [...c.stacks],
+          extras: [...c.extras], org: c.org || "", stats: c.stats || "",
+          packs: keepPacks || Object.values(c.packs || {}),
+          models: JSON.parse(JSON.stringify(c.models)), kind: c.kind || "copy", warnLine: c.warn_line !== false};
+  const tail = (x) => x.replace(/^~/, "").replace(/\/+$/, "");
+  form.packs = form.packs.map((s) => (Object.values(desc.packs).find((p) => p.source === s || p.source.endsWith(tail(s))) || {}).source || s);
+  for (const [name, p] of Object.entries(desc.packs)) if (!form.packs.includes(p.source)) form.packs.push(p.source);
+  form.packs = [...new Set(form.packs)];
+  const saved = Object.values(c.packs || {});
+  setPending(path, form.packs.filter((s) => !saved.includes(s)));
+  const known = store.get("jdi.knownPacks", []);
+  for (const [name, p] of Object.entries(desc.packs)) if (!known.some((k) => k.source === p.source)) known.push({name, source: p.source});
+  store.set("jdi.knownPacks", known);
+  modelsTouched = false; serverModels = c.models.model ? [c.models.model] : [];
+  render();
+}
+
+const titleOf = (name) => { for (const k of ["directions", "stacks", "extras", "orgs", "runtimes"]) { const m = desc.options[k].find((x) => x.name === name); if (m) return m.title; } return name; };
+const packChip = (m) => m.pack ? `<span class="chip pack">${T("pack")} ${esc(m.pack)}</span>` : "";
+
+function checkbox(group, m, checked, extra = "", cls = "") {
+  return `<label class="opt ${cls}"><input type="checkbox" data-g="${group}" value="${esc(m.name)}" ${checked ? "checked" : ""}>
+    <span>${esc(m.title)}${packChip(m)}${extra}<br><span class="d">${esc(m.description || "")}</span></span></label>`;
+}
+
+function stackTree(d) {
+  const mine = desc.options.stacks.filter((s) => s.chain.includes(d));
+  mine.sort((a, b) => a.chain.slice(a.chain.indexOf(d) + 1).join("/").localeCompare(b.chain.slice(b.chain.indexOf(d) + 1).join("/")));
+  if (!mine.length) return `<p class="muted">${T("noStack")}</p>`;
+  return mine.map((s) => {
+    const depth = Math.min(3, s.chain.length - s.chain.indexOf(d) - 2);
+    const det = desc.detected.stacks.includes(s.name) ? `<span class="chip det">${T("detected")}</span>` : "";
+    return checkbox("stacks", s, form.stacks.includes(s.name), det + (depth ? `<span class="chip">${esc(T("on", s.requires[0]))}</span>` : ""), depth ? `indent${depth}` : "");
+  }).join("");
+}
+
+function packRow(s, i) {
+  const name = Object.keys(desc.packs).find((k) => desc.packs[k].source === s);
+  const info = name && desc.packs[name];
+  const local = s.startsWith("/") || s.startsWith("~");
+  const head = `<div class="row"><code class="cmd" style="flex:1">${esc(s)}</code>
+    ${local ? `<button data-pull="${i}" title="${esc(T("updatePackTip"))}">${T("updatePack")}</button>` : ""}
+    <button data-unpack="${i}" title="${esc(T("unpackTip"))}">×</button></div>`;
+  if (!info) return `<div style="margin-bottom:10px">${head}<div class="muted">${T("notRead")}</div></div>`;
+  const applied = Object.values(desc.current.packs || {}).includes(s);
+  const installed = desc.installed?.packs?.[name]?.modules || [];
+  const needDir = (m) => {
+    const st = desc.options.stacks.find((x) => x.name === m.name);
+    const d = st && desc.options.directions.find((x) => st.chain.includes(x.name));
+    return d && !form.dirs.includes(d.name) ? T("firstTick", esc(d.title)) : "";
+  };
+  const where = (m) => m.kind === "org" ? T("org") : m.kind === "stack"
+    ? `${T("stack")}${m.requires?.length ? T("under", esc(m.requires[0])) : ""}${needDir(m)}` : T("extras");
+  const chosen = (m) => form.stacks.includes(m.name) || form.org === m.name || form.extras.includes(m.name);
+  const rows = info.modules.map((m) => `<div class="opt" style="padding-left:4px"><span>• <b>${esc(m.name)}</b> <span class="chip">${esc(m.kind)}</span>
+    ${installed.includes(m.name) ? `<span class="chip det">${T("installed")}</span>` : chosen(m) ? `<span class="chip pack">${T("selectedApply")}</span>` : ""}
+    <br><span class="d">${esc(m.description || "")} — ${T("pickIn")}: ${where(m)}</span></span></div>`).join("");
+  return `<div style="margin-bottom:10px">${head}
+    <div style="margin-top:4px"><b>${esc(name)}</b> v${esc(info.version)} · ${T("contract")} ${esc(info.contract)}
+    ${info.problem ? `<span class="bad"> — ${T("notFit")}: ${esc(info.problem)}</span>` : `<span class="ok"> — ${T("compatible")}</span>`}
+    ${applied ? `<span class="chip det">${T("saved")}</span>` : `<span class="chip pack">${T("notApplied")}</span>`}</div>${rows}
+    <div class="muted" style="font-size:12px">${T("connectedNote")}</div></div>`;
+}
+
+function extrasBlock() {
+  const o = desc.options;
+  if (!o.extras.length) return `<p class="muted">${T("noneAvail")}</p>`;
+  const box = (x) => checkbox("extras", x, form.extras.includes(x.name), `<span class="chip">${esc(x.kind)}</span>`);
+  // code tools (hosting MRs, IDE index, UI tests): only for a code direction — as the wizard does
+  const code = form.dirs.some((d) => o.directions.find((x) => x.name === d)?.code);
+  if (code || showCodeTools) return o.extras.map(box).join("");
+  const kept = o.extras.filter((x) => form.extras.includes(x.name));
+  const names = form.dirs.map(titleOf).join(", ") || T("noDirection");
+  return (kept.length ? kept.map(box).join("") + `<p class="warn" style="font-size:12px">${T("selectedNoCode")}</p>` : "")
+    + `<p class="muted">${esc(T("codeTools", names))} <a href="#" id="showCode">${T("show")}</a></p>`;
+}
+
+function recentPacks() {
+  const known = store.get("jdi.knownPacks", []).filter((k) => !form.packs.includes(k.source));
+  if (!known.length) return "";
+  return `<div class="muted" style="margin:4px 0 8px">${T("recent")}: ${known.map((k, i) =>
+    `<button data-recent="${esc(k.source)}" title="${esc(k.source)}">+ ${esc(k.name)}</button>`).join(" ")}</div>`;
+}
+
+function statusCard() {
+  const inst = desc.installed;
+  const ver = (v) => String(v || "").replace(/\+local$/, "");
+  let state;
+  if (!inst) state = `<span class="warn">${T("notInstalled")}</span>`;
+  else if (fw && ver(inst.source) === ver(fw.version)) state = `<span class="ok">${T("upToDate")}</span>`;
+  else state = `<span class="warn">${T("updAvail")}</span> <span class="muted">(${esc(inst.source)} → ${esc(fw ? fw.version : "?")})</span>`;
+  const packs = Object.entries(inst?.packs || {}).map(([n, p]) => `${esc(n)} v${esc(p.version)} (${esc((p.modules || []).join(", "))})`).join("; ");
+  const problems = Object.entries(desc.packs).filter(([, p]) => p.problem).map(([n, p]) => `<div class="bad">${T("pack")} ${esc(n)}: ${esc(p.problem)}</div>`).join("");
+  return `<div class="card"><h3>${esc(desc.project)}</h3>
+    <div>JDI: ${state}${inst ? ` · ${T("installedOn")} ${esc(inst.installed)}` : ""}</div>
+    ${inst ? `<div class="muted">${T("modules")}: ${esc((inst.modules || []).join(", "))}</div>` : ""}
+    ${packs ? `<div class="muted">${T("packs")}: ${packs}</div>` : ""}${problems}
+    <div class="actions">
+      <button class="primary" data-act="install">${inst ? T("apply") : T("install")}</button>
+      ${inst ? `<button data-act="update">${T("update")}</button>` : ""}
+      <button data-act="doctor">${T("doctor")}</button>
+      ${inst ? `<button class="danger" data-act="remove">${T("remove")}</button>` : ""}
+    </div></div>`;
+}
+
+function render() {
+  const o = desc.options;
+  const langKnown = o.languages.some((l) => l.code === form.lang);
+  const dirs = o.directions.map((d) => {
+    const det = desc.detected.dirs.includes(d.name) ? `<span class="chip det">${T("detected")}</span>` : "";
+    const next = d.stacks.length ? `<span class="chip">${T("stackChip")}: ${esc(d.stacks.map(titleOf).join(", "))}</span>` : "";
+    return checkbox("dirs", d, form.dirs.includes(d.name), det + next);
+  }).join("");
+  const stackDirs = o.directions.filter((d) => d.stack_direction && form.dirs.includes(d.name));
+  const m = form.models;
+  const modes = ["cloud", "ladder", "session", "roles", "local", "hybrid"].map((k) => [k, T(k), T(k + "D")]);
+  const cm = o.cloud_models, defM = m.default || (cm.includes("opus") ? "opus" : cm[0]);
+  const ladderDefault = (["sonnet", "opus"].filter((x) => cm.includes(x)).join(",")) || defM;
+  $("main").innerHTML = statusCard() + `
+  <div class="grid">
+    <div class="card"><h3>${T("language")}</h3>
+      <select id="lang">${o.languages.map((l) => `<option value="${esc(l.code)}" ${l.code === form.lang ? "selected" : ""}>${esc(l.label)}</option>`).join("")}
+        <option value="" ${!form.lang ? "selected" : ""}>${T("notSet")}</option>
+        <option value="__other" ${form.lang && !langKnown ? "selected" : ""}>${T("other")}</option></select>
+      <div id="langOtherBox" style="margin-top:6px;${form.lang && !langKnown ? "" : "display:none"}"><input type="text" id="langOther" value="${esc(langKnown ? "" : form.lang)}" placeholder="${esc(T("langPh"))}"></div>
+      <h3 style="margin-top:14px">${T("env")}</h3>
+      ${o.runtimes.map((r) => checkbox("runtimes", r, form.runtimes.includes(r.name))).join("")}
+    </div>
+    <div class="card"><h3>${T("dirs")}</h3>${dirs}</div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>${T("stack")}</h3>${stackDirs.length ? stackDirs.map((d) => `<div style="margin-bottom:8px"><b>${esc(d.title)}</b>${stackTree(d.name)}</div>`).join("") : `<p class="muted">${T("pickCodeDir")}</p>`}</div>
+    <div class="card"><h3>${T("extras")}</h3>
+      ${extrasBlock()}
+      <h3 style="margin-top:14px">${T("org")}</h3>
+      <select id="org"><option value="">${T("none")}</option>${o.orgs.map((x) => `<option value="${esc(x.name)}" ${x.name === form.org ? "selected" : ""}>${esc(x.title)}${x.pack ? ` (${T("pack")} ${esc(x.pack)})` : ""}</option>`).join("")}</select>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>${T("packsT")}</h3>
+      <p class="muted" style="margin-top:0">${T("packsHelp")}</p>
+      <div id="packList">${form.packs.map((s, i) => packRow(s, i)).join("") || `<p class="muted">${T("noneLower")}</p>`}</div>
+      ${recentPacks()}
+      <div class="row"><input type="text" id="packSrc" placeholder="${esc(T("packPh"))}"><button id="packBrowse">${T("browse")}</button><button id="packAdd">${T("add")}</button></div>
+    </div>
+    <div class="card"><h3>${T("models")}</h3>
+      ${modes.map(([k, t, n]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${m.mode === k ? "checked" : ""} ${(k === "ladder" && !(cm.includes("sonnet") && cm.includes("opus"))) || (k === "roles" && !cm.length) ? "disabled" : ""}><span>${t}<br><span class="d">${n}</span></span></label>`).join("")}
+      <div id="rolesBox" style="${m.mode === "roles" ? "" : "display:none"}; margin-top:8px">
+        <div class="muted">${T("defaultModel")}</div>
+        <select id="mDefault">${cm.map((x) => `<option ${x === defM ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+        ${o.roles.map((r) => `<div class="row" style="margin-top:4px"><span style="min-width:90px">${esc(r)}</span><select data-role="${esc(r)}"><option value="">— ${esc(defM)}</option>${cm.map((x) => `<option ${(m.roles || {})[r] === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>`).join("")}
+        <div class="muted" style="margin-top:6px">${T("ladderL")}</div>
+        <input type="text" id="mLadder" value="${esc((m.ladder || []).filter((x) => x !== "human").join(",") || ladderDefault)}">
+        <label class="opt"><input type="checkbox" id="mPick" ${m.pick ? "checked" : ""}><span>${T("pickL")}</span></label>
+      </div>
+      <div id="localBox" style="${m.mode === "local" || m.mode === "hybrid" ? "" : "display:none"}">
+        <div class="row" style="margin-top:6px"><input type="text" id="mUrl" value="${esc(m.url || o.model_url_default)}" placeholder="${esc(T("modelServer"))}"><button id="mFind">${T("findModels")}</button></div>
+        <div style="margin-top:6px">${serverModels.length ? `<select id="mModel">${serverModels.map((x) => `<option ${x === m.model ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>` : `<input type="text" id="mModel" value="${esc(m.model || "")}" placeholder="${esc(T("modelName"))}">`}</div>
+        <div id="hybridBox" style="${m.mode === "hybrid" ? "" : "display:none"}; margin-top:8px">
+          <div class="muted">${T("cloudOther")}</div>
+          <select id="mCloud">${o.cloud_models.map((x) => `<option ${x === m.cloud ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+          <div class="muted" style="margin-top:6px">${T("localRoles")}</div>
+          ${o.roles.map((r) => `<label class="opt"><input type="checkbox" data-g="local_roles" value="${esc(r)}" ${(m.local_roles || []).includes(r) ? "checked" : ""}><span>${esc(r)}</span></label>`).join("")}
+        </div>
+      </div>
+      ${modelsTouched ? "" : `<p class="muted" style="font-size:12px">${T("unchanged")}</p>`}
+    </div>
+  </div>
+  <div class="card"><h3>${T("stats")}</h3>
+    <p class="muted" style="margin-top:0">${T("statsHelp")}</p>
+    <div class="row"><input type="text" id="stats" value="${esc(form.stats)}" placeholder="${esc(T("emptyOff"))}"><button id="statsBrowse">${T("browse")}</button></div>
+  </div>
+    <h3 style="margin-top:14px">${T("kindT")}</h3>
+    <select id="kind">${[["copy", T("kindCopy")], ["link", T("kindLink")], ["maintainer", T("kindMaint")]].map(([k, t]) => `<option value="${k}" ${form.kind === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+    <label class="opt" style="margin-top:8px"><input type="checkbox" id="warnLine" ${form.warnLine ? "checked" : ""}><span>${T("warnLine")}</span></label>
+  <div class="card"><h3>${T("command")}</h3><code class="cmd" id="cmd">…</code>
+    <div class="actions"><button class="primary" data-act="install">${desc.installed ? T("apply") : T("install")}</button></div></div>
+  <div class="card" id="outCard" style="display:none"><h3 id="outTitle">${T("output")}</h3><pre class="out" id="out"></pre></div>`;
+  bind();
+  preview();
+}
+
+function collect() {
+  for (const g of ["runtimes", "dirs", "stacks", "extras"]) form[g] = [...document.querySelectorAll(`input[data-g=${g}]:checked`)].map((x) => x.value);
+  const lang = $("lang").value;
+  form.lang = lang === "__other" ? $("langOther").value.trim() : lang;
+  form.org = $("org").value;
+  form.stats = $("stats").value.trim();
+  if ($("kind")) form.kind = $("kind").value;
+  if ($("warnLine")) form.warnLine = $("warnLine").checked;
+  const mode = document.querySelector("input[name=mode]:checked")?.value || "cloud";
+  form.models.mode = mode;
+  if ($("mUrl")) form.models.url = $("mUrl").value.trim();
+  if ($("mModel")) form.models.model = $("mModel").value.trim();
+  if ($("mCloud")) form.models.cloud = $("mCloud").value;
+  if ($("mDefault")) form.models.default = $("mDefault").value;
+  form.models.roles = Object.fromEntries([...document.querySelectorAll("select[data-role]")].filter((x) => x.value).map((x) => [x.dataset.role, x.value]));
+  if ($("mLadder")) form.models.ladder = $("mLadder").value.split(",").map((x) => x.trim()).filter(Boolean);
+  if ($("mPick")) form.models.pick = $("mPick").checked;
+  form.models.local_roles = [...document.querySelectorAll("input[data-g=local_roles]:checked")].map((x) => x.value);
+  // a direction dropped — its stacks go too (as in the wizard)
+  const chains = Object.fromEntries(desc.options.stacks.map((s) => [s.name, s.chain]));
+  form.stacks = form.stacks.filter((s) => form.dirs.some((d) => (chains[s] || []).includes(d)));
+}
+
+function settings() {
+  const s = {lang: form.lang || null, runtimes: form.runtimes, dirs: form.dirs, stacks: form.stacks, extras: form.extras,
+             org: form.org || "none", stats: form.stats, packs: form.packs, drop_packs: form.dropPacks || [],
+             link: form.kind === "link", maintainer: form.kind === "maintainer", warn_line: form.warnLine ? "on" : "off"};
+  if (modelsTouched) {
+    const m = form.models;
+    if (m.mode === "cloud") s.cloud_only = true;
+    else if (m.mode === "session") s.session_model = true;
+    else if (m.mode === "ladder") s.pick = true;
+    else if (m.mode === "roles") {
+      s.default_model = m.default;
+      s.role_models = Object.entries(m.roles || {}).map(([r, x]) => `${r}=${x}`);
+      if ((m.ladder || []).length) s.ladder = m.ladder;
+      if (m.pick) s.pick = true;
+    }
+    else { s.model = m.model; s.url = m.url; if (m.mode === "hybrid") { s.hybrid = true; s.cloud = m.cloud; s.local_roles = m.local_roles; } }
+  }
+  return s;
+}
+
+async function preview() {
+  try {
+    const r = await api("/api/run", {project: form.project, action: "install", settings: settings(), dry: true});
+    $("cmd").textContent = "./" + r.command.slice(0, -1).map((a) => /^[\w@%+=:,./-]+$/.test(a) ? a.replace(/^.*\/install\.sh$/, "install.sh") : `'${a.replace(/'/g, "'\\''")}'`).join(" ") + " " + r.command.at(-1);
+  } catch (e) { $("cmd").textContent = e.message; }
+}
+
+function bind() {
+  const rerender = () => { collect(); render(); };
+  document.querySelectorAll("input[data-g=dirs]").forEach((x) => x.onchange = rerender);
+  document.querySelectorAll("input[data-g=runtimes], input[data-g=stacks], input[data-g=extras], input[data-g=local_roles], #org, #stats, #langOther, #kind, #warnLine")
+    .forEach((x) => x.onchange = () => { collect(); preview(); });
+  $("lang").onchange = () => { $("langOtherBox").style.display = $("lang").value === "__other" ? "" : "none"; collect(); preview(); };
+  document.querySelectorAll("input[name=mode]").forEach((x) => x.onchange = () => { modelsTouched = true; rerender(); });
+  ["mUrl", "mModel", "mCloud", "mLadder", "mPick"].forEach((id) => { if ($(id)) $(id).onchange = () => { modelsTouched = true; collect(); preview(); }; });
+  if ($("mDefault")) $("mDefault").onchange = () => { modelsTouched = true; rerender(); };  // the «— default» labels follow
+  document.querySelectorAll("select[data-role]").forEach((x) => x.onchange = () => { modelsTouched = true; collect(); preview(); });
+  document.querySelectorAll("input[data-g=local_roles]").forEach((x) => x.addEventListener("change", () => { modelsTouched = true; }));
+  if ($("mFind")) $("mFind").onclick = async () => {
+    collect();
+    try { const r = await api("/api/models", {url: form.models.url}); serverModels = Object.keys(r.models).sort(); form.models.url = r.url.replace(/\/v1\/?$/, "") || form.models.url; }
+    catch (e) { alert(e.message); serverModels = []; }
+    modelsTouched = true; render();
+  };
+  const addPack = (s) => { collect(); s = s.trim(); if (s && !form.packs.includes(s)) form.packs.push(s); select(form.project, form.packs); };
+  if ($("showCode")) $("showCode").onclick = (e) => { e.preventDefault(); collect(); showCodeTools = true; render(); };
+  $("packAdd").onclick = () => addPack($("packSrc").value);
+  $("packSrc").onkeydown = (e) => { if (e.key === "Enter") addPack($("packSrc").value); };
+  $("packBrowse").onclick = () => openBrowser($("packSrc").value || form.project.replace(/\/[^/]+$/, "") || "~", addPack);
+  document.querySelectorAll("[data-recent]").forEach((b) => b.onclick = () => addPack(b.dataset.recent));
+  document.querySelectorAll("[data-unpack]").forEach((b) => b.onclick = () => {
+    collect();
+    const src = form.packs[+b.dataset.unpack];
+    const name = Object.keys(desc.current.packs || {}).find((k) => desc.current.packs[k] === src);
+    if (name) form.dropPacks = [...new Set([...(form.dropPacks || []), name])];  // saved in the project — disconnect on Apply
+    form.packs.splice(+b.dataset.unpack, 1);
+    setPending(form.project, form.packs.filter((s) => !Object.values(desc.current.packs || {}).includes(s)));
+    preview(); render();
+  });
+  document.querySelectorAll("[data-pull]").forEach((b) => b.onclick = async () => {
+    try { const r = await api("/api/pack/pull", {source: form.packs[+b.dataset.pull]}); alert(r.output || T("alreadyUp")); select(form.project, form.packs); }
+    catch (e) { alert(e.message); }
+  });
+  $("statsBrowse").onclick = () => openBrowser($("stats").value || "~", (p) => { $("stats").value = p; collect(); preview(); });
+  document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act));
+}
+
+const outHead = (action, code) => `${T("output")} — ${esc(T("act")[action])}: ${code === 0 ? `<span class="ok">${T("done")}</span>` : `<span class="bad">${T("exit")} ${code}</span>`}`;
+
+async function act(action) {
+  if (running) return;
+  collect();
+  if (action === "remove" && !confirm(T("removeConfirm", form.project))) return;
+  running = true;
+  document.querySelectorAll("[data-act]").forEach((b) => b.disabled = true);
+  $("outCard").style.display = ""; $("out").textContent = ""; $("outTitle").textContent = `${T("output")} — ${T("act")[action]}: ${T("running")}`;
+  $("outCard").scrollIntoView({behavior: "smooth"});
+  try {
+    const {job} = await api("/api/run", {project: form.project, action, settings: action === "install" ? settings() : {packs: form.packs}});
+    let from = 0, done = false, code = null;
+    while (!done) {
+      const r = await api(`/api/job?id=${job}&from=${from}`);
+      if (r.lines.length) { $("out").textContent += r.lines.join("\n") + "\n"; from += r.lines.length; $("out").scrollTop = $("out").scrollHeight; }
+      done = r.done; code = r.code;
+      if (!done) await new Promise((res) => setTimeout(res, 400));
+    }
+    const text = $("out").textContent;
+    $("outTitle").innerHTML = outHead(action, code);
+    running = false;
+    const keep = text;
+    await loadFramework(false);
+    await select(form.project, form.packs);
+    $("outCard").style.display = ""; $("out").textContent = keep; $("outTitle").innerHTML = outHead(action, code);
+  } catch (e) {
+    $("outTitle").innerHTML = `${T("output")} — ${esc(T("act")[action])}: <span class="bad">${esc(e.message)}</span>`;
+    running = false;
+    document.querySelectorAll("[data-act]").forEach((b) => b.disabled = false);
+  }
+}
+
+// folder picker
+let bCurrent = null, bDone = null;
+async function openBrowser(start, done) {
+  bDone = done; $("browser").showModal(); await bGo(start);
+}
+async function bGo(path) {
+  try {
+    const r = await api("/api/browse?path=" + encodeURIComponent(path));
+    bCurrent = r; $("bPath").textContent = r.path; $("bMarks").textContent = r.markers.length ? r.markers.join(" · ") : "";
+    $("bUp").disabled = !r.parent;
+    $("bDirs").innerHTML = r.dirs.map((d) => `<div data-n="${esc(d.name)}">📁 ${esc(d.name)} ${d.markers.map((m) => `<span class="chip ${m === ".jdi" || m === "pack.json" ? "det" : ""}">${esc(m === ".jdi" ? "JDI" : m === "pack.json" ? T("packMark") : m)}</span>`).join("")}</div>`).join("") || `<div class="muted">${T("noSub")}</div>`;
+    $("bDirs").querySelectorAll("[data-n]").forEach((el) => el.onclick = () => bGo(r.path.replace(/\/$/, "") + "/" + el.dataset.n));
+  } catch (e) { alert(e.message); }
+}
+$("bUp").onclick = () => bCurrent?.parent && bGo(bCurrent.parent);
+$("bCancel").onclick = () => $("browser").close();
+$("bPick").onclick = () => { $("browser").close(); bDone && bDone(bCurrent.path); };
+
+$("addProject").onclick = () => addProject($("newProject").value);
+$("newProject").onkeydown = (e) => { if (e.key === "Enter") addProject($("newProject").value); };
+$("browseProject").onclick = () => openBrowser($("newProject").value || "~", addProject);
+$("fwCheck").onclick = () => loadFramework(true);
+$("fwPull").onclick = async () => {
+  if (!confirm(T("pullConfirm"))) return;
+  try { const r = await api("/api/framework/pull", {}); alert(r.output || T("done")); } catch (e) { alert(e.message); }
+  await loadFramework(true);
+  if (current) select(current, form?.packs);
+};
+
+document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => setLang(b.dataset.lang));
+applyStatic();
+if (!TOKEN) $("main").innerHTML = `<div class="empty error">${esc(T("noToken"))}</div>`;
+// keep the server alive while this tab is open (it stops itself 3 minutes after the last open tab; background tabs ping less often)
+const ping = () => fetch("/api/ping", {method: "POST", headers: {"X-JDI-Token": TOKEN}}).catch(() => {});
+if (TOKEN) { ping(); setInterval(ping, 10000); }
+const startProject = new URLSearchParams(location.search).get("project");  // install.sh --ui <project>
+loadFramework(false).then(() => {
+  renderProjects();
+  if (!TOKEN) return;
+  if (startProject) addProject(startProject); else if (current) select(current);
+});
+</script>
+</body>
+</html>

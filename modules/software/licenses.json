@@ -1,0 +1,84 @@
+{
+ "about": "Dependency license policy of `tools/deps/licenses.py`: SPDX ids (globs, case-insensitive) of strong copyleft — a shipped dependency under one is a finding `dependency-license-copyleft` (a question to the user: a closed product, `patterns/dependencies.md`); weak copyleft (file or library level) — not a finding (its linking and modification terms — by hand, `patterns/dependencies.md#license`). An SPDX expression (parentheses group, `WITH` binds tightest, then `AND`, then `OR`): `OR` — copyleft only when every choice is; `AND` — when any part is; `WITH <exception>` — weak; not an expression (`SEE LICENSE IN …`) — a candidate. Sources: SPDX license list, the FSF and OSI copyleft classes, Blue Oak Council copyleft list.",
+ "copyleft": [
+  "GPL-*",
+  "AGPL-*",
+  "SSPL-*",
+  "EUPL-*",
+  "OSL-*",
+  "RPL-*",
+  "CPAL-*",
+  "Sleepycat",
+  "CC-BY-SA-*",
+  "QPL-*",
+  "Parity-*",
+  "RPSL-*"
+ ],
+ "weak": [
+  "LGPL-*",
+  "MPL-*",
+  "EPL-*",
+  "CDDL-*",
+  "CPL-*",
+  "MS-RL",
+  "APSL-*"
+ ],
+ "texts": [
+  [
+   "GNU AFFERO GENERAL PUBLIC LICENSE",
+   "AGPL-3.0"
+  ],
+  [
+   "GNU LESSER GENERAL PUBLIC LICENSE",
+   "LGPL"
+  ],
+  [
+   "GNU LIBRARY GENERAL PUBLIC LICENSE",
+   "LGPL-2.0"
+  ],
+  [
+   "GNU GENERAL PUBLIC LICENSE",
+   "GPL"
+  ],
+  [
+   "Server Side Public License",
+   "SSPL-1.0"
+  ],
+  [
+   "European Union Public Licen",
+   "EUPL"
+  ],
+  [
+   "Mozilla Public License",
+   "MPL-2.0"
+  ],
+  [
+   "Eclipse Public License",
+   "EPL"
+  ],
+  [
+   "Apache License",
+   "Apache-2.0"
+  ],
+  [
+   "Permission is hereby granted, free of charge",
+   "MIT"
+  ],
+  [
+   "Permission to use, copy, modify, and/or distribute",
+   "ISC"
+  ],
+  [
+   "Redistribution and use in source and binary forms",
+   "BSD"
+  ],
+  [
+   "This is free and unencumbered software released into the public domain",
+   "Unlicense"
+  ],
+  [
+   "Creative Commons Legal Code",
+   "CC0-1.0"
+  ]
+ ]
+}

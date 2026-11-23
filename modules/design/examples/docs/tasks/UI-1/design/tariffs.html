@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tariffs — mockup UI-1</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { font: var(--font-size-body)/1.5 system-ui, sans-serif; color: var(--color-text-primary); background: var(--color-surface-base); margin: var(--space-6); }
+  h1 { font-size: var(--font-size-h1); }
+  .state { border-top: 1px solid var(--color-surface-muted); padding: var(--space-4) 0; }
+  .primary { background: var(--color-accent); color: var(--color-text-on-accent); border: 0; border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); min-height: var(--size-touch); }
+  .hint { color: var(--color-text-secondary); }
+  .error { color: var(--color-text-danger); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none; } }
+</style>
+</head>
+<body>
+<h1>Tariffs</h1>
+<section class="state" aria-labelledby="s-success"><h2 id="s-success">Success</h2>
+  <label for="q">Search by name</label> <input id="q" type="search">
+  <button class="primary">Create tariff</button>
+  <table><thead><tr><th>Name</th><th>Price, ₸</th><th>Status</th></tr></thead>
+  <tbody><tr><td>Business Unlimited Annual Plan with Priority Support</td><td>1 250 000</td><td>Active</td></tr></tbody></table>
+</section>
+<section class="state" aria-labelledby="s-loading"><h2 id="s-loading">Loading</h2><p class="hint">Skeleton rows keep the table height.</p></section>
+<section class="state" aria-labelledby="s-empty"><h2 id="s-empty">Empty</h2><p>No tariffs yet.</p><button class="primary">Create the first tariff</button></section>
+<section class="state" aria-labelledby="s-error"><h2 id="s-error">Error</h2><p class="error">Tariffs did not load: the server did not answer.</p><button class="primary">Try again</button></section>
+<section class="state" aria-labelledby="s-denied"><h2 id="s-denied">No permission</h2><p>You need the «tariffs» permission — ask your administrator.</p></section>
+<img src="logo.svg" alt="">
+</body>
+</html>

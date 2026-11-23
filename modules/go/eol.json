@@ -1,0 +1,157 @@
+{
+ "about": "end of support of this module's platforms: products (an endoflife.date snapshot, `tools/deps/eol.py update`) and where their version is written (`tools/deps/eol.py`)",
+ "snapshot": "2026-11-22",
+ "products": {
+  "go": {
+   "source": "go",
+   "cycles": [
+    {
+     "cycle": "1.27",
+     "eol": false,
+     "latest": "1.27.4"
+    },
+    {
+     "cycle": "1.26",
+     "eol": false,
+     "latest": "1.26.11"
+    },
+    {
+     "cycle": "1.25",
+     "eol": "2026-08-19",
+     "latest": "1.25.14"
+    },
+    {
+     "cycle": "1.24",
+     "eol": "2026-02-10",
+     "latest": "1.24.13"
+    },
+    {
+     "cycle": "1.23",
+     "eol": "2025-08-12",
+     "latest": "1.23.12"
+    },
+    {
+     "cycle": "1.22",
+     "eol": "2025-02-11",
+     "latest": "1.22.12"
+    },
+    {
+     "cycle": "1.21",
+     "eol": "2024-08-13",
+     "latest": "1.21.13"
+    },
+    {
+     "cycle": "1.20",
+     "eol": "2024-02-06",
+     "latest": "1.20.14"
+    },
+    {
+     "cycle": "1.19",
+     "eol": "2023-09-06",
+     "latest": "1.19.13"
+    },
+    {
+     "cycle": "1.18",
+     "eol": "2023-02-01",
+     "latest": "1.18.10"
+    },
+    {
+     "cycle": "1.17",
+     "eol": "2022-08-02",
+     "latest": "1.17.13"
+    },
+    {
+     "cycle": "1.16",
+     "eol": "2022-03-15",
+     "latest": "1.16.15"
+    },
+    {
+     "cycle": "1.15",
+     "eol": "2021-08-16",
+     "latest": "1.15.15"
+    },
+    {
+     "cycle": "1.14",
+     "eol": "2021-02-16",
+     "latest": "1.14.15"
+    },
+    {
+     "cycle": "1.13",
+     "eol": "2020-08-11",
+     "latest": "1.13.15"
+    },
+    {
+     "cycle": "1.12",
+     "eol": "2020-02-25",
+     "latest": "1.12.17"
+    },
+    {
+     "cycle": "1.11",
+     "eol": "2019-09-03",
+     "latest": "1.11.13"
+    },
+    {
+     "cycle": "1.10",
+     "eol": "2019-02-25",
+     "latest": "1.10.8"
+    },
+    {
+     "cycle": "1.9",
+     "eol": "2018-08-24",
+     "latest": "1.9.7"
+    },
+    {
+     "cycle": "1.8",
+     "eol": "2018-02-16",
+     "latest": "1.8.7"
+    },
+    {
+     "cycle": "1.7",
+     "eol": "2017-08-24",
+     "latest": "1.7.6"
+    },
+    {
+     "cycle": "1.6",
+     "eol": "2017-02-16",
+     "latest": "1.6.4"
+    },
+    {
+     "cycle": "1.5",
+     "eol": "2016-08-15",
+     "latest": "1.5.4"
+    },
+    {
+     "cycle": "1.4",
+     "eol": "2016-02-17",
+     "latest": "1.4.3"
+    },
+    {
+     "cycle": "1.3",
+     "eol": "2015-08-19",
+     "latest": "1.3.3"
+    },
+    {
+     "cycle": "1.2",
+     "eol": "2014-12-10",
+     "latest": "1.2.2"
+    }
+   ]
+  }
+ },
+ "detect": [
+  {
+   "product": "go",
+   "file": "*/go.mod",
+   "regex": "^toolchain\\s+go(\\d+\\.\\d+(?:\\.\\d+)?)\\s*$"
+  },
+  {
+   "product": "go",
+   "file": "*/go.mod",
+   "regex": "^go\\s+(\\d+\\.\\d+(?:\\.\\d+)?)\\s*$"
+  },
+  {
+   "product": "go",
+   "image": "golang"
+  }
+ ]
+}

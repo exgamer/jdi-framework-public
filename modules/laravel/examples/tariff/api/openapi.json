@@ -1,0 +1,1096 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "parking-service",
+        "description": "Тарифы партнёров парковок: админка. Запись — {\"data\": {...}}, список — {\"data\": [...], \"meta\": {...}}, ошибка — {\"error\": {...}}.",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/admin/v1/tariffs": {
+            "get": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Список тарифов",
+                "description": "Только тарифы партнёров администратора, новые первыми; partner_id чужого партнёра — 403",
+                "operationId": "9a182da72af077dc1629a4e45c047e17",
+                "parameters": [
+                    {
+                        "name": "partner_id",
+                        "in": "query",
+                        "description": "ID партнёра",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Страница, 0 — первая",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 10000,
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Записей на странице, 0 — 20",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 100,
+                            "minimum": 0
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Страница тарифов",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Tariff"
+                                            }
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/ListMeta"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Создать тариф",
+                "description": "Тариф создаётся активным и не по умолчанию. Партнёр не найден или отключён, валюта не партнёра, цена выше лимита реестра — 422",
+                "operationId": "5bdeeac0acfecd135a6e468fbfe1fc3d",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TariffCreateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Созданный тариф",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Tariff"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/BadGateway"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/ServiceUnavailable"
+                    },
+                    "504": {
+                        "$ref": "#/components/responses/GatewayTimeout"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/v1/tariffs/{id}": {
+            "get": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Тариф по ID",
+                "description": "Тариф чужого партнёра — 404, как несуществующий",
+                "operationId": "9a0c71705b08a135175b7e862634806c",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID тарифа",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Тариф",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Tariff"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Удалить тариф",
+                "description": "Мягкое удаление: тариф пропадает из списка и просмотра и перестаёт быть тарифом по умолчанию; чужой или уже удалённый — 404",
+                "operationId": "d8b0779e7677715c8a425b9b24c767d8",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID тарифа",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Тариф удалён"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Изменить тариф",
+                "description": "Название и доп. время; поле не передано — не меняется. Тариф чужого партнёра — 404",
+                "operationId": "50c9558b96f01c924ee040f4fe8bc838",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID тарифа",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TariffUpdateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Тариф после изменения",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Tariff"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/v1/tariffs/deactivate": {
+            "post": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Отключить выбранные тарифы",
+                "description": "Активные — отключаются и перестают быть тарифами по умолчанию, уже отключённые — без изменений; тариф, которого нет или он чужого партнёра, — 422 по ids без записи",
+                "operationId": "42f02f27ed7fe13be6f7c82414a5dbfa",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TariffDeactivateManyRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Тарифы отключены"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/v1/tariffs/{id}/set-default": {
+            "post": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Сделать тарифом по умолчанию",
+                "description": "Флаг снимается с прежнего тарифа партнёра и ставится этому атомарно; отключённый или параллельная смена — 422",
+                "operationId": "2c7ab476bb993ba34a28a33085ac863f",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID тарифа",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Тариф после перехода",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Tariff"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/v1/tariffs/{id}/deactivate": {
+            "post": {
+                "tags": [
+                    "admin-tariff"
+                ],
+                "summary": "Отключить тариф",
+                "description": "Отключённый тариф не применяется к новым стоянкам и перестаёт быть тарифом по умолчанию; уже отключён — 422",
+                "operationId": "e25e3143e56d99b12f3e6af9882d42b2",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID тарифа",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Тариф после перехода",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Tariff"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/v1/vat-rates/{id}": {
+            "get": {
+                "tags": [
+                    "admin-vat-rate"
+                ],
+                "summary": "Ставка НДС по ID",
+                "operationId": "73466c00bc659a04909325dd85f04453",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID ставки",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ставка НДС",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VatRate"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/v1/vat-rates": {
+            "post": {
+                "tags": [
+                    "admin-vat-rate"
+                ],
+                "summary": "Создать ставку НДС",
+                "operationId": "36bd0cb623856665b2cc1d59359cf30d",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VatRateCreateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Созданная ставка НДС",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VatRate"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/health/live": {
+            "get": {
+                "tags": [
+                    "system"
+                ],
+                "summary": "Liveness",
+                "operationId": "f19ac224d304b6441964b7a6cf8576bb",
+                "responses": {
+                    "200": {
+                        "description": "Сервис жив",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Health"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/health/ready": {
+            "get": {
+                "tags": [
+                    "system"
+                ],
+                "summary": "Readiness",
+                "description": "Ресурс недоступен — 503 без причины в ответе, причина — предупреждением в лог",
+                "operationId": "b199693cae1888d8bd01ba533fb1d1b8",
+                "responses": {
+                    "200": {
+                        "description": "Ресурсы доступны",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Health"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/ServiceUnavailable"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Error": {
+                "required": [
+                    "error"
+                ],
+                "properties": {
+                    "error": {
+                        "required": [
+                            "code",
+                            "message"
+                        ],
+                        "properties": {
+                            "code": {
+                                "description": "Код ошибки по статусу",
+                                "type": "string",
+                                "example": "validation_failed"
+                            },
+                            "message": {
+                                "description": "Текст для клиента",
+                                "type": "string",
+                                "example": "данные не прошли проверку"
+                            },
+                            "fields": {
+                                "description": "Только у 422 по полям: поле => сообщение",
+                                "type": "object",
+                                "example": {
+                                    "price": "цена выше лимита партнёра (500)"
+                                },
+                                "additionalProperties": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "ListMeta": {
+                "required": [
+                    "page",
+                    "per_page",
+                    "total"
+                ],
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "example": 20
+                    },
+                    "total": {
+                        "description": "Всего записей по фильтру",
+                        "type": "integer",
+                        "example": 42
+                    }
+                },
+                "type": "object"
+            },
+            "TariffCreateRequest": {
+                "required": [
+                    "partner_id",
+                    "name",
+                    "currency",
+                    "grace_minutes",
+                    "price"
+                ],
+                "properties": {
+                    "partner_id": {
+                        "description": "Партнёр из доступных администратору",
+                        "type": "integer",
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "Стандарт"
+                    },
+                    "currency": {
+                        "description": "Валюта партнёра",
+                        "type": "string",
+                        "enum": [
+                            "KZT",
+                            "RUB",
+                            "USD"
+                        ],
+                        "example": "KZT"
+                    },
+                    "grace_minutes": {
+                        "description": "Доп. время на выезд после оплаты, минуты; 0 — отключено",
+                        "type": "integer",
+                        "maximum": 1440,
+                        "minimum": 0,
+                        "example": 15
+                    },
+                    "price": {
+                        "description": "Цена часа в минимальных единицах валюты; не выше лимита реестра",
+                        "type": "integer",
+                        "maximum": 100000000,
+                        "minimum": 1,
+                        "example": 50000
+                    }
+                },
+                "type": "object"
+            },
+            "TariffDeactivateManyRequest": {
+                "required": [
+                    "ids"
+                ],
+                "properties": {
+                    "ids": {
+                        "description": "ID тарифов, без повторов",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "maxItems": 100,
+                        "minItems": 1
+                    }
+                },
+                "type": "object"
+            },
+            "TariffUpdateRequest": {
+                "properties": {
+                    "name": {
+                        "description": "Формат тела частичного обновления (PATCH): поле не передано — не меняется, null не принимается; состояние тарифа — только переходами.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "Стандарт+"
+                    },
+                    "grace_minutes": {
+                        "type": "integer",
+                        "maximum": 1440,
+                        "minimum": 0,
+                        "example": 20
+                    }
+                },
+                "type": "object"
+            },
+            "Tariff": {
+                "required": [
+                    "id",
+                    "partner_id",
+                    "name",
+                    "currency",
+                    "grace_minutes",
+                    "price",
+                    "is_default",
+                    "is_active"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "Тариф в ответе админки; обёртку `data` ставит api.response.",
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "partner_id": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Стандарт"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "enum": [
+                            "KZT",
+                            "RUB",
+                            "USD"
+                        ],
+                        "example": "KZT"
+                    },
+                    "grace_minutes": {
+                        "description": "Доп. время на выезд после оплаты, минуты; 0 — отключено",
+                        "type": "integer",
+                        "example": 15
+                    },
+                    "price": {
+                        "description": "Цена часа в минимальных единицах валюты",
+                        "type": "integer",
+                        "example": 50000
+                    },
+                    "is_default": {
+                        "description": "Тариф по умолчанию у партнёра",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "is_active": {
+                        "description": "Применяется к новым стоянкам",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object"
+            },
+            "VatRateCreateRequest": {
+                "required": [
+                    "name",
+                    "percent"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Формат тела создания ставки НДС.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "Стандартная"
+                    },
+                    "percent": {
+                        "description": "Ставка в целых процентах",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0,
+                        "example": 12
+                    }
+                },
+                "type": "object"
+            },
+            "VatRate": {
+                "required": [
+                    "id",
+                    "name",
+                    "percent"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "Ставка НДС в ответе админки; обёртку `data` ставит api.response.",
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Стандартная"
+                    },
+                    "percent": {
+                        "description": "Ставка в целых процентах",
+                        "type": "integer",
+                        "example": 12
+                    }
+                },
+                "type": "object"
+            },
+            "Health": {
+                "required": [
+                    "status",
+                    "version",
+                    "commit"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "Пробы оркестратора: liveness без зависимостей, readiness — обязательные ресурсы. Без аутентификации, снаружи\nзакрываются на ingress.",
+                        "type": "string",
+                        "example": "ok"
+                    },
+                    "version": {
+                        "description": "Версия сборки; пусто — сборка не из CI",
+                        "type": "string",
+                        "example": "1.0.0"
+                    },
+                    "commit": {
+                        "type": "string",
+                        "example": "3f9a2c1"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "responses": {
+            "BadRequest": {
+                "description": "Тело запроса не разобрано: не JSON или не один объект",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Unauthorized": {
+                "description": "Нет токена или он не принят",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "Нет права на операцию или id владельца в запросе вне скоупа администратора",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Запись не найдена или вне скоупа администратора",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "PayloadTooLarge": {
+                "description": "Тело больше 1 МБ",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "UnsupportedMediaType": {
+                "description": "Тело не application/json",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "ValidationFailed": {
+                "description": "Формат поля, id пути или бизнес-правило",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "ServerError": {
+                "description": "Сбой сервиса",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "BadGateway": {
+                "description": "Внешний сервис ответил ошибкой или мусором",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "ServiceUnavailable": {
+                "description": "Сервис или внешний сервис недоступен",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "GatewayTimeout": {
+                "description": "Внешний сервис не ответил вовремя",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "securitySchemes": {
+            "BearerAuth": {
+                "type": "http",
+                "description": "JWT RS256 сервиса авторизации",
+                "bearerFormat": "JWT",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "admin-tariff",
+            "description": "Тарифы партнёров в админке"
+        },
+        {
+            "name": "admin-vat-rate",
+            "description": "Ставки НДС в админке"
+        },
+        {
+            "name": "system",
+            "description": "Служебные маршруты"
+        }
+    ]
+}

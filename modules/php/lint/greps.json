@@ -1,0 +1,368 @@
+[
+ {
+  "id": "strict-types",
+  "tag": "strict-types-missing",
+  "missing": "declare\\(\\s*strict_types\\s*=\\s*1\\s*\\)",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [],
+  "message": "no declare(strict_types=1); in the file (php/checklist.md#strict-types)"
+ },
+ {
+  "id": "secret-literal",
+  "tag": "hardcoded-secret",
+  "regex": "-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----|\\bAKIA[0-9A-Z]{16}\\b|\\bgh[pousr]_[A-Za-z0-9]{36}\\b|\\bglpat-[A-Za-z0-9_-]{20,}|\\bxox[baprs]-[A-Za-z0-9-]{10,}|\\bsk_live_[A-Za-z0-9]{16,}|['\\\"]\\w*(?i:password|passwd|secret|api_?key|access_?key|private_?key|client_?secret|token)['\\\"]\\s*=>\\s*['\\\"][^'\\\"\\s$]{8,}['\\\"]|\\$(?i:password|passwd|secret|api_?key|access_?key|private_?key|client_?secret|token)\\w*\\s*=\\s*['\\\"][^'\\\"\\s$]{8,}['\\\"]",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "a secret as a literal in code — from the environment via config (php/security.md)"
+ },
+ {
+  "id": "array-key",
+  "tag": "array-key-unchecked",
+  "candidate": true,
+  "diff_only": true,
+  "regex": "\\$[a-zA-Z_]+\\[('[^']+'|\"[^\"]+\"|[0-9]+|\\$[a-zA-Z_>-]+)\\]",
+  "skip": "\\?\\?|isset\\(|array_key_exists\\(|empty\\(|unset\\(|\\]\\s*=[^=>]",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "array index — external or dynamic array without isset/array_key_exists/??/count check (php/review-checks.md#array-key)"
+ },
+ {
+  "id": "array-destructure",
+  "tag": "array-key-unchecked",
+  "candidate": true,
+  "diff_only": true,
+  "regex": "\\[\\$[a-zA-Z_, $]+\\]\\s*=\\s*explode\\(|preg_match\\(",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "explode destructuring or preg_match groups — element count checked? (php/review-checks.md#array-key)"
+ },
+ {
+  "id": "constant-enum-value",
+  "tag": "constant-not-enum",
+  "candidate": true,
+  "regex": "const\\s+(?:string\\s+)?[A-Z_0-9]+\\s*=\\s*'([^']+)'",
+  "known": {
+   "regex": "case\\s+[A-Z_0-9]+\\s*=\\s*'([^']+)'",
+   "include": [
+    "*Enum.php"
+   ]
+  },
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*Enum.php",
+   "*/tests/*"
+  ],
+  "message": "string constant equal to an enum value — take the enum if the meaning is the same (php/review-checks.md#constant-not-enum)"
+ },
+ {
+  "id": "constant-enum-list",
+  "tag": "constant-not-enum",
+  "candidate": true,
+  "regex": "const\\s+array\\s+[A-Z_0-9]+\\s*=\\s*\\[[^;]*?Enum::",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*Enum.php",
+   "*/tests/*"
+  ],
+  "message": "list of enum cases as a constant — an enum method (php/review-checks.md#constant-not-enum)"
+ },
+ {
+  "id": "artifact-ref",
+  "tag": "task-artifact-ref-in-code",
+  "message": "reference to a task artifact in a comment — `docs/tasks/` is not in the repository",
+  "include": [
+   "*.php"
+  ],
+  "regex": "^[ \\t]*(?://|#|/?\\*)[^\\n]*?(?:design §|docs/tasks/|(?<![\\w`.-])(?:R|AC|T|Th|RV|RF|QA-)[0-9]+[a-z]?(?=$|[\\s),:;/]|\\.(?:\\s|$)))"
+ },
+ {
+  "id": "file-abstraction",
+  "tag": "file-named-by-abstraction",
+  "message": "file named after an abstraction — name it by what it declares",
+  "include": [
+   "*/Helpers.php",
+   "*/helpers.php",
+   "*/Helper.php",
+   "*/Utils.php",
+   "*/Util.php",
+   "*/Types.php",
+   "*/Constants.php",
+   "*/Consts.php",
+   "*/Common.php",
+   "*/Misc.php"
+  ],
+  "regex": "\\A"
+ },
+ {
+  "id": "blank-before-return",
+  "tag": "missing-blank-before-return",
+  "message": "no blank line before return/continue/break",
+  "include": [
+   "*.php"
+  ],
+  "regex": "^[ \\t]*[^\\s/*#][^\\n]*[;}][ \\t]*\\n[ \\t]*(?:return|continue|break)\\b"
+ },
+ {
+  "id": "ai-attribution",
+  "tag": "ai-attribution",
+  "message": "Claude/AI as author or a generation mark — nowhere in code, comments, README (core/principles.md, «Git»; core/style.md, «Comments»)",
+  "include": [
+   "*.php",
+   "*.md"
+  ],
+  "exclude": [
+   "*/docs/tasks/*"
+  ],
+  "regex": "(?i)(?:co-authored-by:[^\\n]*(?:claude|anthropic|chatgpt|openai|copilot)|claude-session:|generated (?:with|by) (?:\\[?claude|chatgpt|gpt-?\\d|copilot|an? ai\\b|ai\\b|llm)|@author\\s+(?:claude|chatgpt|gpt|copilot|ai)\\b|written by (?:claude|chatgpt|copilot|an? ai\\b|ai\\b)|(?:сгенерирован\\w*|написан\\w*) (?:с помощью )?(?:ии\\b|нейросет\\w*|claude|chatgpt))"
+ },
+ {
+  "id": "comment-restates",
+  "tag": "comment-restates-name",
+  "message": "the comment retells the name — say what is not visible from it or drop it (core/style.md, «Comments»)",
+  "include": [
+   "*.php"
+  ],
+  "restates": "(?P<text>^[ \\t]*(?:/\\*\\*(?:(?!\\*/)[\\s\\S])*?\\*/|(?://[^\\n]*\\n[ \\t]*)*//[^\\n]*))[ \\t]*\\n(?:[ \\t]*#\\[[^\\n]*\\n)*[ \\t]*(?:(?:public|protected|private|static|final|abstract|readonly)[ \\t]+)*(?:function|class|interface|enum|trait)[ \\t]+(?P<name>\\w+)"
+ },
+ {
+  "id": "comment-wall",
+  "tag": "ai-style-comment",
+  "candidate": true,
+  "message": "a long comment over a short function — keep only the why (core/style.md, «Comments»)",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "wall": {
+   "decl": "^\\s*(?:(?:public|protected|private|static|final|abstract)\\s+)*function\\s+\\w+",
+   "comment": 5,
+   "body": 10
+  }
+ },
+ {
+  "id": "format-dup",
+  "tag": "duplicated-format-logic",
+  "candidate": true,
+  "regex": "preg_replace\\('/(\\\\D|\\[\\^0-9\\]|\\[\\^\\\\d\\])|str_starts_with\\(.*'(\\+7|8)'|substr\\(\\$(phone|iin|card)|'7' \\. |mb_substr\\(\\$phone",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/Helpers/*",
+   "*/Support/*",
+   "*/tests/*",
+   "*/vendor/*"
+  ],
+  "message": "format handling (phone, IIN, card, digits) outside a helper — does a project or SDK helper exist? one copy — suggest a helper (core/style.md, «Repeated handling — one helper»)"
+ },
+ {
+  "id": "error-suppress",
+  "tag": "error-suppressed",
+  "regex": "(?<![\\w\\])}'\\\"])@\\$?[A-Za-z_]\\w*\\s*\\(",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [],
+  "message": "the @ operator hides an error — handle it or let it throw (php/checklist.md#error-suppress)"
+ },
+ {
+  "id": "dynamic-code",
+  "tag": "dynamic-code",
+  "regex": "(?<![\\w>:$])(?:eval|extract)\\s*\\(|(?<![\\w>:$])assert\\s*\\(\\s*['\\\"]",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "eval(), extract() or assert() on a string — code or variables from data (php/checklist.md#dynamic-code)"
+ },
+ {
+  "id": "tls-verify-off",
+  "tag": "tls-client-insecure",
+  "regex": "['\"]verify['\"]\\s*=>\\s*false\\b|(?:->|::)withoutVerifying\\(|CURLOPT_SSL_VERIFY(?:PEER|HOST)\\s*(?:=>|,)\\s*(?:false|0)\\b",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "TLS certificate check off ('verify' => false, withoutVerifying(), CURLOPT_SSL_VERIFYPEER/HOST off) — keep checks on, a private CA — CA file from config ('verify' => path) (backend/security.md, tls-client-insecure)"
+ },
+ {
+  "id": "json-throw",
+  "tag": "json-error-silent",
+  "candidate": true,
+  "diff_only": true,
+  "regex": "\\bjson_(?:decode|encode)\\s*\\(",
+  "skip": "JSON_THROW_ON_ERROR|^\\s*(?:\\*|//)",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [],
+  "message": "json_decode/json_encode without JSON_THROW_ON_ERROR — invalid JSON becomes null silently (php/checklist.md#json-throw)"
+ },
+ {
+  "id": "loose-in-array",
+  "tag": "loose-comparison",
+  "candidate": true,
+  "diff_only": true,
+  "regex": "\\b(?:in_array|array_search)\\s*\\(",
+  "skip": ",\\s*true\\s*\\)|^\\s*(?:\\*|//)",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [],
+  "message": "in_array/array_search without strict true — '1' == 1 == true (php/checklist.md#strict-compare)"
+ },
+ {
+  "id": "mutable-datetime",
+  "tag": "mutable-datetime",
+  "candidate": true,
+  "diff_only": true,
+  "regex": "new\\s+\\\\?DateTime\\s*\\(|\\bDateTime::createFromFormat\\s*\\(",
+  "skip": "^\\s*(?:\\*|//)",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [],
+  "message": "mutable DateTime — DateTimeImmutable (or CarbonImmutable) with an explicit timezone (php/checklist.md#immutable-dates)"
+ },
+ {
+  "id": "shell-exec",
+  "tag": "command-injection",
+  "candidate": true,
+  "regex": "(?<![\\w>:$])(?<!function )\\\\?(?<![\\w\\\\]\\\\)(?:exec|shell_exec|system|passthru|proc_open|popen|pcntl_exec)\\s*\\(",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))|escapeshellarg\\(",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "a shell command from code — is any argument from input? escapeshellarg() on each, values from an allowlist (php/security.md, command-injection)"
+ },
+ {
+  "id": "unserialize",
+  "tag": "insecure-deserialization",
+  "candidate": true,
+  "regex": "(?<![\\w>:$])\\\\?unserialize\\s*\\(",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "unserialize() — can the client change the data (body, cookie, a stored value it wrote)? Then json_decode into a known structure; allowed_classes does not close parser attacks (php/security.md, insecure-deserialization)"
+ },
+ {
+  "id": "weak-random-hash",
+  "tag": "weak-crypto",
+  "candidate": true,
+  "regex": "(?<![\\w>:$])(?<!function )\\\\?(?:md5|sha1|rand|mt_rand|uniqid|lcg_value)\\s*\\(",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+  "include": [
+   "*.php"
+  ],
+  "exclude": [
+   "*/tests/*",
+   "*/database/*"
+  ],
+  "message": "md5/sha1/rand/mt_rand/uniqid — for a password, token, code or secret? password_hash(), random_bytes()/random_int(), hash_equals() (php/security.md, weak-crypto)"
+ },
+ {
+  "id": "test-outside-tests",
+  "tag": "file-wrong-location",
+  "regex": "^\\s*(?:final\\s+|abstract\\s+)?class\\s+\\w+Test\\b",
+  "include": [
+   "*Test.php"
+  ],
+  "exclude": [
+   "tests/*",
+   "*/tests/*",
+   "*/vendor/*"
+  ],
+  "message": "a test class outside `tests/` — falls out of the phpunit suites and may silently not run; move it under `tests/` with the `Tests\\` namespace (php/structure.md#tests)"
+ },
+ {
+  "id": "tool-cache",
+  "tag": "mr-hygiene",
+  "regex": "\\A",
+  "include": [
+   "*/.php-cs-fixer.cache",
+   "*/.phpunit.result.cache",
+   "*/.phpunit.cache/*"
+  ],
+  "exclude": [],
+  "message": "a tool cache in the repository — remove it from the MR and add it to .gitignore (php/review-checks.md, «Beyond the diff»)"
+ },
+ {
+  "id": "multi-write",
+  "tag": "multi-write-without-transaction",
+  "candidate": true,
+  "diff_only": true,
+  "regex": "(?s)^    (?:(?:public|protected|private|static) )*function (?!__construct)\\w+\\((?:(?!\\n    \\}|->run\\(|::transaction\\(|->transaction\\(|\\bfunction\\b).)*?->\\w*[Rr]epository->(?:create|update|delete|insert|upsert|save|store|set|unset|increment|decrement|attach|detach|sync|remove|mark|activate|deactivate|archive)\\w*\\((?:(?!\\n    \\}|->run\\(|::transaction\\(|->transaction\\(|\\bfunction\\b).)*?->\\w*[Rr]epository->(?:create|update|delete|insert|upsert|save|store|set|unset|increment|decrement|attach|detach|sync|remove|mark|activate|deactivate|archive)\\w*\\((?:(?!\\n    \\}|->run\\(|::transaction\\().)*?\\n    \\}",
+  "include": [
+   "Workflows/*.php",
+   "Domains/*/Services/*.php",
+   "Domains/*/Commands/*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "≥ 2 repository writes in one method without a transaction (a TransactionManager run / DB::transaction) — a failure between them leaves half the change (`modules/backend/patterns/transactions.md`); writes in alternative branches (catch) or a setter that does not write — not a finding"
+ },
+ {
+  "id": "null-scope",
+  "tag": "scope-param-defaults-unrestricted",
+  "candidate": true,
+  "regex": "\\?array\\s+\\$\\w*(?:[Ii]ds|[Ss]cope)\\s*=\\s*null",
+  "include": [
+   "*/Services/*.php",
+   "*/Repositories/*.php",
+   "Workflows/*.php"
+  ],
+  "exclude": [],
+  "message": "nullable owner id list with a null default — `null` reads as «all»: an explicit scope type or a mandatory argument (`modules/backend/review-tags.md`, scope-param-defaults-unrestricted)"
+ },
+ {
+  "id": "or-fail-wrapper",
+  "tag": "service-thin-wrapper",
+  "regex": "function\\s+(?:\\w+OrFail|assertValid\\w*)\\s*\\(",
+  "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+  "include": [
+   "*/Services/*.php",
+   "*/Repositories/*.php",
+   "*/Commands/*.php",
+   "*/Workflows/*.php"
+  ],
+  "exclude": [
+   "*/tests/*"
+  ],
+  "message": "a wrapper over one call or check (`*OrFail`, `assertValid`) — at the call site the call, an explicit check and the exception (backend architecture/layers.md, «No wrappers over a single call»)"
+ }
+]

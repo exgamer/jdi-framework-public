@@ -1,0 +1,131 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "JDI framework state (tools/status/status.py)",
+ "description": "schema 1. New fields may appear without a bump — readers ignore unknown fields; a removed field or a changed meaning raises `schema`. A field without data is null.",
+ "oneOf": [{"$ref": "#/$defs/project"}, {"$ref": "#/$defs/many"}, {"$ref": "#/$defs/brief"}],
+ "$defs": {
+  "nstr": {"type": ["string", "null"]},
+  "nint": {"type": ["integer", "null"]},
+  "codearm": {"type": "object", "required": ["tasks", "tokens_median", "first_pass", "failed_share"],
+              "properties": {"tasks": {"type": "integer"}, "tokens_median": {"type": ["number", "null"]},
+                             "first_pass": {"type": ["number", "null"]}, "failed_share": {"type": ["number", "null"]}}},
+  "abarm": {"type": "object", "required": ["agents", "start_median", "tokens_median", "failed_share"],
+            "properties": {"agents": {"type": "integer"}, "start_median": {"type": ["number", "null"]},
+                           "tokens_median": {"type": ["number", "null"]}, "failed_share": {"type": ["number", "null"]}}},
+  "spend": {"type": "object", "required": ["tokens", "cost", "agents"],
+            "properties": {"tokens": {"type": "integer"}, "cost": {"type": "number"}, "agents": {"type": "integer"}}},
+  "many": {
+   "type": "object", "required": ["schema", "generated", "projects"],
+   "properties": {"schema": {"const": 1}, "generated": {"type": "string"},
+                  "projects": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/project"}, {"$ref": "#/$defs/brief"}]}}}
+  },
+  "brief": {
+   "type": "object", "required": ["project", "jdi"], "not": {"required": ["schema"]},
+   "properties": {
+    "project": {"type": "string"}, "jdi": {"type": "boolean"}, "tasks_dir": {"type": "boolean"},
+    "framework": {"type": "object"},
+    "tasks": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "waiting": {"type": "array", "items": {"type": "object", "required": ["key", "waits"]}},
+    "stops": {"$ref": "#/$defs/nint"}
+   }
+  },
+  "project": {
+   "type": "object", "required": ["schema", "generated", "project", "jdi"],
+   "properties": {
+    "schema": {"const": 1}, "generated": {"type": "string"}, "project": {"type": "string"}, "jdi": {"type": "boolean"},
+    "tasks_dir": {"type": "boolean"},
+    "framework": {"type": ["object", "null"], "required": ["kind", "version", "source", "clone", "installed"],
+                  "properties": {"kind": {"enum": ["copy", "link", "workshop"]}, "version": {"$ref": "#/$defs/nint"},
+                                 "source": {"$ref": "#/$defs/nstr"}, "clone": {"$ref": "#/$defs/nstr"},
+                                 "installed": {"$ref": "#/$defs/nstr"}}},
+    "language": {"$ref": "#/$defs/nstr"},
+    "modules": {"type": ["object", "null"], "required": ["source", "listed", "chain"],
+                "properties": {"source": {"type": "string"},
+                               "listed": {"type": "array", "items": {"$ref": "#/$defs/module"}},
+                               "chain": {"type": "array", "items": {"$ref": "#/$defs/module"}}}},
+    "autonomy": {"type": ["object", "null"], "required": ["permissions", "ask", "questions"]},
+    "stops": {"type": ["object", "null"], "required": ["total", "recent"],
+              "properties": {"total": {"type": "integer"},
+                             "recent": {"type": "array", "items": {"type": "object", "required": ["time", "decision", "stops"],
+                                                                   "properties": {"decision": {"enum": ["ask", "deny"]},
+                                                                                  "stops": {"type": "array", "items": {"type": "string"}}}}}}},
+    "tasks": {"type": ["array", "null"], "items": {"$ref": "#/$defs/task"}},
+    "parallel": {"type": ["array", "null"], "items": {"$ref": "#/$defs/program"}},
+    "metrics": {"type": "object", "required": ["worse"],
+                "properties": {"worse": {"type": ["array", "null"], "items": {
+                  "type": "object", "required": ["group", "key", "metric", "value", "median", "pct", "line"],
+                  "properties": {"group": {"type": "string"}, "key": {"$ref": "#/$defs/nstr"}, "metric": {"type": "string"},
+                                 "value": {"type": "number"}, "median": {"type": "number"}, "pct": {"type": "integer"}, "line": {"type": "string"}}}},
+                               "context_ab": {"type": ["object", "null"], "required": ["pack", "full", "verdict", "why"],
+                                 "description": "tools/context/ab.py report: developer agents with and without the context pack",
+                                 "properties": {"pack": {"$ref": "#/$defs/abarm"}, "full": {"$ref": "#/$defs/abarm"},
+                                                "verdict": {"enum": ["measuring", "pack", "full"]}, "why": {"type": "string"}}},
+                               "code_ab": {"type": ["object", "null"], "required": ["self", "agent", "verdict", "why"],
+                                 "description": "tools/context/ab.py code report: short and fix tasks coded by the orchestrator or an agent",
+                                 "properties": {"self": {"$ref": "#/$defs/codearm"}, "agent": {"$ref": "#/$defs/codearm"},
+                                                "verdict": {"enum": ["measuring", "self", "agent"]}, "why": {"type": "string"}}}}},
+    "health": {"type": ["array", "null"], "items": {"type": "object", "required": ["kind", "id", "text", "task"],
+               "properties": {"kind": {"enum": ["spend", "broken"]}, "id": {"type": "string"}, "text": {"type": "string"},
+                              "task": {"type": ["string", "null"]},
+                              "level": {"enum": ["alert", "info"], "description": "alert — a framework part stopped working (broken), info — spend"},
+                              "fingerprint": {"type": "string", "description": "stable while the same thing stays wrong: notify once per fingerprint"}}}},
+    "workshop": {"type": ["object", "null"]}
+   }
+  },
+  "module": {"type": "object", "required": ["name", "kind"], "properties": {"name": {"type": "string"}, "kind": {"$ref": "#/$defs/nstr"}}},
+  "task": {
+   "type": "object",
+   "required": ["key", "status", "waits", "waits_since", "now", "now_missing", "stage", "resume", "plan", "checks", "attempts", "review",
+                "rules_log_open", "rules_log_review", "usage", "updated"],
+   "properties": {
+    "key": {"type": "string"}, "status": {"type": "string"},
+    "waits": {"enum": ["answers", "commit", "rules-log review", null]},
+    "waits_since": {"type": ["string", "null"], "description": "the task waits since — the time the state file holding «Now» last changed (the coordinator writes «Now» when it starts to wait); not waiting — null"},
+    "now": {"type": ["object", "null"], "required": ["place", "next", "file"],
+            "properties": {"place": {"type": "string"}, "next": {"type": "string"}, "file": {"enum": ["plan.md", "state.md", "bug.md"]}}},
+    "now_missing": {"enum": ["no state file", "no line", "off-format", null]},
+    "stage": {"$ref": "#/$defs/nstr"},
+    "resume": {"type": ["array", "null"], "items": {"type": "object", "required": ["command", "time"], "properties": {"session": {"type": ["string", "null"], "description": "id of the runtime session that set the mark (slot runtime.session-self); unknown — null"}}}},
+    "plan": {"type": ["object", "null"], "required": ["tasks", "waves", "current_wave", "by_status"],
+             "properties": {
+              "tasks": {"type": "array", "items": {"type": "object", "required": ["id", "task", "wave", "status"],
+                        "properties": {"id": {"type": "string"}, "task": {"$ref": "#/$defs/nstr"}, "wave": {"$ref": "#/$defs/nint"},
+                                       "status": {"enum": ["done", "progress", "pending", "deferred", "blocked", "unknown"]},
+                                       "raw": {"type": "string"}}}},
+              "waves": {"type": "array", "items": {"type": "integer"}}, "current_wave": {"$ref": "#/$defs/nint"},
+              "by_status": {"type": "object", "additionalProperties": {"type": "integer"}}}},
+    "checks": {"type": ["object", "null"], "required": ["state", "base_red", "runs", "last"],
+               "properties": {"state": {"enum": ["green", "red", "incomplete", null]}, "base_red": {"type": "integer"},
+                              "runs": {"type": "integer"}, "last": {"type": ["object", "null"]}}},
+    "attempts": {"type": ["object", "null"], "additionalProperties": {
+      "type": "object", "required": ["pass", "fail", "env", "next"],
+      "properties": {"pass": {"type": "integer"}, "fail": {"type": "integer"}, "env": {"type": "integer"}, "next": {"type": "integer"}}}},
+    "review": {"type": ["object", "null"], "required": ["verdict", "rounds", "counts"],
+               "properties": {"verdict": {"enum": ["passed", "changes needed", "critical", "not accepted", "accepted", null]},
+                              "rounds": {"type": "integer"}, "counts": {"type": ["object", "null"]}}},
+    "rules_log_open": {"$ref": "#/$defs/nint"},
+    "rules_log_review": {"type": ["string", "null"], "description": "date of the log review line `Review:`; null — not reviewed (statuses without it are not a review)"},
+    "usage": {"type": ["object", "null"], "required": ["tokens", "cost", "cost_unit", "agents", "cut", "first", "last", "roles", "models", "stages"],
+              "properties": {"tokens": {"type": "integer"}, "cost": {"type": "number"}, "cost_unit": {"const": "input-price"},
+                             "agents": {"type": "integer"}, "cut": {"type": "integer"},
+                             "first": {"$ref": "#/$defs/nstr"}, "last": {"$ref": "#/$defs/nstr"},
+                             "roles": {"type": "object", "propertyNames": {"enum": ["analyst", "architect", "security", "qa", "code", "review", "orchestrator", "other"]},
+                                       "additionalProperties": {"$ref": "#/$defs/spend"}},
+                             "models": {"type": "object", "additionalProperties": {"$ref": "#/$defs/spend"}},
+                             "stages": {"type": "object", "additionalProperties": {"type": "integer"}}}},
+    "updated": {"type": "string"}
+   }
+  },
+  "program": {
+   "type": "object", "required": ["name", "base", "stages", "merges", "questions_open", "events"],
+   "properties": {
+    "name": {"type": "string"}, "base": {"$ref": "#/$defs/nstr"},
+    "stages": {"type": ["array", "null"], "items": {"type": "object", "required": ["stage", "task", "kind", "deps", "status"],
+               "properties": {"status": {"type": "string"}, "deps": {"type": "array", "items": {"type": "string"}}}}},
+    "merges": {"type": ["array", "null"]},
+    "questions_open": {"type": "array", "items": {"type": "object", "required": ["id", "stage", "text"]}},
+    "events": {"type": ["array", "null"], "items": {"type": "object", "required": ["time", "kind", "text"]}}
+   }
+  }
+ }
+}

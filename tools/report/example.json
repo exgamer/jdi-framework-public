@@ -1,0 +1,51 @@
+{
+  "title": "Сводный отчёт: вымышленная система «Парковка»",
+  "subtitle": "Пример спецификации tools/report — все данные выдуманы",
+  "date": "2026-11-21",
+  "state": "коммиты: api a1b2c3d, web e4f5a6b; данные трекера на 2026-11-20",
+  "lang": "ru",
+  "sections": [
+    {
+      "title": "Итог",
+      "blocks": [
+        {"type": "kv", "items": [["Компонентов", 3], ["Находок", 5], ["Период", "июнь–ноябрь 2026"]]},
+        {"type": "text", "md": "# Состояние по направлениям"},
+        {"type": "stats", "items": [{"label": "SECURITY", "value": 1, "tone": "security"}, {"label": "ERROR", "value": 2, "tone": "error"},
+                                    {"label": "WARNING", "value": 1, "tone": "warning"}, {"label": "Задач", "value": 4, "tone": "neutral", "note": "две — быстрые"}]},
+        {"type": "table", "columns": ["Направление", {"title": "Состояние", "badge": "light"}, {"title": "Кратко", "width": 60}],
+         "rows": [{"anchor": "dir-security", "cells": ["Безопасность", "красный", "[Открытый маршрут](#f-open-route) при защищённых соседях, [SECURITY] — `api/routes.go`."]}, ["Тесты", "жёлтый", "Тесты есть, в CI не запускаются."], ["UX/UI", "не проверено", "—"]]},
+        {"type": "text", "md": "Отчёт собран **локально**: HTML по шаблону, затем PDF в headless Chrome.\n\n### Что внутри\n\n- таблица по людям с выравниванием чисел;\n- столбцы против *медианы* группы;\n  - выделен один человек;\n- помесячный ряд из двух серий;\n- находки по уровням.\n\nКод — `report.py build`, схема — [README](https://example.com/report). Самое срочное — [безопасность](#dir-security)."}
+      ]
+    },
+    {
+      "title": "Люди и сроки",
+      "blocks": [
+        {"type": "table", "caption": "Закрыто за период", "columns": ["Участник", "Задач", "SP", {"title": "Средний срок, дн.", "digits": 1}, {"title": "Возвраты", "align": "center"}],
+         "rows": [["Анна", 42, 118, 3.4, 2], ["Борис", 37, 96, 4.15, 5], ["Вера", 51, 131, 2.9, 1], ["Глеб", 29, 77, 5.0, 3]],
+         "note": "Сроки — в рабочих днях."},
+        {"type": "chart", "kind": "bar", "title": "SP за период против медианы группы", "x": ["Анна", "Борис", "Вера", "Глеб"],
+         "series": [{"name": "SP", "values": [118, 96, 131, 77]}], "ref": [{"value": "median", "label": "медиана группы"}],
+         "highlight": "Анна", "y_label": "SP"},
+        {"type": "chart", "kind": "line", "title": "Закрыто задач по месяцам", "x": ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"],
+         "series": [{"name": "Команда A", "values": [21, 25, 19, 28, 30, 14]}, {"name": "Команда B", "values": [17, 18, 22, 20, 24, 11]}],
+         "ref": [{"value": 20, "label": "план"}], "note": "Ноябрь — неполный месяц."},
+        {"type": "chart", "kind": "stacked", "title": "Невыполненное к концу спринта", "x": ["С-41", "С-42", "С-43"],
+         "series": [{"name": "не доделана разработка", "values": [5, 3, 6]}, {"name": "ждёт ревью или теста", "values": [8, 4, 2]}]}
+      ]
+    },
+    {"title": "", "blocks": [{"type": "pagebreak"}]},
+    {
+      "title": "Находки", "landscape": true,
+      "blocks": [
+        {"type": "findings", "items": [
+          {"id": "000000000001", "tag": "missing-index", "level": "[WARNING]", "file": "api/migrations/0007.sql", "line": 3, "what": "Нет индекса под частый фильтр по номеру", "status": "open"},
+          {"id": "000000000002", "anchor": "f-open-route", "tag": "cross-service-auth-missing", "level": "[SECURITY]", "file": "api/routes.go", "line": 41, "what": "Открытый маршрут при защищённых соседях", "status": "open"},
+          {"id": "000000000003", "tag": "n-plus-one", "level": "[ERROR]", "file": "web/src/list.ts", "line": 88, "what": "Запрос в цикле по строкам списка", "status": "open"},
+          {"id": "000000000004", "tag": "naming", "level": "[INFO]", "file": "api/tariff.go", "line": 12, "what": "Имя не по словарю домена", "status": "suppressed"},
+          {"id": "000000000005", "tag": "cross-service-contract-mismatch", "level": "[ERROR]", "file": "web/src/api.ts", "line": 20, "what": "Путь вызова не совпадает с маршрутом сервиса", "status": "open"}
+        ]},
+        {"type": "text", "md": "| Уровень | Что делать |\n|---|---:|\n| SECURITY | до релиза |\n| ERROR | в спринте |"}
+      ]
+    }
+  ]
+}

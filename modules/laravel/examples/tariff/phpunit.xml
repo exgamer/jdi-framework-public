@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="false"
+         failOnWarning="true"
+         failOnRisky="true">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+        <!-- Postgres: без TEST_DATABASE_URL тесты пропускаются с причиной -->
+        <testsuite name="Integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_DEBUG" value="false"/>
+        <env name="LOG_LEVEL" value="emergency"/>
+        <env name="API_DOCS_ENABLED" value="false"/>
+        <env name="JWT_GUARD_NAME" value="admin-api"/>
+        <env name="JWT_LEEWAY_SECONDS" value="0"/>
+        <env name="CITYPARKING_BASE_URL" value="http://cityparking.test/"/>
+        <env name="CITYPARKING_TIMEOUT_SECONDS" value="1"/>
+    </php>
+</phpunit>

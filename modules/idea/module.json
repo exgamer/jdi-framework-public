@@ -1,0 +1,26 @@
+{
+  "name": "idea",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "nav",
+  "description": "Code navigation via the IntelliJ IDEA index (idea MCP server)",
+  "requires": [],
+  "detect": [],
+  "default": true,
+  "tools": [
+    {"name": "intellij-idea", "required": false, "why": "navigation by the IDE index: MCP server idea (modules/idea/README.md, «Setup»); without it — grep", "install": {"url": "https://www.jetbrains.com/idea/download/"}}
+  ],
+  "slots": {
+    "nav.code": "navigation.md",
+    "mcp.servers": "mcp.json",
+    "guard": "guard.json"
+  },
+  "ab": {
+    "code": [
+      "navigation.md"
+    ],
+    "review": [
+      "navigation.md"
+    ]
+  }
+}

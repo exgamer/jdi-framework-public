@@ -1,0 +1,22 @@
+{
+  "name": "host-name",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "host",
+  "description": "<Name> hosting: MRs, threads and replies",
+  "requires": [],
+  "detect": [
+    {"file": ".git/config", "contains": "<hosting domain>"}
+  ],
+  "tools": [],
+  "slots": {
+    "host.mr": "host.md#mr",
+    "host.threads": "host.md#threads",
+    "host.reply": "host.md#reply"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

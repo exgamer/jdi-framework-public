@@ -1,0 +1,84 @@
+{
+  "name": "php",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "stack",
+  "description": "PHP — language without a framework",
+  "requires": [
+    "backend"
+  ],
+  "detect": [
+    {
+      "file": "composer.json"
+    }
+  ],
+  "tools": [
+    {"name": "docker", "check": "docker --version", "required": true, "why": "the project's PHP container: tests, phpstan, framework rules (tools/lint/lint.py php; the container — picked by lint.py php --setup)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}},
+    {"name": "composer", "check": "composer --version", "required": false, "why": "known vulnerabilities of the lock file's packages on the host (slot deps.audit, tools/deps/audit.py)", "install": {"macos": "brew install composer", "linux": "sudo apt-get install -y composer", "url": "https://getcomposer.org/download/"}}
+  ],
+  "slots": {
+    "deps.eol": "eol.json",
+    "deps.licenses": [
+      "composer: */composer.lock"
+    ],
+    "guard": "guard.json",
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py php <project root> --sub <subproject> --base <base>"
+    ],
+    "lint.engine": {
+      "php": "lint/engine.py"
+    },
+    "format": {
+      "*.php": "for c in .php-cs-fixer.php .php-cs-fixer.dist.php php-cs-fixer.php; do [ -f \"$c\" ] && exec vendor/bin/php-cs-fixer fix --using-cache=no --path-mode=intersection --config=\"$c\" <files>; done; echo \"no php-cs-fixer config in the project — not formatted\"; exit 127"
+    },
+    "map.build": [
+      "python3 {DF}/modules/php/map.py <project root>"
+    ],
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "conventions": "conventions.md",
+    "style": "style.md",
+    "security": "security.md",
+    "review.tags": "review-tags.md",
+    "review.checks": "review-checks.md",
+    "deps.outdated": [
+      "python3 {DF}/tools/deps/outdated.py probe composer -- composer outdated --direct --locked --format=json  # composer on the host; in a container only — not run"
+    ],
+    "deps.audit": [
+      "python3 {DF}/tools/deps/audit.py probe composer -- composer audit --locked --format=json  # the lock file's packages; composer on the host"
+    ],
+    "verify.failures": [
+      "^\\d+\\) (\\S+::\\S+)",
+      "^(\\S+?\\.php):\\d+(?::\\d+)?: (.+)$"
+    ],
+    "verify.test": [
+      "vendor/bin/phpunit --no-progress --filter '<test>'"
+    ],
+    "verify.skipped": [
+      "^Tests: \\d+.*\\bSkipped: (\\d+)"
+    ],
+    "verify.env": [
+      "php",
+      "composer"
+    ],
+    "verify.affected": [
+      "python3 {DF}/modules/php/affected.py <project root> <subproject>"
+    ]
+  },
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "style.md",
+      "structure.md",
+      "security.md",
+      "review-checks.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "review-checks.md",
+      "security.md"
+    ]
+  }
+}

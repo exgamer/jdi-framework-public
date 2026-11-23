@@ -1,0 +1,147 @@
+# Mechanical checklist rules for phpstan: built by the framework's PHP rules generator (lint.py php), edit the generator.
+# Needs packages phpat/phpat and spaze/phpstan-disallowed-calls; each rule is verified with a known violation.
+
+services:
+    -
+        class: Tests\Architecture\LayersArchitecture
+        tags:
+            - phpat.test
+
+rules:
+    # status/is_default bypassing a transition: model property, setAttribute(), key in fill()/update()/create()… outside the model and *Repository (laravel/checklist.md#state)
+    - Tests\Architecture\StatusSetDirectlyRule
+    # Eloquent relation in a model: a method returns Relation or calls $this->hasMany()/belongsTo()/… (laravel/conventions.md#no-relations)
+    - Tests\Architecture\EloquentRelationRule
+    # SQL of DB::raw()/->whereRaw()/…Raw() not a literal — values as bindings (backend/checklist.md#injection-input)
+    - Tests\Architecture\RawSqlRule
+    # Request: string/array/number without an upper bound, id not integer > 0, status or is_default in an update Request (laravel/checklist.md#form-request)
+    - Tests\Architecture\RequestRulesRule
+    # a catch that logs the error (Log::*, logger()) without report() or rethrow (laravel/checklist.md#error-reported)
+    - Tests\Architecture\CatchLogOnlyRule
+    # side effect (dispatch, HTTP, notifier, cache…) in a TransactionManager::run() callback (backend: patterns/transactions.md)
+    - Tests\Architecture\TransactionSideEffectRule
+    # a public method parameter of an Infrastructure *Repository unused in its body — a missing query condition (backend: architecture/layers.md)
+    - Tests\Architecture\RepositoryParamUnusedRule
+    # a helper of a workflow folder (Support/, DTO/, assembler…) references a *Workflow of another folder (backend/checklist.md#domain-boundary)
+    - Tests\Architecture\WorkflowCallsWorkflowRule
+    # an empty catch block — the error is lost (php/checklist.md#empty-catch)
+    - Tests\Architecture\EmptyCatchRule
+
+parameters:
+    # Storage — only through Infrastructure (backend: architecture/layers.md): the DB facade outside Infrastructure, migrations and tests
+    # is a finding; the facade itself is forbidden, since DB::transaction() goes through __callStatic and a method ban does not see it.
+    # DB::transaction() outside the transaction manager (*TransactionManager.php) — disallowedStaticCalls below.
+    disallowedClasses:
+        -
+            class: 'Illuminate\Support\Facades\DB'
+            message: 'DB facade — only in Infrastructure (repository, transaction manager), migrations and tests; transaction — TransactionManagerInterface::run()'
+            allowIn:
+                - '*/Infrastructure/*'
+                - '*/database/migrations/*'
+                - '*/tests/*'
+        -
+            class: 'DB'
+            message: 'DB facade (global alias DB) — only in Infrastructure (repository, transaction manager), migrations and tests; transaction — TransactionManagerInterface::run()'
+            allowIn:
+                - '*/Infrastructure/*'
+                - '*/database/migrations/*'
+                - '*/tests/*'
+        -
+            class: 'Illuminate\Support\Facades\Auth'
+            message: 'current user — $request->user() in the controller, passed to the domain and workflow as a value (laravel/checklist.md#auth)'
+            allowExceptIn:
+                - '*/Domains/*'
+                - '*/Workflows/*'
+        -
+            class: 'Auth'
+            message: 'Auth facade (global alias Auth): current user — $request->user() in the controller, passed to the domain and workflow as a value (laravel/checklist.md#auth)'
+            allowExceptIn:
+                - '*/Domains/*'
+                - '*/Workflows/*'
+        -
+            # Http/Storage/Cache/Mail — Infrastructure adapters and Core clients; domain and workflow — through a port (laravel/conventions.md#facades)
+            class:
+                - 'Illuminate\Support\Facades\Http'
+                - 'Illuminate\Support\Facades\Storage'
+                - 'Illuminate\Support\Facades\Cache'
+                - 'Illuminate\Support\Facades\Mail'
+                - 'Http'
+                - 'Storage'
+                - 'Cache'
+                - 'Mail'
+            message: 'Http/Storage/Cache/Mail facade — only in Infrastructure adapters and Core clients; domain and workflow — through a port (laravel/conventions.md#facades)'
+            allowExceptIn:
+                - '*/Domains/*'
+                - '*/Workflows/*'
+    disallowedStaticCalls:
+        -
+            # the facade without larastan; with larastan the facade call resolves to the connection method
+            method:
+                - 'Illuminate\Support\Facades\DB::transaction()'
+                - 'Illuminate\Database\Connection::transaction()'
+            message: 'transaction — only TransactionManagerInterface::run(); DB::transaction() — only in its *TransactionManager implementation (backend: patterns/transactions.md)'
+            allowIn:
+                - '*TransactionManager.php'
+                - '*/database/migrations/*'
+                - '*/tests/*'
+        -
+            method:
+                - 'Illuminate\Support\Facades\App::make()'
+                - 'Illuminate\Support\Facades\App::makeWith()'
+            message: 'a dependency comes through the constructor, not from the container in business code (laravel/checklist.md#no-service-locator)'
+            allowIn:
+                - '*ServiceProvider.php'
+                - '*/definitions.php'
+                - '*/Providers/*'
+                - '*/config/*'
+                - '*/routes/*'
+                - '*/commands.php'
+                - '*/database/migrations/*'
+                - '*/tests/*'
+    disallowedMethodCalls:
+        -
+            method:
+                - 'Illuminate\*::dd()'
+                - 'Illuminate\*::dump()'
+            message: 'debug output in code — remove it; diagnostics — a logger (php/checklist.md#debug-output)'
+    disallowedFunctionCalls:
+        -
+            function:
+                - 'app()'
+                - 'resolve()'
+            message: 'a dependency comes through the constructor, not from the container in business code'
+            allowIn:
+                - '*ServiceProvider.php'
+                - '*/definitions.php'
+                - '*/Providers/*'
+                - '*/config/*'
+                - '*/routes/*'
+                - '*/commands.php'
+                - '*/database/migrations/*'
+                - '*/tests/*'
+        -
+            function:
+                - 'auth()'
+            message: 'current user — $request->user() in the controller, passed to the domain and workflow as a value (laravel/checklist.md#auth)'
+            allowExceptIn:
+                - '*/Domains/*'
+                - '*/Workflows/*'
+        -
+            function:
+                - 'env()'
+            message: 'env() — only in config/*.php and a module config.php: after config:cache it returns null outside configs; in code — config() (laravel/checklist.md#env-config)'
+            allowIn:
+                - '*/config/*'
+                - '*/config.php'
+        -
+            function:
+                - 'dd()'
+                - 'dump()'
+                - 'var_dump()'
+                - 'ray()'
+            message: 'debug output in code — remove it; diagnostics — a logger (php/checklist.md#debug-output)'
+        -
+            function: 'print_r()'
+            message: 'debug output in code — remove it; print_r($x, true) returns a string and is allowed (php/checklist.md#debug-output)'
+            allowParamsAnywhere:
+                2: true

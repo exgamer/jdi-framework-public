@@ -1,0 +1,33 @@
+{
+  "name": "opencode",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "runtime",
+  "title": "opencode",
+  "description": "Role runtime — opencode (connected by the project list)",
+  "requires": [],
+  "detect": [],
+  "tools": [
+    {"name": "opencode", "check": "\"${OPENCODE_BIN:-$(command -v opencode || echo \"$HOME/.opencode/bin/opencode\")}\" --version", "required": true, "why": "the opencode runtime (not in PATH — OPENCODE_BIN)", "install": {"macos": "brew install sst/tap/opencode", "linux": "curl -fsSL https://opencode.ai/install | bash", "url": "https://opencode.ai/docs/"}},
+    {"name": "python3", "check": "python3 --version", "version": "Python (\\d+\\.\\d+)", "min": "3.10", "required": true, "why": "opencode session scripts (modules/opencode/spend.py)", "install": {"macos": "brew install python3", "linux": "sudo apt-get install -y python3", "url": "https://www.python.org/downloads/"}}
+  ],
+  "slots": {
+    "runtime.ops": "ops.md",
+    "runtime.install": [
+      "python3 {DF}/modules/opencode/install.py <action> <project root>"
+    ],
+    "runtime.context": [
+      "python3 {DF}/modules/opencode/spend.py context <project root>"
+    ],
+    "runtime.usage": [
+      "python3 {DF}/modules/opencode/spend.py usage <project root> --task <key> --write"
+    ],
+    "runtime.request": [
+      "python3 {DF}/modules/opencode/spend.py request <project root>"
+    ]
+  },
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "about": "Design module stops (core/contract.md, «Stops before action»): role write scope.",
+  "rules": [
+    {
+      "id": "ux-edit",
+      "tool": "Edit",
+      "agent": "^jdi-ux$",
+      "path": "^(?!docs/tasks/[^/]+/ux\\.md$|/)",
+      "decision": "deny",
+      "reason": "The only project file this role writes is docs/tasks/<key>/ux.md; temp files — outside the project (approaches/process/subagent.md)."
+    },
+    {
+      "id": "ui-edit",
+      "tool": "Edit",
+      "agent": "^jdi-ui$",
+      "path": "^(?!docs/tasks/[^/]+/(?:ui\\.md|design/.+)$|/)",
+      "decision": "deny",
+      "reason": "The UI designer writes only docs/tasks/<key>/ui.md and docs/tasks/<key>/design/; temp files — outside the project (approaches/process/subagent.md)."
+    }
+  ]
+}

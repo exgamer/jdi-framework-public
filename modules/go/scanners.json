@@ -1,0 +1,46 @@
+{
+ "about": "External scanners of Go code, run by `tools/scan/scan.py` in an audit on the whole repository; development runs gosec inside golangci-lint (`lint/engine.py`, `lint/RULES.md`), so the slot `lint` does not run this file. The rule → tag map — the gosec rules of `lint/RULES.md`; G101 (a secret-like name) — a candidate: noisy, secrets — `tools/guard/leaks.py`. Tests — not scanned: `_test.go` (gosec default), `tests/`, `testsupport/` (as `lint/RULES.md`); no `-quiet`: with it an empty result drops the `Golang errors`. Offline: `GOPROXY=off`, `GOTOOLCHAIN=local` (go.mod is not written: `-mod` default — `vendor/` or read-only) — a package whose dependencies are not in the module cache is not loaded (a note «partial»). Install — `tools` of `module.json`.",
+ "scanners": [
+  {
+   "name": "gosec",
+   "tool": "gosec",
+   "files": [
+    "*/*.go"
+   ],
+   "per_dir": "go.mod",
+   "env": {
+    "GOPROXY": "off",
+    "GOTOOLCHAIN": "local"
+   },
+   "cmd": [
+    "gosec",
+    "-fmt=json",
+    "-no-fail",
+    "-exclude-dir=vendor",
+    "-exclude-dir=testdata",
+    "-exclude-dir=tests",
+    "-exclude-dir=testsupport",
+    "./..."
+   ],
+   "ok": [
+    0,
+    1
+   ],
+   "format": "gosec",
+   "timeout": 900,
+   "tags": {
+    "G201": "sql-injection",
+    "G202": "sql-injection",
+    "G701": "sql-injection",
+    "G204": "command-injection",
+    "G702": "command-injection",
+    "G304": "path-traversal",
+    "G703": "path-traversal",
+    "G112": "missing-server-timeouts",
+    "G114": "missing-server-timeouts",
+    "G402": "tls-client-insecure",
+    "G110": "decompression-bomb"
+   }
+  }
+ ]
+}

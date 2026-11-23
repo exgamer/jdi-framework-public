@@ -1,0 +1,274 @@
+[
+  {
+    "id": "scope-all",
+    "tag": "broken-access-control",
+    "candidate": true,
+    "regex": "\\w*Scope\\{\\s*All:\\s*true",
+    "include": [
+      "internal/domains/*.go",
+      "internal/workflows/*.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "message": "unrestricted owner scope in business code — the scope comes from the entrypoint (middleware), `All: true` only there (backend security.md, «Security tag catalog»)"
+  },
+  {
+    "id": "ai-attribution",
+    "tag": "ai-attribution",
+    "message": "Claude/AI as author or a generation mark — nowhere in code, comments, README (core/principles.md, «Git»; core/style.md, «Comments»)",
+    "include": [
+      "*.go",
+      "*.md"
+    ],
+    "exclude": [
+      "*/docs/tasks/*"
+    ],
+    "regex": "(?i)(?:co-authored-by:[^\\n]*(?:claude|anthropic|chatgpt|openai|copilot)|claude-session:|generated (?:with|by) (?:\\[?claude|chatgpt|gpt-?\\d|copilot|an? ai\\b|ai\\b|llm)|@author\\s+(?:claude|chatgpt|gpt|copilot|ai)\\b|written by (?:claude|chatgpt|copilot|an? ai\\b|ai\\b)|(?:сгенерирован\\w*|написан\\w*) (?:с помощью )?(?:ии\\b|нейросет\\w*|claude|chatgpt))"
+  },
+  {
+    "id": "comment-restates",
+    "tag": "comment-restates-name",
+    "message": "the comment retells the name — say what is not visible from it or drop it (core/style.md, «Comments»)",
+    "include": [
+      "*.go"
+    ],
+    "restates": "(?P<text>(?:^[ \\t]*//[^\\n]*\\n)+)[ \\t]*(?:func[ \\t]+(?:\\([^)]*\\)[ \\t]*)?|type[ \\t]+)(?P<name>\\w+)"
+  },
+  {
+    "id": "comment-wall",
+    "tag": "ai-style-comment",
+    "candidate": true,
+    "message": "a long comment over a short function — keep only the why (core/style.md, «Comments»)",
+    "include": [
+      "*.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "wall": {
+      "decl": "^\\s*func\\b",
+      "comment": 5,
+      "body": 10
+    }
+  },
+  {
+    "id": "dto-outside-file",
+    "tag": "file-wrong-location",
+    "message": "an exported DTO (`…Params`, `…Input`, `…Result`, `…Filter`, `…Patch`, `…DTO`, `…Limits`) outside `dto.go` of the domain or workflow module — callers of other packages fill it (go structure.md)",
+    "include": [
+      "internal/domains/*.go",
+      "internal/workflows/*.go"
+    ],
+    "exclude": [
+      "*/dto.go",
+      "*_test.go"
+    ],
+    "regex": "^type [A-Z]\\w*(?:Params|Input|Result|Filter|Patch|DTO|Dto|Limits) +struct\\b"
+  },
+  {
+    "id": "tech-in-domain",
+    "tag": "duplicated-format-logic",
+    "candidate": true,
+    "message": "technical work in a domain service or command (JSON parsing, regexp, rune truncation) — a helper in the project's shared package or the adapter (planning.md, «Shared technique»)",
+    "include": [
+      "internal/domains/*service.go",
+      "internal/domains/*_command.go",
+      "internal/domains/*_query.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "\\b(?:json\\.(?:Unmarshal|Marshal|NewDecoder|NewEncoder)|regexp\\.(?:MustCompile|Compile)|utf8\\.RuneCountInString)\\b|\\[\\]rune\\("
+  },
+  {
+    "id": "func-over-type",
+    "tag": "free-function-over-type",
+    "candidate": true,
+    "message": "a free function whose first argument is a type of this package — its method in the type's file? (go conventions.md item 17)",
+    "include": [
+      "internal/domains/*.go",
+      "internal/workflows/*.go"
+    ],
+    "exclude": [
+      "*_test.go",
+      "*_validator.go"
+    ],
+    "regex": "^func (?!New|Restore)\\w+\\(\\w+ \\*?[A-Z]\\w*[,)]"
+  },
+  {
+    "id": "sentinel-outside-errors",
+    "tag": "file-wrong-location",
+    "message": "a package sentinel error outside `errors.go` of the module (go conventions.md item 12)",
+    "include": [
+      "internal/domains/*.go",
+      "internal/workflows/*.go"
+    ],
+    "exclude": [
+      "*/errors.go",
+      "*_test.go"
+    ],
+    "regex": "^\\s*(?:var\\s+)?Err\\w*\\s*=\\s*(?:errors\\.New|fmt\\.Errorf)\\("
+  },
+  {
+    "id": "package-underscore",
+    "tag": "package-name-vague",
+    "message": "a package name with `_` — lower case without `_`, the directory too (go conventions.md item 15)",
+    "include": [
+      "*.go"
+    ],
+    "exclude": [
+      "*/vendor/*"
+    ],
+    "regex": "^package [a-z0-9]+_(?!test$)[a-z0-9_]+$"
+  },
+  {
+    "id": "type-in-impl-file",
+    "tag": "file-wrong-location",
+    "message": "a data type in an implementation file — `model.go`/`dto.go` of the package; the file holds only its implementation (go conventions.md item 18)",
+    "include": [
+      "internal/infrastructure/*/repository.go",
+      "internal/infrastructure/*/notifier.go",
+      "internal/infrastructure/*/publisher.go",
+      "internal/infrastructure/*/mapper.go",
+      "internal/domains/*/service.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "^type (?!(?:Repository|Notifier|Publisher|Service)\\b)\\w+ "
+  },
+  {
+    "id": "case-fold-in-domain",
+    "tag": "enum-untyped",
+    "candidate": true,
+    "message": "case folding in the domain (`strings.EqualFold`, `ToLower`, `ToUpper`) — a closed set of values as a raw string? its own type, normalized at the boundary (core/style.md, «Domain values»)",
+    "include": [
+      "internal/domains/*.go",
+      "internal/workflows/*.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "\\bstrings\\.(?:EqualFold|ToLower|ToUpper)\\("
+  },
+  {
+    "id": "scope-nil-all",
+    "tag": "scope-param-defaults-unrestricted",
+    "candidate": true,
+    "regex": "\\bif len\\(\\w*(?:IDs|Ids)\\) > 0 \\{",
+    "include": [
+      "internal/infrastructure/*.go",
+      "internal/domains/*.go"
+    ],
+    "exclude": [
+      "*_test.go",
+      "internal/migrations/*"
+    ],
+    "message": "a filter applied only when the id list is not empty — an empty or nil owner list reads as «all» (`modules/backend/review-tags.md`, scope-param-defaults-unrestricted): an explicit scope type, an empty list — nothing"
+  },
+  {
+    "id": "test-sleep",
+    "tag": "test-fixed-sleep",
+    "candidate": true,
+    "message": "time.Sleep in a test — wait for the condition with a limit (a channel, a poll with a deadline, a fake clock) (approaches/process/testing.md, «Data»)",
+    "include": [
+      "*_test.go"
+    ],
+    "exclude": [],
+    "regex": "\\btime\\.Sleep\\(",
+    "skip": "^\\s*//"
+  },
+  {
+    "id": "package-vague",
+    "tag": "package-name-vague",
+    "message": "a package named after an abstraction — name it by content, it reads in the call (`tariff.Service`); `common` — only `internal/common` and a domain's `common/` (go conventions.md item 15)",
+    "include": [
+      "*.go"
+    ],
+    "exclude": [
+      "*/vendor/*",
+      "*/common/*"
+    ],
+    "regex": "^package (?:utils?|helpers?|misc|dtos?|models?|services|types|base|shared|common)$"
+  },
+  {
+    "id": "integration-no-tag",
+    "tag": "integration-test-without-build-tag",
+    "message": "a test connects to a real database, cache or broker without `//go:build integration` — `go test ./...` fails without running infrastructure (go structure.md, «Tests»)",
+    "include": [
+      "*_test.go"
+    ],
+    "exclude": [
+      "*/vendor/*"
+    ],
+    "regex": "(?:\\b(?:pgx\\.Connect\\w*|gorm\\.Open|amqp(?:091)?\\.Dial\\w*)\\(|\\bos\\.(?:Getenv|LookupEnv)\\(\"\\w*(?:DSN|DATABASE_URL|PGHOST|PGDATABASE|(?:POSTGRES|PG|REDIS|RABBIT|AMQP|MONGO|DB)\\w*_(?:URL|URI|ADDR|HOST))\\w*\"|^[ \\t]*(?:import[ \\t]+)?(?:(?!return\\b)[\\w.]+[ \\t]+)?\"[^\"\\n]*/internal/testsupport/(?:postgres|pg|redis|rabbit|sql|db)\\w*\"[ \\t]*(?://[^\\n]*)?$|^[ \\t]*(?:import[ \\t]+)?(?:[\\w.]+[ \\t]+)?\"github\\.com/testcontainers/[^\"\\n]*\"[ \\t]*(?://[^\\n]*)?$)",
+    "code": "go",
+    "unless": "^//go:build\\b[^\\n]*(?<!!)\\bintegration\\b|\\A(?![\\s\\S]*(?:pgx\\.Connect|amqp(?:091)?\\.Dial|testcontainers))[\\s\\S]*(?:go-sqlmock|pgxmock|miniredis)",
+    "skip": "^\\s*//"
+  },
+  {
+    "id": "entity-storage-tags",
+    "tag": "layer-dependency-forbidden",
+    "message": "a struct tag (`json:`, `db:`, `gorm:`) in a domain entity — the entity knows neither transport nor storage: the storage model and the request/response DTO with their mappers (go structure.md, «What each layer holds»)",
+    "include": [
+      "internal/domains/*/entity.go",
+      "internal/domains/*_entity.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "`[^`\\n]*\\b(?:json|db|gorm|bson|sql):\""
+  },
+  {
+    "id": "repository-own-tx",
+    "tag": "repository-multi-query",
+    "message": "a transaction in a repository — a repository method makes one query and has no own transaction; the transaction — in the workflow or service/Command through the transaction manager (backend patterns/transactions.md, «Shared»)",
+    "include": [
+      "internal/infrastructure/*/repository.go"
+    ],
+    "exclude": [],
+    "regex": "\\.(?:Transaction|Begin|BeginTx|RunInTx)\\(",
+    "skip": "^\\s*//"
+  },
+  {
+    "id": "cors-any-credentials",
+    "tag": "cors-misconfigured",
+    "message": "CORS: any origin `*` together with credentials — a list of allowed origins, or no credentials (backend security.md, cors-misconfigured)",
+    "include": [
+      "*.go"
+    ],
+    "exclude": [
+      "*_test.go",
+      "*/vendor/*"
+    ],
+    "regex": "Allow(?:ed)?Origins?:\\s*\\[\\]string\\{\\s*\"\\*\"\\s*\\}(?:[^{}]|\\{[^{}]*\\}){0,600}?AllowCredentials:\\s*true|AllowCredentials:\\s*true(?:[^{}]|\\{[^{}]*\\}){0,600}?Allow(?:ed)?Origins?:\\s*\\[\\]string\\{\\s*\"\\*\"\\s*\\}"
+  },
+  {
+    "id": "error-text-in-response",
+    "tag": "internal-details-leak",
+    "candidate": true,
+    "message": "error text into the response body — the client gets a generic message, the technical text — only the log (backend security.md, «Responses»)",
+    "include": [
+      "internal/entrypoints/*.go",
+      "cmd/*.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "http\\.Error\\(\\s*\\w+\\s*,\\s*\\w*[eE]rr\\w*\\.Error\\(\\)|\"(?:message|error|detail|details)\"\\s*:\\s*\\w*[eE]rr\\w*\\.Error\\(\\)|\\b(?:Message|Error|Detail)\\s*:\\s*\\w*[eE]rr\\w*\\.Error\\(\\)",
+    "skip": "^\\s*//"
+  },
+  {
+    "id": "generic-status-change",
+    "tag": "status-in-update-request",
+    "message": "a generic status change with the status as a parameter — each transition its own (`Archive`, `Pay`) with its own conditions (backend architecture/entity.md, «State transition»)",
+    "include": [
+      "internal/*.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "^func \\([^)]*\\) (?:Change|Set|Update)Status\\("
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "name": "qwen3-14b",
+  "provider": "openai-compatible",
+  "context_tokens": 24576,
+  "output_tokens": 4096,
+  "tools": "native",
+  "task_limit": {
+    "files": 2,
+    "layers": 1,
+    "steps": 40,
+    "lines": 300
+  },
+  "rules": "pack",
+  "pack_budget": 8000,
+  "roles": [
+    "code",
+    "qa-cases",
+    "qa-tests"
+  ],
+  "parallel": 1,
+  "retries": 1,
+  "chars_per_token": 2.9,
+  "web": false,
+  "thinking": "off",
+  "about": "example card of a local model: Qwen3 14B (Q4_K_M) on Ollama; window — num_ctx of the model variant on the server (24 576: fits entirely in 12 GB of VRAM; by default Ollama via the OpenAI-compatible API cuts the window to 4k, and opencode tools do not fit); measured on a Mac mini M4 16 GB, Ollama, no concurrent load — reading ≈113 tok/s, generation ≈10.5 tok/s; ~3 characters per token of Russian text. Thinking off (Ollama `reasoning_effort: none`): with thinking on, one orchestrator step spent 3k tokens on reasoning with no answer. Roles — the ones it is trusted with; in single mode list all of them. Address and key — not here: approaches/process/models.md, «Configs»"
+}

@@ -1,0 +1,71 @@
+{
+  "name": "mobile",
+  "version": "0.2.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Mobile development",
+  "description": "Mobile direction: mobile app — layers and UDF, declarative UI, concurrency, network, offline and sync, lifecycle, navigation and deep links, push, permissions, forms, lists, media, performance, adaptive layout, accessibility, localization, updates, releases, tests, privacy, secure storage",
+  "requires": [
+    "software"
+  ],
+  "detect": [],
+  "suggest": [
+    {
+      "file": "pubspec.yaml"
+    },
+    {
+      "file": "build.gradle*"
+    },
+    {
+      "file": "*.xcodeproj"
+    }
+  ],
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "security": "security.md",
+    "architecture": {
+      "mobile-layers": "architecture/layers.md",
+      "mobile-data": "architecture/data.md",
+      "mobile-lifecycle": "architecture/lifecycle.md"
+    },
+    "patterns": {
+      "mobile-navigation": "patterns/navigation.md",
+      "mobile-push": "patterns/push.md",
+      "mobile-permissions": "patterns/permissions.md",
+      "mobile-forms": "patterns/forms.md",
+      "mobile-lists": "patterns/lists.md",
+      "mobile-media": "patterns/media.md",
+      "mobile-performance": "patterns/performance.md",
+      "mobile-adaptive": "patterns/adaptive.md",
+      "mobile-a11y": "patterns/a11y.md",
+      "mobile-i18n": "patterns/i18n.md",
+      "mobile-updates": "patterns/updates.md",
+      "mobile-release": "patterns/release.md",
+      "mobile-testing": "patterns/testing.md",
+      "mobile-privacy": "patterns/privacy.md"
+    },
+    "ui.done": "done.md",
+    "lint": [
+      "python3 {DF}/tools/lint/greps.py <project root> mobile --base <base>"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "security.md",
+      "done.md",
+      "architecture/**",
+      "patterns/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "security.md",
+      "architecture/**",
+      "patterns/**"
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+# Research: a message queue for 5K events per second (training example of module research)
+
+Question: which queue the notification service should use; figures and sources are fictional, only to show the form.
+Answer: notifications with latency up to 20 ms — queue A.
+
+## Criteria
+
+Decision rule: must-haves first, then the largest weighted sum.
+
+| criterion | measure | must-have | weight, notifications |
+|---|---|---|---|
+| p99 latency, ms | less is better | yes | 3 |
+| managed service | yes is better | no | 1 |
+
+## Sources
+- [S1] Queue A documentation, section "Limits"; kind: vendor about itself — 2026-05-14
+- [S2] Queue B documentation, pricing page; kind: vendor about itself — 2026-04-02
+
+## Comparison
+
+| criterion | queue A | queue B |
+|---|---|---|
+| version compared | 3.2 [S1, 2026-05] | 1.8 [S2, 2026-04] |
+| p99 latency, ms | 12 [S1, 2026-05] | 30 [S2, 2026-04] |
+| managed service | yes [S1, 2026-05] | — |
+
+Conditions: both latencies — the vendors' own figures on different hardware; not comparable beyond the order of magnitude.
+Not found: a managed service for queue B — not mentioned in the documentation [S2]. Searched: the vendor site, "queue B managed", 2026-05-14.
+
+## Findings
+- notifications: queue A — by the row «p99 latency»; holds while the vendors' figures hold — confidence: low (vendor figures, different hardware)

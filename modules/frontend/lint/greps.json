@@ -1,0 +1,487 @@
+[
+ {
+  "id": "bundle-secret",
+  "tag": "secret-in-client-bundle",
+  "message": "a secret in client code — everything shipped to the browser is public (frontend security.md)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\bAKIA[0-9A-Z]{16}\\b|\\bgh[pousr]_[A-Za-z0-9]{36}\\b|\\bglpat-[A-Za-z0-9_-]{20,}|\\bsk_live_[A-Za-z0-9]{16,}|(?i:secret|api_?key|access_?key|private_?key|client_?secret|password|token)\\w*[\"']?\\s*[:=]\\s*[\"'][A-Za-z0-9_\\-./+=]{16,}[\"']"
+ },
+ {
+  "id": "public-env-secret",
+  "tag": "secret-in-client-bundle",
+  "message": "a secret-named public build variable — goes into the bundle (frontend security.md)",
+  "include": [
+   "*.env",
+   "*.env.*",
+   "*/.env",
+   "*/.env.*"
+  ],
+  "exclude": [],
+  "regex": "^(?:VITE|NEXT_PUBLIC|REACT_APP|NUXT_PUBLIC|PUBLIC)_\\w*(?:(?i:secret|private|password|token)\\w*|(?i:service_?role(?:_?key)?|(?:openai|anthropic|gemini|mistral|groq|cohere)(?:_\\w+)?_?key)(?:_[A-Z]*SECRET)?)\\s*=\\s*\\S"
+ },
+ {
+  "id": "token-in-storage",
+  "tag": "token-in-web-storage",
+  "message": "a session token in web storage — readable by any script (frontend security.md)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "(?:localStorage|sessionStorage)\\.setItem\\(\\s*[\"'`][^\"'`]*(?i:token|jwt|session|auth)"
+ },
+ {
+  "id": "llm-browser-mode",
+  "tag": "secret-in-client-bundle",
+  "message": "an LLM SDK in browser mode — the provider key ships to every user; call through own server (frontend security.md#secrets)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*.stories.*",
+   "*/docs/*"
+  ],
+  "regex": "\\bdangerouslyAllowBrowser\\s*:\\s*true\\b",
+  "skip": "^\\s*(?://|/\\*|\\*|#|<!--)"
+ },
+ {
+  "id": "oauth-implicit",
+  "tag": "client-oauth-flow-weak",
+  "message": "OAuth implicit flow — tokens in the URL; use authorization code with PKCE (frontend security.md#session)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs",
+   "*.html"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*.stories.*",
+   "*/docs/*"
+  ],
+  "regex": "\\bresponse_?[tT]ype(?:=|[\"']?\\s*[:=]\\s*[\"'`])(?:id_)?token\\b",
+  "skip": "^\\s*(?://|/\\*|\\*|#|<!--)"
+ },
+ {
+  "id": "unsafe-html",
+  "tag": "unsafe-html-render",
+  "candidate": true,
+  "message": "raw HTML render — data sanitized (DOMPurify) or static? (frontend security.md)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "dangerouslySetInnerHTML|\\bv-html=|\\.(?:innerHTML|outerHTML)\\s*=|\\{@html\\s|insertAdjacentHTML\\("
+ },
+ {
+  "id": "eval-call",
+  "tag": "client-code-injection",
+  "candidate": true,
+  "message": "eval / new Function / string timer — no data may reach it (frontend security.md#xss)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "\\beval\\(|\\bnew Function\\(|\\bset(?:Timeout|Interval)\\(\\s*[\\\"'`]"
+ },
+ {
+  "id": "postmessage-star",
+  "tag": "postmessage-origin-unchecked",
+  "candidate": true,
+  "message": "postMessage to '*' — name the exact target origin (frontend security.md#messaging)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "\\.postMessage\\([^;\\n]*,\\s*[\\\"'`]\\*[\\\"'`]"
+ },
+ {
+  "id": "weak-random-token",
+  "tag": "weak-crypto",
+  "message": "Math.random() for a token, nonce, key or ID — predictable; crypto.getRandomValues / crypto.randomUUID (core security.md#secrets)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "(?i:token|nonce|secret|csrf|state|password|key|uuid|\\bid)\\w*\\s*[:=][^;\\n]*Math\\.random\\("
+ },
+ {
+  "id": "cdn-script-no-integrity",
+  "tag": "third-party-script-unchecked",
+  "candidate": true,
+  "message": "an external script without integrity — pin the version with integrity + crossorigin or self-host (frontend security.md#third-party)",
+  "include": [
+   "*.html",
+   "*.vue",
+   "*.jsx",
+   "*.tsx",
+   "*.svelte"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "<script\\b(?![^>]*\\bintegrity=)[^>]*\\bsrc=[\\\"']https?://"
+ },
+ {
+  "id": "index-key",
+  "tag": "unstable-list-key",
+  "candidate": true,
+  "message": "the array index as a list key — a stable id, if the list reorders, filters or deletes (frontend checklist.md#list-key)",
+  "include": [
+   "*.vue",
+   "*.jsx",
+   "*.tsx",
+   "*.svelte"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": ":key=\\\"\\s*(?:index|idx|i)\\s*\\\"|\\bkey=\\{\\s*(?:index|idx|i)\\s*\\}|\\(\\s*(?:index|idx|i)\\s*\\)\\s*\\}"
+ },
+ {
+  "id": "api-call-in-loop",
+  "tag": "external-call-in-loop",
+  "candidate": true,
+  "message": "an API call per item in a loop or an async map — one request for the list (a batch endpoint — ask the backend), or bounded parallelism with the query cache (frontend architecture/data.md, software code-external-calls #batch)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "(?:\\.(?:map|forEach)\\(\\s*async\\b|\\bPromise\\.all(?:Settled)?\\(\\s*[\\w$.]+\\.map\\(|\\bfor\\s*(?:await\\s*)?\\(\\s*(?:const|let|var)\\s+[^)]*\\bof\\b[^)]*\\)\\s*\\{|\\bfor\\s*\\(\\s*(?:let|var)\\s+\\w+\\s*=[^;]*;[^;]*;[^)]*\\)\\s*\\{)[\\s\\S]{0,300}?(?<![\\w$])(?:await\\s+)?(?:fetch|\\$fetch|axios(?:\\.\\w+)?|ky(?:\\.\\w+)?|(?:api|client|http)\\w*\\.\\w+|\\w*(?:Api|Client|Service|Repository)\\.\\w+)\\s*\\("
+ },
+ {
+  "id": "artifact-ref",
+  "tag": "task-artifact-ref-in-code",
+  "message": "reference to a task artifact in a comment, a test name or a constant — `docs/tasks/` is not in the repository",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "(?:^[ \\t]*(?://|/?\\*|<!--)|[ \\t]//)[^\\n]*?(?:design §|docs/tasks/|(?<![\\w`.-])(?:R|AC|T|Th|RV|RF|QA-|OQ-?[A-Z]?|S(?!3(?!\\d))|L(?![12]\\s+cache))[0-9]+[a-z]?(?=$|[\\s),:;/'\\\"`]|\\.(?:\\s|$)|-->))|\\b(?:it|test|describe|context)(?:\\.(?:only|skip|todo|concurrent))*\\(\\s*['\\\"`][^'\\\"`\\n]*?(?<![\\w.-])(?:R|AC|T|Th|RV|RF|QA-|OQ-?[A-Z]?|S(?!3(?!\\d))|L(?![12]\\s+cache))[0-9]+[a-z]?(?=$|[\\s),:;/'\\\"`]|\\.(?:\\s|$)|-->)|\\b(?:AC|TH|OQ|QA)[0-9]+_[A-Z0-9_]*[A-Z]|\\b[A-Z][A-Z0-9]*_(?:AC|OQ)[0-9]+\\b",
+  "candidate": true
+ },
+ {
+  "id": "api-client-bypassed",
+  "tag": "api-client-bypassed",
+  "candidate": true,
+  "message": "a direct fetch/axios call past the project's API client — CSRF, auth refresh and the 401/403 handler live there; through the client (frontend checklist.md#api-client)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*/shared/api/*",
+   "*/api/client.*",
+   "*/server/*",
+   "*/app/api/*",
+   "*/pages/api/*",
+   "*service-worker*",
+   "*/sw.js",
+   "*/sw.ts",
+   "*.config.*",
+   "*/mocks/*",
+   "*.min.*",
+   "*/public/*"
+  ],
+  "regex": "(?<![\\w$.])fetch\\(|\\baxios(?:\\.(?:get|post|put|patch|delete|head|request))?\\(",
+  "skip": "^\\s*(?://|/\\*|\\*|<!--)|^\\s*(?:(?:private|public|protected|static|async|override|function)\\s+)+fetch\\s*\\(|^\\s*fetch\\s*\\([^)]*\\)\\s*(?::[^{]*)?\\{"
+ },
+ {
+  "id": "empty-catch",
+  "tag": "error-swallowed-silently",
+  "message": "an empty catch — the error is lost; let it go up to the boundary, or report it and show the state (frontend patterns/errors.md#where)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*.min.*",
+   "*/public/*"
+  ],
+  "regex": "\\bcatch\\s*(?:\\(\\s*[\\w$]*\\s*(?::\\s*\\w+)?\\s*\\))?\\s*\\{\\s*\\}|\\.catch\\(\\s*(?:\\(\\s*[\\w$]*\\s*\\)|[\\w$]+)\\s*=>\\s*(?:\\{\\s*\\}|undefined|null|void 0)\\s*\\)|\\.catch\\(\\s*noop\\s*\\)"
+ },
+ {
+  "id": "console-log",
+  "tag": "debug-output-left",
+  "message": "console.log/debug left in committed code — the error tracker or the project logger (frontend patterns/errors.md#report)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*/scripts/*",
+   "*/bin/*",
+   "*.config.*",
+   "*.min.*",
+   "*/public/*"
+  ],
+  "regex": "\\bconsole\\.(?:log|debug)\\(",
+  "skip": "^\\s*(?://|/\\*|\\*|<!--)"
+ },
+ {
+  "id": "ws-token-in-url",
+  "tag": "token-in-url",
+  "message": "a token in a WebSocket/EventSource URL — it lands in proxy and server logs; a cookie or a short-lived ticket from the API (frontend patterns/realtime.md)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*.min.*",
+   "*/public/*"
+  ],
+  "regex": "new\\s+(?:WebSocket|EventSource)\\([^)\\n]*[?&](?:token|access_token|jwt|auth)="
+ },
+ {
+  "id": "clickable-div",
+  "tag": "a11y-violation",
+  "candidate": true,
+  "message": "a click handler on a div/span without a role — no keyboard, no focus; a button or a link (frontend patterns/a11y.md)",
+  "include": [
+   "*.vue",
+   "*.jsx",
+   "*.tsx",
+   "*.svelte"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*.min.*",
+   "*/public/*"
+  ],
+  "regex": "<(?:div|span)\\b(?![^>]*\\brole=)[^>]*(?:@click|v-on:click|onClick|\\bon:click)="
+ },
+ {
+  "id": "locale-prefix",
+  "tag": "i18n-missing-locale",
+  "candidate": true,
+  "message": "a hardcoded locale prefix in a link — the locale-aware route helper (frontend patterns/routing.md)",
+  "include": [
+   "*.vue",
+   "*.jsx",
+   "*.tsx",
+   "*.svelte",
+   "*.js",
+   "*.ts",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*.min.*",
+   "*/public/*"
+  ],
+  "regex": "\\b(?:to|href)=[\"'`{]+/(?:ru|en|kk|uz|de|fr|es)/|\\b(?:push|replace|navigate|navigateTo)\\(\\s*[\"'`]/(?:ru|en|kk|uz|de|fr|es)/"
+ },
+ {
+  "id": "test-sleep",
+  "tag": "test-fixed-sleep",
+  "candidate": true,
+  "message": "a fixed pause in a test — wait for the condition: auto-waiting assertions, waitFor, fake timers (frontend patterns/testing.md; approaches/process/testing.md, «Data»)",
+  "include": [
+   "*.test.*",
+   "*.spec.*",
+   "*/__tests__/*",
+   "*/e2e/*"
+  ],
+  "exclude": [
+   "*/dist/*",
+   "*/build/*"
+  ],
+  "regex": "\\bwaitForTimeout\\(|\\bcy\\.wait\\(\\s*\\d|new\\s+Promise\\(\\s*\\(?\\s*[\\w$]+\\s*\\)?\\s*=>\\s*setTimeout\\(|\\bawait\\s+(?:sleep|delay|wait|pause)\\(\\s*\\d",
+  "skip": "^\\s*(?://|/\\*|\\*|<!--)"
+ }
+]

@@ -1,0 +1,71 @@
+# System audit tools
+
+The scripts of `/jdi-audit` (`approaches/process/system-audit.md`). A workspace — a folder outside the system's
+repositories with the framework installed; the manifest `system.yaml` in it lists the repositories:
+
+```yaml
+system: shop
+ref: main
+repos:
+  - git@git.example.com:shop/api.git
+  - ../web
+```
+
+Everything else is detected and shown to confirm (`manifest.py show`, `confirm`): stack, role, trust zone, links between
+repositories, tracker. Optional `recipients` — who receives the report. A repository on another branch — a mapping with `repo` and `ref`:
+
+```yaml
+  - repo: git@git.example.com:shop/mobile.git
+    ref: release
+```
+
+- `manifest.py init <ws>` — the wizard; `add-repo`, `edit`, `confirm` — edits; `check` — validation.
+- `audit.py pin|scan|map|merge|delta|status <ws>` — the phases done by script; the run — `<ws>/docs/tasks/system-audit-<date>/`.
+  `pin --key <run>` again: the phase marks stay while every commit stays; a moved commit drops the later ones. A local
+  path in the manifest — only with `pin --allow-local`.
+  `pin --lang ru|en` — the run's language (default ru): the agents' briefs, diagrams, task titles, the report.
+  `pin --only <dims>` — the dimensions of `/jdi-audit --only` (`brief.md` lists each component's; `design` — web and
+  mobile). `map` also writes `map/pd.json` (personal data candidates, `tools/map/pd.py`) and, against the previous run,
+  `old-client-broken` rows for the routes client components called and lost (`tools/map/system.py delta`).
+- `audit.py tasks <ws>` — a task draft from the open findings: `tasks.md` by stack with quick fixes, `tasks.csv` for the
+  Jira CSV import (Summary, Description, Priority, Labels — the tag, Labels — the axis, Component), `tasks.json` — effort
+  S/M/L, filled by the coordinator, stays on a rerun. Owner — `CODEOWNERS` of the clone (`CODEOWNERS`, `.github/`,
+  `.gitlab/`, `docs/`; the last matching line wins, as on GitHub and GitLab), else the component.
+- `audit.py report <ws> [--html-only] [--lang ru|en] [--draft]` — `report/report.pdf` of the run by `tools/report`,
+  «confidential», by slot `docs.guides` `doc-report`. The coordinator's `summary.json` is required (schema —
+  `skills/jdi-audit/SKILL.md`, Phase 10): a field missing — exit 1 naming it; `--draft` — a report stamped «Черновик».
+  The main part: the system's tiles (each with what it counts), about the system, the verdict, the components, the summary by direction (the result counted from the
+  findings and facts), strengths, system risks, between services (`cross/*.md` link verdicts and invariants), the plan
+  by actions, scope and limits, open questions, the tile of the findings by bucket; the findings in three blocks by
+  bucket (`triage`, the guide's `#triage`, the coordinator's moves — `summary.json` `triage`): «Срочно», «В бэклог»,
+  «Необязательно», each with the same direction sections (one problem in several places — one row; secrets — one table
+  by repository; tags by their names of `tag-names.json` plus each module's own `modules/<m>/tag-names.json`; an empty
+  section — «нет»); the appendices — the conclusions by direction, UX/UI, tests, personal data, architecture (C4, every
+  link), the tasks «Срочно» and «В бэклог», evidence and the run. It prints the cells over the limits, the mostly Latin
+  ones and the findings by bucket. `tasks` — the bucket of each task in `tasks.json`, `tasks.md`, `tasks.csv`.
+- `audit.py tools <ws> [--declined NAME,…]` (also printed by `pin`) — the programs `scan` runs for these clones: trivy,
+  semgrep, each clone's slot `deps.audit` and `deps.outdated` program (composer, govulncheck, npm…), the modules'
+  scanners whose files the clone has (slot `scanners`: hadolint, checkov, gosec, jscpd, Larastan — Docker); state, the
+  install command for this OS (the `tools` entries of the module manifests and `core/tools.json`), the downloads they
+  need, a scanner that runs the repository's code (`runs_code`) → `scan/tools.json`. The
+  first question of `/jdi-audit` after `pin`; `--declined` — the ones the user chose not to install: `scan` writes their
+  «not run» as «not installed — the user's refusal» (the report — «отказ пользователя»).
+- `audit.py scan <ws> [--scanners-network] [--run ID …]` — `leaks.py --history --rev <pinned commit>` (one row per secret and
+  place; in test paths — [INFO], counted apart), `deps/audit.py`, `deps/outdated.py --json` (one folded row per package
+  manager), `deps/eol.py --json` (end of support, slot `deps.eol` of the modules), `scan/scan.py --json` (the modules'
+  scanners, slot `scanners`: hadolint, checkov, gosec, jscpd; Larastan — only for a repository of `--run`, the user's
+  «yes» to run its code here, and with `--scanners-network`), `deps/licenses.py --json` (copyleft licenses, slot
+  `deps.licenses`), `scan.py --cross` once over all clones (code duplicated between repositories →
+  `scan/cross-hints.jsonl` for the Phase 7 agents), `hotspots.py` (hot spots and one-owner modules of the git history before
+  the pinned commit), optional trivy and semgrep
+  (`scanners.py`; their downloads — the vulnerability database, the rules — only with the flag); a result → a catalog tag by
+  `scanner-tags.json`, the rest — `scan/hints.jsonl` for the Phase 6 agents.
+- `audit.py coverage <ws> --run ID … [--elsewhere ID=ENV …]` — slot `test.coverage` on this machine in the repositories
+  allowed to run code here → `coverage.json`; `--elsewhere` — allowed only in another environment, not measured.
+- C4 — `c1`, `c2`, `c3-<id>`, `deployment-<id>` by `map`, `dynamic-<scenario>` by `merge` (`tools/c4/c4.py`).
+- `audit.py clean <ws> [--keep [ID …]]` — deletes the clones `repos/<id>` after the run; nothing outside `repos/`.
+- Scores — `score.py`; their numbers (penalties by level, the share of an unconfirmed [SECURITY], the exposure of a trust
+  zone, role weights, letters, priorities, the triage lists, quick fixes) — only `score.json`.
+
+Keys, defaults and the format — the docstring of `manifest.py`. A reference system with seeded defects to run the audit on —
+[`examples/system/`](examples/system/README.md).

@@ -1,0 +1,10 @@
+:root {
+  --color-gray-50: #f7f7f8; --color-gray-600: #5c5f66; --color-gray-900: #1a1b1e;
+  --color-blue-600: oklch(0.52 0.18 260); --color-red-700: #b42318; --color-white: #ffffff;
+  --color-text-primary: var(--color-gray-900); --color-text-secondary: var(--color-gray-600);
+  --color-text-danger: var(--color-red-700); --color-text-on-accent: var(--color-white);
+  --color-surface-base: var(--color-white); --color-surface-muted: var(--color-gray-50);
+  --color-accent: var(--color-blue-600);
+  --space-2: 8px; --space-4: 16px; --space-6: 24px; --radius-md: 8px; --size-touch: 44px;
+  --font-size-body: 16px; --font-size-h1: 24px;
+}

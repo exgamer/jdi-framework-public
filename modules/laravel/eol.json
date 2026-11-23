@@ -1,0 +1,75 @@
+{
+ "about": "end of support of this module's platforms: products (an endoflife.date snapshot, `tools/deps/eol.py update`) and where their version is written (`tools/deps/eol.py`)",
+ "snapshot": "2026-11-22",
+ "products": {
+  "laravel": {
+   "source": "laravel",
+   "cycles": [
+    {
+     "cycle": "13",
+     "eol": "2028-03-17",
+     "latest": "13.43.0"
+    },
+    {
+     "cycle": "12",
+     "eol": "2027-02-24",
+     "latest": "12.73.0"
+    },
+    {
+     "cycle": "11",
+     "eol": "2026-03-12",
+     "latest": "11.57.1"
+    },
+    {
+     "cycle": "10",
+     "eol": "2025-02-04",
+     "latest": "10.50.4"
+    },
+    {
+     "cycle": "9",
+     "eol": "2024-02-06",
+     "latest": "9.52.23"
+    },
+    {
+     "cycle": "8",
+     "eol": "2023-01-24",
+     "latest": "8.83.29"
+    },
+    {
+     "cycle": "7",
+     "eol": "2021-03-03",
+     "latest": "7.30.7"
+    },
+    {
+     "cycle": "6",
+     "eol": "2022-09-06",
+     "latest": "6.20.45"
+    },
+    {
+     "cycle": "5.8",
+     "eol": "2020-02-26",
+     "latest": "5.8.38"
+    },
+    {
+     "cycle": "5.5",
+     "eol": "2020-08-30",
+     "latest": "5.5.50"
+    }
+   ]
+  }
+ },
+ "detect": [
+  {
+   "product": "laravel",
+   "lock": "laravel/framework"
+  },
+  {
+   "product": "laravel",
+   "file": "*/composer.json",
+   "json": [
+    "require",
+    "laravel/framework"
+   ]
+  }
+ ]
+}

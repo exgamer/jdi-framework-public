@@ -1,0 +1,40 @@
+# Direction software tag catalog
+
+Tags of any development: modules and boundaries, dependency direction, shared glossary, integrations, config and feature flags, external calls, logs, performance, cache; the dependency tag `dependency-risk` — core «Security tag catalog» (`approaches/process/security.md`). Level rules and shared tags — core catalog (`approaches/process/review-tags.md`); a finding's level lives only in catalogs (O-24). Catalogs of the area direction (server, client), language, framework and SDK (slot `review.tags`) are read after this one.
+
+| Tag | Level | Essence | Rule source |
+|---|---|---|---|
+| `domain-module-cross-import` | [ERROR] | A domain module imports a sibling module of its own domain (entity, enum, DTO, service) instead of an interface at the consumer (O-6) and the domain's `Common` | `architecture/modularity.md`, «Domain and module» |
+| `io-interleaved-with-logic` | [WARNING] | A scenario mixes I/O into its logic (read → decide → read → write → decide) instead of read everything, decide without I/O, write; the decision part is not testable without mocks | `architecture/modularity.md`, `#read-decide-write` |
+| `global-mutable-state` | [ERROR] | Mutable global state: a package or module variable written after startup, a static field with data, a singleton or static class with state, a dependency looked up in a global registry from working code | `architecture/modularity.md`, `#no-global-state` |
+| `duplicated-enum` | [ERROR] | Copy of another domain's concept (same value set under another name) or import of another domain instead of moving to `Common` | `architecture/modularity.md`, «Shared business glossary» |
+| `common-with-logic` | [ERROR] | `Common` has constructor dependencies, I/O, DI, an entity, a service, a process | `architecture/modularity.md`, «Shared business glossary» |
+| `layer-dependency-forbidden` | [ERROR] | Dependency against the "inward" direction per the direction's prohibitions (server: `Domain → Infrastructure \| Entrypoint \| Workflow`, `Workflow → Entrypoint`, `Infrastructure → Entrypoint`, `Entrypoint → Bootstrap`, `Context A → Context B`) with no own tag for the case (`domain-cross-domain-access`, `workflow-calls-workflow`, `service-direct-db-query` take precedence) | `architecture/modularity.md`, «Dependency direction — inward»; prohibitions — slot `architecture` (`layers`), «Dependency direction» |
+| `di-resolve-in-business-code` | [ERROR] | Resolving from the container inside business code instead of the constructor (composition points — in the source) | `architecture/modularity.md`, «Dependency direction — inward»; server — slot `architecture` (`layers`), «Layer rules shared by stacks»; Go — slot `structure`, «Bootstrap / Application Layer» |
+| `cross-service-contract-mismatch` | [ERROR] | A call between services or apps of one system does not match the other side: path, method, field, type, required or enum value differ (checked against the other side's code or spec) | `checklist.md#between-services`; `architecture/contracts.md` |
+| `identifier-normalization-mismatch` | [ERROR] | One identifier (phone, plate, e-mail, document number) normalized differently by two services or places: records do not match across them | `checklist.md#between-services` |
+| `cross-service-write-assumed-atomic` | [ERROR] | One scenario writes to two or more services (or a service and a broker) as if atomic: no outbox, saga with compensation or accepted inconsistency in the design — a failure between the writes leaves the system half-changed | `checklist.md#between-services-state`; `patterns/design-patterns.md#guide` |
+| `out-of-order-overwrite` | [ERROR] | A sync message, event or callback between services is applied without a version or event-time check: a late or redelivered older one overwrites newer state | `checklist.md#between-services-state`; `patterns/concurrency.md#where` |
+| `integration-without-dto` | [WARNING] | External API response or request body without an integration DTO; with an unchecked key — [ERROR] `array-key-unchecked` | `architecture/contracts.md`; PHP — slot `conventions`, `#external-dto` |
+
+## Code practices
+
+| Tag | Level | Essence | Rule source |
+|---|---|---|---|
+| `adapter-named-not-by-role` | [ERROR] | An external system port/adapter not named by role (`*Gateway`, `*Service`, `*Client`, system name in the port name) instead of `…Repository` / `…Notifier`, `…Publisher`, `…Sender` | `patterns/external-calls.md`, `#port-by-role`; server forms — slot `architecture` (`integrations`) |
+| `config-missing-validation` | [ERROR] | A missing or broken required setting yields a silent default instead of a startup failure/configuration exception | `patterns/config.md`, `#fail-fast`; server form — slot `architecture` (`service`), «Config» |
+| `feature-flag-debt` | [INFO] | A feature flag without an owner or a removal date; a dead branch left after full rollout | `patterns/config.md`, `#feature-flags`; release flags — slot `patterns` (`ops-release`) |
+| `external-call-without-timeout` | [ERROR] | An external call without a timeout; retrying a non-idempotent call or a permanent error | `patterns/external-calls.md`, `#timeouts`, `#retries` |
+| `external-call-in-loop` | [WARNING] | External calls one by one in a loop instead of a batch method or bounded parallelism | `patterns/external-calls.md`, `#batch` |
+| `load-all-into-memory` | [ERROR] | A large selection or file loaded whole into memory instead of streamed/in parts | `patterns/performance.md`, `#memory-cpu` |
+| `unbounded-query` | [ERROR] | A list read from storage, an API or a local database without a page or a limit; «everything» not from a set known to stay small | `patterns/performance.md`, `#bounded-read`; server — slot `patterns` (`performance`), «Database» |
+| `aggregation-in-memory` | [WARNING] | Filters, aggregates or sorting over a large set done by loading it into memory instead of where the data lives | `patterns/performance.md`, `#memory-cpu` |
+| `select-heavy-columns` | [WARNING] | A list over a large set pulls heavy text, JSON or binary fields | `patterns/performance.md`, `#memory-cpu` |
+| `repeated-work-in-loop` | [WARNING] | Repeated heavy work in a loop (parsing, regex, config, reflection) | `patterns/performance.md`, `#memory-cpu` |
+| `heavy-logging-hot-path` | [WARNING] | Logging large payloads on a hot path; personal data and secrets in logs — [SECURITY] `sensitive-data-in-logs` | `patterns/logging.md`, `#not-logged` |
+| `cache-without-invalidation` | [WARNING] | A cache without invalidation on write or without a TTL | `patterns/caching.md`, `#contract`, `#invalidation`; server — slot `patterns` (`cache`) |
+| `cache-key-incomplete` | [WARNING] | A cache key without a parameter the value depends on (server — also without the service prefix); the value format changed (new cache model field) with no version in the key and no flush on rollout | `patterns/caching.md`, `#contract`; server — slot `patterns` (`cache`) |
+| `cache-stores-errors` | [WARNING] / [ERROR] | An external system error is cached; "not found" — without a deliberate short TTL. Payment path (gateway responses) — [ERROR] | `patterns/caching.md`, `#failure`; payment path — slot `patterns` (`payments`) |
+| `code-hotspot` | [WARNING] | A code file changed often and complex at once (churn × complexity in the top decile of the repository's history) — the riskiest place to change: cover with tests and split before new work there | `approaches/process/system-audit.md#hotspots` |
+| `dependency-license-copyleft` | [WARNING] | A shipped dependency under a strong copyleft license (GPL, AGPL, SSPL, EUPL… — `licenses.json`) in a closed product: a question to the user, not a fix by the reviewer (`tools/deps/licenses.py`) | `patterns/dependencies.md#license` |
+| `single-owner-module` | [INFO] | One author made ≥ 90 % of a module's commits over the history window — knowledge in one head: a second owner, review by others, a module description | `approaches/process/system-audit.md#hotspots` |

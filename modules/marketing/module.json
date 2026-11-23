@@ -1,0 +1,52 @@
+{
+  "name": "marketing",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Marketing (copy)",
+  "description": "Direction «marketing copy»: posts, landing pages, newsletters by a brief — length, labels, figures from facts",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "marketing.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result form: copy by the brief `docs/tasks/<key>/copy.md`",
+      "missing": "above: ask the user for the result form"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "marketing.result": "results/copy.md",
+    "verify.commands": [
+      "python3 {DF}/modules/marketing/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-copywriter:program",
+      "factcheck:critic",
+      "critic:critic"
+    ],
+    "roles": [
+      "skills/jdi-copywriter/",
+      "agents/jdi-copywriter.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/copy.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "book",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Books & courses",
+  "description": "Direction «book and course»: a long text in chapters by plan — structure, length, consistent terms",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "book.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result form: book plan `docs/tasks/<key>/book-plan.md`",
+      "missing": "above: ask the user for the result form"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "book.result": "results/book-plan.md",
+    "verify.commands": [
+      "python3 {DF}/modules/book/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-writer:program",
+      "critic:critic"
+    ],
+    "roles": [
+      "skills/jdi-writer/",
+      "agents/jdi-writer.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/book-plan.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

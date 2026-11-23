@@ -1,0 +1,53 @@
+{
+  "name": "research",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Research",
+  "description": "Direction «review and comparison»: topic overview and comparison of solutions — every fact has a source and a date",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "research.result": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "result form: overview `docs/tasks/<key>/research.md`",
+      "missing": "above: ask the user for the result form"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "research.result": "results/research.md",
+    "verify.commands": [
+      "python3 {DF}/modules/research/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py scan docs/tasks/<key>/ --changed",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.md):\\d+: (.+)$"
+    ],
+    "chain": [
+      "analyst",
+      "jdi-researcher:program",
+      "factcheck:critic",
+      "critic:critic"
+    ],
+    "roles": [
+      "skills/jdi-researcher/",
+      "agents/jdi-researcher.md"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "results/research.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "modules": [
+    {
+      "name": "claude-code",
+      "source": "{DF}/modules/claude-code"
+    },
+    {
+      "name": "go",
+      "source": "{DF}/modules/go"
+    },
+    {
+      "name": "idea",
+      "source": "{DF}/modules/idea"
+    },
+    {
+      "name": "playwright",
+      "source": "{DF}/modules/playwright"
+    }
+  ]
+}

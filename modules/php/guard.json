@@ -1,0 +1,19 @@
+{
+  "about": "PHP stack stops (core/contract.md, «Stops before action»).",
+  "rules": [
+    {
+      "id": "php-dependency-source",
+      "tool": "Edit",
+      "path": "(?-i:^vendor/)",
+      "decision": "deny",
+      "reason": "Dependency code (vendor/ in the project root) is not edited: the package has its own owner and versions (core/principles.md, «Where»). What you need goes into the project; shared fixes — into the task result as a proposal to the SDK owner. Published copies (resources/views/vendor/, lang/vendor/) are project files and may be edited."
+    },
+    {
+      "id": "php-check-install",
+      "tool": "Bash",
+      "decision": "ask",
+      "reason": "A reference stand vendor install uses the vendor access token (auth.json) — only on the user's «yes» (the stand README, `php-check/README.md`).",
+      "line": "\\bphp-check/run\\.sh\\b.*\\s--install\\b"
+    }
+  ]
+}

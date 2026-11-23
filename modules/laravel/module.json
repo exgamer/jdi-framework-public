@@ -1,0 +1,99 @@
+{
+  "name": "laravel",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "stack",
+  "description": "Laravel — PHP framework",
+  "requires": [
+    "php"
+  ],
+  "detect": [
+    {
+      "file": "composer.json",
+      "contains": "laravel/framework"
+    }
+  ],
+  "tools": [],
+  "slots": {
+    "deps.eol": "eol.json",
+    "scanners": "scanners.json",
+    "paths.domain": [
+      "*/app/Domains/**",
+      "*/app/Workflows/**"
+    ],
+    "guard": "guard.json",
+    "format": {
+      "*.php": "vendor/bin/pint <files>"
+    },
+    "map.build": [
+      "python3 {DF}/modules/laravel/map.py <project root>"
+    ],
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "conventions": "conventions.md",
+    "style": "style.md",
+    "review.tags": "review-tags.md",
+    "sdk.topics": {
+      "model": "sdk/model.md",
+      "migrations": "sdk/migrations.md"
+    },
+    "security": "security.md",
+    "review.checks": "review-checks.md",
+    "structure.layers": "structure.md#layers",
+    "structure.layer-contents": "structure.md#layer-contents",
+    "structure.paths": [
+      "structure.md#paths",
+      "structure.md#paths-table"
+    ],
+    "structure.new-module": "structure.md#new-module",
+    "structure.tests": "structure.md#tests",
+    "structure.sample": {"root": "examples/tariff", "module": "Billing/VatRate", "name": "VatRate",
+      "package": {"file": "composer.json", "json": "autoload.psr-4"},
+      "import": {"re": "^use {package}\\\\([\\w\\\\]+);", "sep": "\\", "suffix": ".php"},
+      "stamp": "%Y_%m_%d_%H%M%S", "sorted": "^use [\\w\\\\]+;",
+      "generated": {"api/openapi.json": "composer api-docs",
+        "tests/Architecture/LayersArchitecture.php": "the example's rules; a project — lint.py php builds them"}},
+    "example": [
+      "examples/tariff/",
+      "examples/tariff/README.md"
+    ],
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py php <project root> --sub app --base <base>"
+    ],
+    "lint.engine": {
+      "laravel": "lint/profile.py"
+    },
+    "verify.stand": [
+      "{DF}/modules/laravel/php-check/run.sh  # a project not mounted into the container: --project <dir>, the stand's vendor"
+    ],
+    "verify.commands": [
+      "vendor/bin/pint --test",
+      "vendor/bin/phpstan analyse --memory-limit=2G",
+      "vendor/bin/phpunit"
+    ],
+    "module.selfcheck": [
+      "{DF}/modules/laravel/php-check/run.sh",
+      "python3 {DF}/maintain/tools/check/lint-proof/php.py laravel"
+    ],
+    "ab.task": "{DF}/maintain/tools/ab/task/php-std"
+  },
+  "vocab": ["Illuminate\\", "Eloquent", "Laravel", "FormRequest", "DB::", "Log::", "artisan"],
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "style.md",
+      "structure.md",
+      "sdk/**",
+      "security.md",
+      "review-checks.md",
+      "examples/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "review-checks.md",
+      "security.md"
+    ]
+  }
+}

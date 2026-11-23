@@ -1,0 +1,154 @@
+[
+  {
+    "id": "mass-assignment",
+    "tag": "mass-assignment",
+    "regex": "\\$guarded\\s*=\\s*(?:\\[\\s*\\]|false)|->(?:create|fill|forceFill|update|forceCreate|insert|updateOrCreate)\\(\\s*\\$request->(?:all|except|input|post)\\(",
+    "include": [
+      "*.php"
+    ],
+    "exclude": [
+      "*/tests/*",
+      "*/database/*"
+    ],
+    "message": "mass assignment: $guarded = [] or the whole request into create()/fill()/update() — only $fillable and validated fields via a DTO (laravel/checklist.md#mass-assignment)"
+  },
+  {
+    "id": "request-db",
+    "tag": "request-queries-db",
+    "regex": "['\"|](?:exists|unique):|\\bRule::(?:exists|unique)\\(|\\bDB::",
+    "include": [
+      "*Request.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "validation queries storage (exists:/unique:, Rule::exists/unique, DB::) — existence and uniqueness are checked by the service (laravel/checklist.md#request-no-db)"
+  },
+  {
+    "id": "update-optional",
+    "tag": "update-request-optional-fields",
+    "message": "optional field in UpdateRequest (`sometimes`/`nullable` without `present`) — on a PUT route an unsent value becomes null; PATCH — allowed (laravel conventions.md item 10)",
+    "include": [
+      "*UpdateRequest.php"
+    ],
+    "exclude": [],
+    "regex": "^\\s*['\"][\\w.*]+['\"]\\s*=>\\s*[\\['\"](?![^\\n]*\\b(?:present|required)\\b)[^\\n]*\\b(?:sometimes|nullable)\\b",
+    "candidate": true
+  },
+  {
+    "id": "state-flag-in-update",
+    "tag": "status-in-update-request",
+    "candidate": true,
+    "regex": "['\"]is_(active|archived|blocked|deleted|enabled|published|locked)['\"]\\s*=>",
+    "include": [
+      "*UpdateRequest.php",
+      "*PatchRequest.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "a state flag in an update request — is it a state with its own transition endpoint (like status)? (modules/laravel/lint/RULES.md, status-in-update-request)"
+  },
+  {
+    "id": "log-request-body",
+    "tag": "sensitive-data-in-logs",
+    "regex": "(?:\\bLog::\\w+|\\blogger|->(?:emergency|alert|critical|error|warning|notice|info|debug|log))\\s*\\([^;]*\\$request->(?:all|input|post|getContent|json)\\(\\s*\\)",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "include": [
+      "*.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "the whole request body into a log — passwords, tokens, personal data leak; log ids and the fields you need (laravel/security.md, sensitive-data-in-logs)"
+  },
+  {
+    "id": "access-check-in-code",
+    "tag": "access-check-outside-middleware",
+    "regex": "\\$this->authorize(?:Resource)?\\s*\\(|\\bGate::(?!define\\b|policy\\b|before\\b|after\\b|guessPolicyNamesUsing\\b)\\w+\\s*\\(",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "include": [
+      "*Controller.php",
+      "*/Controllers/*",
+      "Workflows/*",
+      "*/Workflows/*",
+      "*/Services/*",
+      "*/Commands/*"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "permission checked in code — route middleware (`can:` with Gate::define in a provider, or SDK middleware) (laravel/checklist.md#auth)"
+  },
+  {
+    "id": "request-authorize",
+    "tag": "access-check-outside-middleware",
+    "regex": "function\\s+authorize\\s*\\(\\s*\\)\\s*(?::\\s*bool\\s*)?\\{(?!\\s*return\\s+true\\s*;\\s*\\})",
+    "include": [
+      "*Request.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "access check in a FormRequest — authorize() returns true, permission — route middleware (laravel/conventions.md#form-request)"
+  },
+  {
+    "id": "builder-when",
+    "tag": "nested-call-chain",
+    "regex": "->when\\s*\\(",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "include": [
+      "*.php"
+    ],
+    "exclude": [
+      "*/tests/*",
+      "*ServiceProvider.php",
+      "*/Providers/*",
+      "*Resource.php",
+      "*/Resources/*"
+    ],
+    "message": "->when() on a Builder or collection — a plain if (laravel/checklist.md#when)"
+  },
+  {
+    "id": "cors-any-credentials",
+    "tag": "cors-misconfigured",
+    "regex": "'allowed_origins'\\s*=>\\s*\\[\\s*'\\*'\\s*\\][\\s\\S]*?'supports_credentials'\\s*=>\\s*true|'supports_credentials'\\s*=>\\s*true[\\s\\S]*?'allowed_origins'\\s*=>\\s*\\[\\s*'\\*'\\s*\\]",
+    "include": [
+      "config/cors.php",
+      "*/config/cors.php"
+    ],
+    "exclude": [],
+    "message": "CORS: any origin `*` together with credentials — a list of allowed origins, or supports_credentials false (laravel/security.md#cors-misconfigured)"
+  },
+  {
+    "id": "error-text-in-response",
+    "tag": "internal-details-leak",
+    "candidate": true,
+    "regex": "(?:json\\(|response\\(|abort\\(|'(?:message|error|detail|details)'\\s*=>)[^;\\n]*->getMessage\\(\\)",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))|[Ll]ogger|\\bLog::|\\blog\\(|report\\(",
+    "include": [
+      "*Controller.php",
+      "*/Controllers/*",
+      "*/Exceptions/*",
+      "bootstrap/app.php",
+      "*/bootstrap/app.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "exception text into the response — the client gets a generic message, the text — only the log (laravel/security.md#internal-details-leak)"
+  },
+  {
+    "id": "model-infra-behavior",
+    "tag": "logic-in-model-or-repository",
+    "regex": "function\\s+(?:scope[A-Z]\\w*|boot|booted)\\s*\\(|\\bconst\\s+\\w*COLUMNS\\b",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "include": [
+      "*/Models/*.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "a scope, a boot()/booted() hook or a column-list constant in a model — the model has no queries or hook side effects; a query — whole in the repository method (backend architecture/layers.md, «Layer rules shared by stacks»)"
+  }
+]

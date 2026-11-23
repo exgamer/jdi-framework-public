@@ -1,0 +1,19 @@
+# Секреты окружения: конфиг приходит переменными контейнера
+.env
+.env.*
+
+# Зависимости ставит сборка образа; кеши и тесты в образ не нужны
+vendor
+storage/phpstan
+storage/logs/*
+bootstrap/cache/*.php
+tests
+phpunit.xml
+phpstan*.neon
+pint.json
+
+# Документация и список модулей фреймворка (.claude)
+*.md
+.claude
+Dockerfile
+.dockerignore

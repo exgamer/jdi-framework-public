@@ -1,0 +1,93 @@
+{
+  "name": "backend",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Backend development",
+  "description": "Backend direction: service architecture, server patterns, security measures, checklist items and tags (sits on software)",
+  "requires": ["software"],
+  "detect": [],
+  "suggest": [{"file": "go.mod"}, {"file": "composer.json"}],
+  "declares": {
+    "structure.layers": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "layers and dependencies in the stack layout",
+      "missing": "above: slot `architecture` (`layers`)"
+    },
+    "structure.layer-contents": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "layer contents and responsibility in the stack layout",
+      "missing": "above: slot `architecture` (`layers`)"
+    },
+    "structure.registration": {
+      "kind": "file",
+      "assembly": "layers",
+      "about": "module wiring files (plan wave 3)",
+      "missing": "above: registration — a regular task by `structure`"
+    },
+    "structure.migration-map": {
+      "kind": "file",
+      "assembly": "layers",
+      "about": "layer mapping between two stacks for a migration",
+      "missing": "skip: map by `structure` of both"
+    },
+    "org.service": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "mandatory in an organization's service (error tracker, container); filled by the organization module",
+      "missing": "above: slot `architecture` (`service`)"
+    },
+    "org.api": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "URL scheme, response format, pagination and errors, list defaults, response contents; filled by the organization module",
+      "missing": "above: slot `architecture` (`rest-api`); form — as in the project's existing responses"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "verify.test-db": [
+      "python3 {DF}/modules/backend/testdb.py <project root> <folder> <stage>"
+    ],
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "security": "security.md",
+    "architecture": {
+      "layers": "architecture/layers.md",
+      "entity": "architecture/entity.md",
+      "rest-api": "architecture/rest-api.md",
+      "cross-domain": "architecture/cross-domain.md",
+      "integrations": "architecture/integrations.md",
+      "service": "architecture/service.md"
+    },
+    "patterns": {
+      "transactions": "patterns/transactions.md",
+      "concurrency": "patterns/concurrency.md",
+      "async": "patterns/async.md",
+      "outbox": "patterns/outbox.md",
+      "idempotency": "patterns/idempotency.md",
+      "cache": "patterns/cache.md",
+      "performance": "patterns/performance.md",
+      "migrations": "patterns/migrations.md",
+      "payments": "patterns/payments.md"
+    }
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "security.md",
+      "architecture/**",
+      "patterns/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "security.md",
+      "architecture/**",
+      "patterns/**"
+    ]
+  }
+}

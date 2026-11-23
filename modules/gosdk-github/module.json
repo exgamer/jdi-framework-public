@@ -1,0 +1,109 @@
+{
+  "name": "gosdk-github",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "stack",
+  "description": "Go SDK gosdk-* — public version (GitHub, github.com/exgamer)",
+  "requires": [
+    "go"
+  ],
+  "detect": [
+    {
+      "file": "go.mod",
+      "contains": "github.com/exgamer/gosdk-"
+    }
+  ],
+  "tools": [
+    {"name": "swag", "check": "swag --version", "required": false, "why": "Swagger regeneration after an API change (review-checks.md, «Tools»)", "install": {"macos": "go install github.com/swaggo/swag/cmd/swag@latest", "linux": "go install github.com/swaggo/swag/cmd/swag@latest", "url": "https://github.com/swaggo/swag"}}
+  ],
+  "slots": {
+    "checklist": "checklist.md",
+    "map.build": [
+      "python3 {DF}/modules/gosdk-github/map.py <project root>"
+    ],
+    "structure": "structure.md",
+    "structure.layers": "structure.md#layers",
+    "structure.layer-contents": "structure.md#layer-contents",
+    "structure.paths": [
+      "structure.md#paths",
+      "structure.md#paths-table"
+    ],
+    "structure.new-module": "structure.md#new-module",
+    "structure.sample": {"root": "examples/tariff", "module": "billing/vatrate", "name": "VatRate", "format": "gofmt -w",
+      "package": {"file": "go.mod", "re": "^module\\s+(\\S+)"}, "import": {"re": "\"{package}/([^\"]+)\"", "sep": "/"},
+      "stamp": "%Y%m%d%H%M%S"},
+    "structure.registration": "structure.md#registration",
+    "structure.tests": "structure.md#tests",
+    "conventions": "conventions.md",
+    "style": "style.md",
+    "security": "security.md",
+    "review.tags": "review-tags.md",
+    "review.checks": "review-checks.md",
+    "sdk.capabilities": "sdk/capabilities.md",
+    "sdk.lookup": "developer.md#sdk-lookup",
+    "sdk.topics": {
+      "module": "sdk/module.md",
+      "domain": "sdk/domain.md",
+      "workflow": "sdk/workflow.md",
+      "infrastructure": "sdk/infra.md",
+      "infrastructure/*": "sdk/infra/",
+      "entrypoint/*": "sdk/entrypoint/",
+      "exceptions": "sdk/exceptions.md",
+      "di": "sdk/di.md",
+      "app": "sdk/app.md",
+      "main": "sdk/main.md"
+    },
+    "sdk.version": "conventions.md#sdk-source",
+    "sdk.reference": [
+      "sdk/reference/"
+    ],
+    "sdk.ref-build": [
+      "{DF}/tools/sdk-ref/go.sh <project root>/.jdi/sdk-ref/go --gomod <project root>/go.mod"
+    ],
+    "sdk.self": [
+      "gosdk-*",
+      "go-sdk-*-core"
+    ],
+    "sdk.self-rules": "conventions.md#sdk-self",
+    "example": [
+      "examples/tariff/",
+      "examples/tariff/README.md"
+    ],
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py go <project root> --base <base>"
+    ],
+    "lint.engine": {
+      "gosdk-github": "lint/profile.py"
+    },
+    "design.questions": "conventions.md#sdk-source",
+    "module.selfcheck": [
+      "cd {DF}/modules/gosdk-github/examples/tariff && go build ./... && go vet ./... && go test ./... && test -z \"$(gofmt -l .)\"",
+      "python3 {DF}/tools/lint/lint.py go {DF}/modules/gosdk-github/examples/tariff",
+      "python3 {DF}/maintain/tools/check/lint-proof/go.py {DF}/modules/gosdk-github/examples/tariff"
+    ],
+    "ab.task": "{DF}/maintain/tools/ab/task/go",
+    "sdk.helpers": "developer.md#helpers",
+    "sdk.upstream": "developer.md#upstream",
+    "sdk.topics-guide": "developer.md#topics"
+  },
+  "vocab": ["gosdk", "FormattedResponseMiddleware"],
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "style.md",
+      "structure.md",
+      "security.md",
+      "review-checks.md",
+      "sdk/**",
+      "examples/**",
+      "developer.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "review-checks.md",
+      "security.md"
+    ]
+  }
+}

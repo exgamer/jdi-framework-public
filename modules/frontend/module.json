@@ -1,0 +1,95 @@
+{
+  "name": "frontend",
+  "version": "0.3.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Frontend development",
+  "description": "Frontend direction: web client — layers, data and state, forms, lists, routing, design system, accessibility, locales, performance, real time, tests, client-side security",
+  "requires": [
+    "software"
+  ],
+  "detect": [],
+  "suggest": [
+    {
+      "file": "package.json"
+    }
+  ],
+  "tools": [
+    {"name": "node", "check": "node --version", "version": "v(\\d+\\.\\d+)", "min": "18.0", "required": false, "why": "structure advice for a Feature-Sliced Design client — Steiger via npx (modules/frontend/lint/layers.py); layer imports are checked without it", "install": {"macos": "brew install node", "linux": "sudo apt-get install -y nodejs npm", "url": "https://nodejs.org/en/download"}}
+  ],
+  "slots": {
+    "deps.eol": "eol.json",
+    "deps.licenses": [
+      "npm: */package-lock.json"
+    ],
+    "checklist": "checklist.md", "structure.paths": "architecture/layers.md#paths",
+    "review.tags": "review-tags.md",
+    "deps.outdated": [
+      "python3 {DF}/tools/deps/outdated.py probe npm -- npm outdated --json  # package.json in the project root; npm lists direct dependencies"
+    ],
+    "deps.audit": [
+      "python3 {DF}/tools/deps/audit.py probe npm -- npm audit --json  # the lock file's packages"
+    ],
+    "security": "security.md",
+    "architecture": {
+      "web-layers": "architecture/layers.md",
+      "web-data": "architecture/data.md",
+      "web-state": "architecture/state.md"
+    },
+    "patterns": {
+      "web-forms": "patterns/forms.md",
+      "web-lists": "patterns/lists.md",
+      "web-errors": "patterns/errors.md",
+      "web-routing": "patterns/routing.md",
+      "web-design-system": "patterns/design-system.md",
+      "web-optimistic": "patterns/optimistic.md",
+      "web-realtime": "patterns/realtime.md",
+      "web-performance": "patterns/performance.md",
+      "web-a11y": "patterns/a11y.md",
+      "web-seo": "patterns/seo.md",
+      "web-testing": "patterns/testing.md",
+      "web-migration": "patterns/migration.md"
+    },
+    "ui.done": "done.md",
+    "map.build": [
+      "python3 {DF}/modules/frontend/map.py <project root>  # calls of a web client (JS/TS) with their address variables"
+    ],
+    "ui.app": [
+      "python3 {DF}/modules/frontend/app.py <project root>"
+    ],
+    "verify.affected": [
+      "python3 {DF}/modules/frontend/affected.py <project root>"
+    ],
+    "verify.install": [
+      "python3 {DF}/modules/frontend/install.py <project root>"
+    ],
+    "structure.rebuildable": ["dist", "*.tsbuildinfo"],
+    "verify.test": [
+      "python3 {DF}/modules/frontend/affected.py . --run-test <test file> '<test>'  # vitest or jest of the test file's package.json, by the file and the name"
+    ],
+    "verify.failures": [
+      "^\\s*[×✕]\\s+(.+?)(?:\\s+\\(?\\d+(?:\\.\\d+)?\\s?ms\\)?)?$"
+    ],
+    "lint": [
+      "python3 {DF}/tools/lint/greps.py <project root> frontend --base <base>",
+      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "security.md",
+      "done.md",
+      "architecture/**",
+      "patterns/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "security.md",
+      "architecture/**",
+      "patterns/**"
+    ]
+  }
+}

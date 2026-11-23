@@ -1,0 +1,14 @@
+# Cache
+
+Principles of any cache (when to cache, owner, key, TTL and invalidation, stale data, failure, what may be cached) — slot `patterns` (`code-caching`). Here — the server form.
+
+Form — as in the reference examples: Go — `internal/domains/billing/tariff/service.go` (cache-aside inline), PHP — the same cache-aside inline in the service with a dumb cache repository — reference examples, slot `example`; exactly this form, no invented "resolvers" with background refresh.
+
+- The domain has **two interfaces**: `Repository` (DB) and `CacheRepository` (Redis) — both dumb: `Get/Set/Invalidate<X>`, no decisions.
+- **Cache-aside — in the consuming workflow/service**, inline: try cache → miss → DB → write to cache. Not in the repository and not in a separate class.
+- A cache miss — `(nil, nil)`, not an error. A Redis error (`code-caching`, `#failure`) — to the tracker (`errorreporter.CaptureSoft`), the scenario goes to the DB.
+- TTL — a constant in the cache repository file (`2*time.Hour`). Freshness — TTL + lazy fill. **No background pollers/refresh goroutines.**
+- Invalidation on write (`code-caching`, `#invalidation`) — a service method `InvalidateXCache` called by the changing scenario **after commit**, not inside the transaction (`transactions.md`, «No side effects inside a transaction»).
+- Go: `gosdk-redis-core` `NewHelper[T]` (`SetStruct`/`GetStruct`), deletion `Unlink` (slot `sdk.topics`, topic `infrastructure/redis`). PHP: pattern — cache-aside inline, as in the reference example (dumb cache repository over `CacheManagerInterface`); API ("read or compute" closure, tags, auto-refresh) — per the SDK version in `composer.lock` (slot `sdk.topics`, topic `rules`, «Cache»).
+- Key — `{service}:{entity}:{id}` or `{service}:{entity}:{field1}:{field2}` for a composite; the service prefix is mandatory (shared Redis), all parameters the value depends on are in the key (`performance.md`, `cache-key-incomplete`). <a id="value-version"></a>The value format changed (new or renamed cache model field, different type) — a new version in the key (`{service}:{entity}:v2:{id}`) or flushing keys on rollout (`cache-key-incomplete`; Go reference example — `keyPrefix` of the tariff cache repository). Go — prefix constant in the cache repository file, PHP — the SDK's key helper per its version (slot `sdk.topics`, topic `rules`) with parts from a key enum. Exception — a repository on the Laravel cache for an operation the SDK's cache manager lacks (atomic `add` — `SET NX`): there is no key helper there, key — `CacheKeyEnum::X->value . ':' . $part`, same prefix.
+- Secrets (keys, JWT secrets, credentials) are not put into shared Redis — neither plain, nor encrypted, nor as part of an entity cached whole: need a cache — in-process after reading from DB/vault (`secret-in-shared-cache`).

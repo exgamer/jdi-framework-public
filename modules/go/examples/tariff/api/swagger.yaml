@@ -1,0 +1,478 @@
+basePath: /
+definitions:
+  healthcheck.errorResponse:
+    properties:
+      error:
+        properties:
+          code:
+            type: string
+          message:
+            type: string
+        type: object
+    type: object
+  healthcheck.liveResponse:
+    properties:
+      data:
+        $ref: '#/definitions/healthcheck.statusData'
+    type: object
+  healthcheck.statusData:
+    properties:
+      commit:
+        type: string
+      status:
+        type: string
+      version:
+        type: string
+    type: object
+  tariff.createRequest:
+    properties:
+      currency:
+        type: string
+      grace_minutes:
+        type: integer
+      name:
+        type: string
+      partner_id:
+        type: integer
+      price:
+        type: integer
+    type: object
+  tariff.errorResponse:
+    properties:
+      error:
+        properties:
+          code:
+            type: string
+          fields:
+            additionalProperties:
+              type: string
+            type: object
+          message:
+            type: string
+        type: object
+    type: object
+  tariff.tariffData:
+    properties:
+      currency:
+        type: string
+      grace_minutes:
+        type: integer
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      is_default:
+        type: boolean
+      name:
+        type: string
+      partner_id:
+        type: integer
+      price:
+        type: integer
+    type: object
+  tariff.tariffListResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/tariff.tariffData'
+        type: array
+      meta:
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          total:
+            type: integer
+        type: object
+    type: object
+  tariff.tariffResponse:
+    properties:
+      data:
+        $ref: '#/definitions/tariff.tariffData'
+    type: object
+  tariff.updateRequest:
+    properties:
+      grace_minutes:
+        type: integer
+      name:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: 'Тарифы партнёров: админка'
+  title: parking-service
+  version: "1.0"
+paths:
+  /admin/v1/tariffs:
+    get:
+      description: Только тарифы партнёров администратора, новые первыми; partner_id
+        чужого партнёра — 403
+      parameters:
+      - description: ID партнёра
+        in: query
+        name: partner_id
+        type: integer
+      - description: Страница, 0 — первая (до 10000)
+        in: query
+        name: page
+        type: integer
+      - description: Записей на странице, 0 — 20 (до 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/tariff.tariffListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список тарифов
+      tags:
+      - admin-tariff
+    post:
+      consumes:
+      - application/json
+      description: Партнёр не найден или отключён, валюта не партнёра, цена выше лимита
+        реестра — 422
+      parameters:
+      - description: Тариф
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/tariff.createRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/tariff.tariffResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать тариф
+      tags:
+      - admin-tariff
+  /admin/v1/tariffs/{id}:
+    get:
+      parameters:
+      - description: ID тарифа
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/tariff.tariffResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Тариф по ID
+      tags:
+      - admin-tariff
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID тарифа
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Изменяемые поля
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/tariff.updateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/tariff.tariffResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Изменить тариф
+      tags:
+      - admin-tariff
+  /admin/v1/tariffs/{id}/deactivate:
+    post:
+      parameters:
+      - description: ID тарифа
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/tariff.tariffResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Отключить тариф
+      tags:
+      - admin-tariff
+  /admin/v1/tariffs/{id}/set-default:
+    post:
+      description: Флаг снимается с прежнего тарифа партнёра и ставится этому атомарно
+      parameters:
+      - description: ID тарифа
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/tariff.tariffResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/tariff.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Сделать тарифом по умолчанию
+      tags:
+      - admin-tariff
+  /health/live:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/healthcheck.liveResponse'
+      summary: Liveness
+      tags:
+      - system
+  /health/ready:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/healthcheck.liveResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/healthcheck.errorResponse'
+      summary: Readiness
+      tags:
+      - system
+securityDefinitions:
+  BearerAuth:
+    description: Bearer JWT сервиса авторизации
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

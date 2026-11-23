@@ -1,0 +1,129 @@
+{
+  "about": "Data files the framework writes: where, the one module that reads and writes each (its owner), the fields. A tool reads or writes such a file only through its owner — maintain/tools/check/data.py checks it. writers — a setup tool that creates the file (the wizard); allow — modules that only list the names (a path registry, an ignore list, a glossary).",
+  "allow": {
+    "tools/modules/workdir.py": "the .jdi/ path registry: the old paths (LEGACY) and the local files list for .gitignore (LOCAL)",
+    "tools/lang/terms.py": "the glossary: where a term is used"
+  },
+  "files": {
+    "checks.jsonl": {
+      "where": "docs/tasks/<key>/ (and a nested repository's)",
+      "owner": [
+        "tools/journal/journal.py"
+      ],
+      "fields": "time, mode (files | full | attempt | next …), parts [{name, code, sec, missing, eyes, skipped}], role, id, outcome, by, model, decision"
+    },
+    "metrics.jsonl": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/metrics/metrics.py"
+      ],
+      "merge_on_cleanup": true,
+      "fields": "time, kind (task | agent | check | ab | …), key, group, role, agent, launch, tokens, cost, minutes, check_minutes, context, row, rows (plan ids of the launch label), mode (delta — an architect delta run), code_by, recovered"
+    },
+    "stops.jsonl": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/guard/guard.py"
+      ],
+      "merge_on_cleanup": true,
+      "fields": "time, decision (ask | deny), stops [ids]"
+    },
+    "guard.log": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/guard/guard.py"
+      ],
+      "fields": "text lines: time, «JDI guard: …»"
+    },
+    "events.jsonl": {
+      "where": "docs/parallel/<name>/",
+      "owner": [
+        "tools/parallel/parallel.py"
+      ],
+      "fields": "time, stage, event"
+    },
+    "merges.jsonl": {
+      "where": "docs/parallel/<name>/",
+      "owner": [
+        "tools/parallel/parallel.py"
+      ],
+      "fields": "time, stage, verdict, commit"
+    },
+    "resume.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/resume/resume.py"
+      ],
+      "fields": "[{command, task, flags, time, session}]"
+    },
+    "session.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/usage/session.py",
+        "tools/resume/resume.py"
+      ],
+      "fields": "{boundaries, started}"
+    },
+    "settings.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/modules/settings.py"
+      ],
+      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, warn_line, ui_app {start, cwd, url, ready, timeout, stand}",
+      "same_in_copies": true,
+      "writers": [
+        "tools/install/wizard.py"
+      ]
+    },
+    "models.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/models/models.py"
+      ],
+      "fields": "mode, default, roles, ladder, cards, pick",
+      "same_in_copies": true,
+      "writers": [
+        "tools/install/wizard.py"
+      ]
+    },
+    "modules.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/modules/manifest.py"
+      ],
+      "fields": "modules [name | {name, source}]",
+      "same_in_copies": true,
+      "writers": [
+        "tools/install/wizard.py"
+      ]
+    },
+    "ab.json": {
+      "where": "docs/tasks/<key>/",
+      "owner": [
+        "tools/context/ab.py"
+      ],
+      "fields": "code (self | agent)"
+    },
+    "models.local.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/models/models.py"
+      ],
+      "same_in_copies": true,
+      "writers": [
+        "tools/install/wizard.py"
+      ],
+      "fields": "local overrides of models.json: cards, addresses (not in git)"
+    },
+    "settings.local.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/modules/settings.py"
+      ],
+      "fields": "stats_dir (personal, not in git)",
+      "writers": [
+        "tools/install/wizard.py"
+      ]
+    }
+  }
+}

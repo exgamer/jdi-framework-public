@@ -1,0 +1,38 @@
+{
+  "name": "jira-reports",
+  "version": "0.2.0",
+  "contract": "0.20",
+  "kind": "stack",
+  "description": "Jira team delivery reports of the data direction: report layout, checklist and tags on the board snapshot of the tracker module jira",
+  "requires": [
+    "data",
+    "jira"
+  ],
+  "detect": [],
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "review.tags": "review-tags.md",
+    "example": "examples/data-analysis.md",
+    "verify.commands": [
+      "python3 {DF}/modules/data/verify.py <project root> <key>",
+      "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed",
+      "python3 {DF}/modules/jira-reports/verify.py <project root> <key>"
+    ],
+    "verify.failures": [
+      "^(\\S+\\.(?:md|py|json)):\\d+: (.+)$"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "structure.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

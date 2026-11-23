@@ -1,0 +1,67 @@
+[
+ {
+  "id": "format-dup",
+  "tag": "duplicated-format-logic",
+  "candidate": true,
+  "regex": "unicode\\.IsDigit|strings\\.Map\\(|regexp\\.MustCompile\\(\"\\[\\^0-9\\]|\"\\+7\"|TrimPrefix\\(.*\"(\\+7|8|7)\\\"",
+  "include": [
+   "internal/domains/*.go",
+   "internal/workflows/*.go",
+   "internal/entrypoints/*.go"
+  ],
+  "exclude": [
+   "*_test.go"
+  ],
+  "message": "format handling (phone, digits) in business code — a helper in SDK or pkg/ exists? one copy — suggest pkg/ (core/style.md, «Repeated handling — one helper»)"
+ },
+ {
+  "id": "enum-dup",
+  "tag": "duplicated-enum",
+  "candidate": true,
+  "pairs": {
+   "regex": "=\\s*\\\"([^\\\"]+)\\\"",
+   "min": 3,
+   "share": 0.6
+  },
+  "include": [
+   "internal/*enum.go"
+  ],
+  "exclude": [
+   "*_test.go"
+  ],
+  "message": "enum shares values with another enum — same concept: move to internal/common/; different concepts — not a finding"
+ },
+ {
+  "id": "state-field",
+  "tag": "state-field-exported",
+  "candidate": true,
+  "regex": "^\\s+(Status|Is[A-Z][A-Za-z]*)\\s",
+  "include": [
+   "internal/domains/*/entity.go"
+  ],
+  "message": "exported state field — on a new entity: unexported, changed only by transitions; existing anemic or read-only — not a finding (backend/architecture/entity.md)"
+ },
+ {
+  "id": "status-in-request",
+  "tag": "status-in-update-request",
+  "candidate": true,
+  "regex": "^\\s+(Status|Is[A-Z][A-Za-z]*)\\s.*binding:",
+  "include": [
+   "internal/entrypoints/*request.go"
+  ],
+  "message": "state field in a request — PUT/PATCH: a transition endpoint instead; a list filter — not a finding (backend/architecture/entity.md)"
+ },
+ {
+  "id": "identity-header",
+  "tag": "actor-from-client-header",
+  "candidate": true,
+  "regex": "(?:GetHeader|Header\\.Get)\\(\\s*(?:constants\\.(?:User|CompanyIds?|CurrentCompanyId|Iin)HeaderName\\b|\"(?:User-Id|Company-Ids?|Current-Company-Id|Iin)\")",
+  "include": [
+   "*.go"
+  ],
+  "exclude": [
+   "*_test.go"
+  ],
+  "message": "actor or scope from an identity header (User-Id, Company-Id(s), Current-Company-Id, Iin) — any client sets it: the actor from the verified token or session that the auth middleware put into context.Context; a trusted gateway that overwrites the header — only recorded in design.md (security.md, actor-from-client-header)"
+ }
+]

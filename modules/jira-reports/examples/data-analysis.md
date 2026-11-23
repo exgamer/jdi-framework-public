@@ -1,0 +1,52 @@
+# Report: sprint `S1` velocity and flow per developer (training example of module jira-reports)
+
+Period: 2026-01-01 — 2026-01-31
+Sample: board «CarcityDev» snapshot, issues without subtasks done in the period, 3 issues; developers Alice and Bob named at the user's request (requirements)
+Answer: sprint `S1` completed 4 of 8 committed SP, say/do 37.5 %; Alice closed 2 issues, Bob 1, cycle time median 96 h.
+So what: too few issues to compare people; repeat on a quarter of sprints.
+Confidence: low (3 done issues, one sprint)
+Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», fetched 2026-02-10T00:00:00Z, JQL `updated >= 2026-01-01`, sha256 `0458c29af7366dbd433134407ae1fee910dea81b83642a1d6b2d80f13449abe2`
+
+## Definitions
+
+| metric | formula | unit | grain |
+|---|---|---|---|
+| S1 committed, SP | story points of issues in the sprint at its start (`sp_at_start`) | SP | issue |
+| S1 completed, SP | story points of issues done in the sprint (`sp_at_end`) | SP | issue |
+| S1 say/do, % | completed of committed SP / committed SP × 100 | % | issue |
+| issues done | issues without subtasks with `done_at` in the period | issues | issue |
+| done by | issues done whose `flow.developer` is the person | issues | issue |
+| cycle time median | median of `cycle_hours` of issues done (of the person) | calendar hours | issue |
+| reopen rate, % | issues done with `reopened` > 0 / issues done × 100 | % | issue |
+| incomplete histories | keys in `meta.changelog_incomplete` | issues | issue |
+
+## Metrics
+
+| metric | value | script |
+|---|---|---|
+| S1 committed, SP | 8 | `analysis/team.py` |
+| S1 completed, SP | 4 | `analysis/team.py` |
+| S1 say/do, % | 37.5 | `analysis/team.py` |
+| issues done | 3 | `analysis/team.py` |
+| done by Alice | 2 | `analysis/team.py` |
+| done by Bob | 1 | `analysis/team.py` |
+| cycle time median, h | 96 | `analysis/team.py` |
+| cycle time median Alice, h | 60 | `analysis/team.py` |
+| cycle time median Bob, h | 120 | `analysis/team.py` |
+| reopen rate, % | 33.3 | `analysis/team.py` |
+| incomplete histories | 1 | `analysis/team.py` |
+
+## Reconciliation
+
+| check | value | expected | script |
+|---|---|---|---|
+| done by developers, sum | 3 | 3 | `analysis/team.py` |
+
+## Findings
+- Sprint `S1` completed 4 SP of 8 committed — by metrics «S1 committed, SP», «S1 completed, SP»
+- Alice's cycle time median is 60 h, Bob's 120 h — within one reopened bug of Bob's, not a level — by metrics «cycle time median Alice, h», «cycle time median Bob, h», «reopen rate, %»
+
+## Limitations
+- 3 done issues and one sprint — a training sample: no comparison of people at this size, no interval
+- 1 issue with a cut history not read in full — its rework is not counted
+- The tester who took an issue after review is not its developer: attribution by `flow.developer`

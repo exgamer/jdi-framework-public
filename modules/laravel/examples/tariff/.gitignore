@@ -1,0 +1,4 @@
+/vendor/
+/storage/phpstan/
+/.phpunit.cache/
+/.env

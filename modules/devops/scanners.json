@@ -1,0 +1,102 @@
+{
+ "about": "External scanners of delivery files, run by `tools/scan/scan.py` (slot `lint` — changed files; an audit — the whole repository); the rule → tag map uses only tags of the catalogs (`review-tags.md`, `security.md` of this module and the core), a rule with no row — a candidate for the agent. Install — `tools` of `module.json`.",
+ "scanners": [
+  {
+   "name": "hadolint",
+   "tool": "hadolint",
+   "files": [
+    "*/Dockerfile",
+    "*/Dockerfile.*",
+    "*/*.Dockerfile",
+    "*/*.dockerfile"
+   ],
+   "cmd": [
+    "hadolint",
+    "--format",
+    "json",
+    "--no-fail",
+    "{files}"
+   ],
+   "ok": [
+    0,
+    1
+   ],
+   "format": "hadolint",
+   "timeout": 120,
+   "tags": {
+    "DL3006": "image-not-pinned",
+    "DL3007": "image-not-pinned",
+    "DL3002": "container-runs-as-root"
+   }
+  },
+  {
+   "name": "checkov",
+   "tool": "checkov",
+   "files": [
+    "*/Dockerfile",
+    "*/Dockerfile.*",
+    "*/docker-compose*.yml",
+    "*/docker-compose*.yaml",
+    "*/compose*.yaml",
+    "*/.gitlab-ci.yml",
+    ".github/workflows/*.yml",
+    ".github/workflows/*.yaml",
+    "*/Chart.yaml",
+    "*/k8s/*.yaml",
+    "*/k8s/*.yml",
+    "*/*.tf"
+   ],
+   "cmd": [
+    "checkov",
+    "-d",
+    "{dir}",
+    "--framework",
+    "dockerfile",
+    "kubernetes",
+    "helm",
+    "gitlab_ci",
+    "github_actions",
+    "terraform",
+    "--output",
+    "json",
+    "--quiet",
+    "--compact",
+    "--skip-download",
+    "--soft-fail"
+   ],
+   "ok": [
+    0,
+    1
+   ],
+   "format": "checkov",
+   "timeout": 900,
+   "tags": {
+    "CKV_DOCKER_7": "image-not-pinned",
+    "CKV_DOCKER_3": "container-runs-as-root",
+    "CKV_DOCKER_8": "container-runs-as-root",
+    "CKV_K8S_14": "image-not-pinned",
+    "CKV_K8S_16": "container-privileged",
+    "CKV_K8S_17": "container-privileged",
+    "CKV_K8S_18": "container-privileged",
+    "CKV_K8S_19": "container-privileged",
+    "CKV_K8S_20": "container-privileged",
+    "CKV_K8S_23": "container-runs-as-root",
+    "CKV_K8S_10": "resources-unset",
+    "CKV_K8S_12": "resources-unset",
+    "CKV_K8S_13": "resources-unset",
+    "CKV_K8S_9": "probe-misconfigured"
+   },
+   "cmd_base": [
+    "checkov",
+    "-f",
+    "{files}",
+    "--output",
+    "json",
+    "--quiet",
+    "--compact",
+    "--skip-download",
+    "--soft-fail"
+   ]
+  }
+ ]
+}

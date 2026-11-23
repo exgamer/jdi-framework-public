@@ -1,0 +1,3 @@
+{"content": "ok", "stop": true, "tokens_predicted": 64, "tokens_evaluated": 1200,
+ "timings": {"prompt_n": 1200, "prompt_ms": 1500.0, "prompt_per_token_ms": 1.25, "prompt_per_second": 800.0,
+             "predicted_n": 64, "predicted_ms": 2000.0, "predicted_per_token_ms": 31.25, "predicted_per_second": 32.0}}

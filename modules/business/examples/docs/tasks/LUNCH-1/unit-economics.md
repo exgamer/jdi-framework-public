@@ -1,0 +1,26 @@
+# Unit economics: lunch delivery to offices (client's plan)
+
+> Training data: figures are fictional.
+
+| metric | value | unit | source | date |
+|---|---|---|---|---|
+| ARPU | 30 | c.u. per month | S4 | 2026-08 |
+| margin, % | 40.0 | % | A1 | — |
+| lifetime, months | 10 | months | A2 | — |
+| LTV | 120.0 | c.u. | calc | — |
+| CAC | 40 | c.u. | S2 | 2026-03 |
+| LTV/CAC | 3.0 | x | calc | — |
+| payback, months | 3.3 | months | calc | — |
+
+| metric | pessimistic | base | optimistic | unit | source |
+|---|---|---|---|---|---|
+| margin, % | 30.0 | 40.0 | 45.0 | % | A1, A5 |
+| lifetime, months | 6 | 10 | 12 | months | A2, A5 |
+| LTV/CAC | 1.4 | 3.0 | 4.1 | x | calc |
+| payback, months | 4.4 | 3.3 | 3.0 | months | calc |
+
+| driver | change, % | payback, months | source |
+|---|---|---|---|
+| ARPU | -20 | 4.2 | calc |
+| CAC | 20 | 4.0 | calc |
+| margin, % | -20 | 4.2 | calc |

@@ -1,0 +1,31 @@
+{
+  "name": "lang",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "stack",
+  "description": "<language or framework>: checklist, structure, check commands",
+  "requires": [],
+  "detect": [
+    {
+      "file": "<file in the project root: pyproject.toml, package.json>"
+    }
+  ],
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "verify.commands": [
+      "<project build, tests, linter>"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "structure.md"
+    ],
+    "review": [
+      "checklist.md"
+    ]
+  }
+}

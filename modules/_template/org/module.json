@@ -1,0 +1,31 @@
+{
+  "name": "org-company",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "org",
+  "description": "<Company> organization conventions: branches and MRs, approvals, API format, text language",
+  "requires": [],
+  "detect": [],
+  "tools": [],
+  "slots": {
+    "org.git": "git.md",
+    "org.review": "code-review.md",
+    "org.approval": "technical-approval.md",
+    "org.service": "service.md",
+    "org.api": "api.md",
+    "org.language": "language.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "api.md",
+      "language.md",
+      "git.md",
+      "service.md"
+    ],
+    "review": [
+      "api.md",
+      "code-review.md"
+    ]
+  }
+}

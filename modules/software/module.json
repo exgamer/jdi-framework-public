@@ -1,0 +1,107 @@
+{
+  "name": "software",
+  "version": "0.1.0",
+  "contract": "0.20",
+  "kind": "direction",
+  "title": "Software development",
+  "description": "Software direction: common to any development — modules and boundaries, inward dependencies, interfaces at boundaries, shared vocabulary; errors, config, logs, external calls, refactoring, tests, performance, concurrency, dependencies, cache, design patterns, client apps",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "architecture": {
+      "kind": "map",
+      "assembly": "replace",
+      "about": "architecture by topic: «topic → file»; common topics (modularity, contracts) and topics of directions on top of it (server — layers, entity, rest-api, cross-domain, integrations, service; web client — web-layers, web-data, web-state; delivery and operations — ops-environments, ops-observability, ops-iac; mobile app — mobile-layers, mobile-data, mobile-lifecycle)",
+      "missing": "skip: form — by neighboring project code, «no direction rules» — in the result"
+    },
+    "patterns": {
+      "kind": "map",
+      "assembly": "replace",
+      "about": "patterns by topic: «topic → file»; common topics (code-errors, code-config, code-logging, code-external-calls, code-refactoring, code-testing, code-performance, code-concurrency, code-dependencies, code-caching, code-design-patterns, code-client) and topics of directions on top of it (server — transactions, concurrency, async, outbox, idempotency, cache, performance, migrations, payments; web client — web-forms, web-lists, web-errors, web-routing, web-design-system, web-optimistic, web-realtime, web-performance, web-a11y, web-seo, web-testing, web-migration; delivery and operations — ops-ci, ops-containers, ops-kubernetes, ops-release, ops-proxy, ops-backups, ops-supply-chain, ops-cost; mobile app — mobile-navigation, mobile-push, mobile-permissions, mobile-forms, mobile-lists, mobile-media, mobile-performance, mobile-adaptive, mobile-a11y, mobile-i18n, mobile-updates, mobile-release, mobile-testing, mobile-privacy)",
+      "missing": "skip: form — by neighboring project code, «no direction rules» — in the result"
+    },
+    "ui.done": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "«done» criteria for a screen: where checked (browsers or platforms and OS versions), screen sizes, locales, roles, states; what is not checked is stated as such",
+      "missing": "skip: «done» — by the task's acceptance criteria (a direction without screens does not need the slot)"
+    },
+    "deps.outdated": {
+      "kind": "commands",
+      "assembly": "layers",
+      "about": "freshness of direct dependencies of the package manager: `python3 {DF}/tools/deps/outdated.py probe <format> -- <command>` (formats and output — that file); `tools/deps/outdated.py <project>` runs them at review (`approaches/process/review.md`, «Beyond the diff», item 7)",
+      "missing": "skip: «dependency freshness: not run» in the review"
+    },
+    "deps.eol": {
+      "kind": "file",
+      "assembly": "layers",
+      "about": "end of support of the module's platforms (language, framework, runtime, base images): `eol.json` — products with an endoflife.date snapshot and where their version is written; `tools/deps/eol.py <project>` reads every module's file at review (`approaches/process/review.md#deps-fresh`) and in an audit (findings — `--json`)",
+      "missing": "skip: the module's platforms are not checked for end of support"
+    },
+    "scanners": {
+      "kind": "file",
+      "assembly": "layers",
+      "about": "external scanners of the module's files: `scanners.json` — the program (an entry of the manifest's `tools`), file globs, the command, the output format and the rule → tag map; `tools/scan/scan.py` runs them — in the module's `lint` slot on changed files and in an audit on the whole repository (findings — `--json`)",
+      "missing": "skip: no external scanner of the module's files"
+    },
+    "deps.licenses": {
+      "kind": "markers",
+      "assembly": "layers",
+      "about": "where the module's package manager writes the installed packages: `<format>: <file glob>` (`composer: */composer.lock`, `npm: */package-lock.json`, `go: */go.mod`; formats — `tools/deps/licenses.py`); the policy — `licenses.json` of this module; `tools/deps/licenses.py <project>` reads them at review (`approaches/process/review.md#deps-licenses`) and in an audit (findings — `--json`)",
+      "missing": "skip: the module's dependency licenses are not checked"
+    },
+    "paths.domain": {
+      "kind": "markers",
+      "assembly": "layers",
+      "about": "globs of the domain and workflow layers of the module's layout (`*/` — at any depth): a duplicated pair of fragments both inside them is dropped by `tools/scan/scan.py` (repetition in the domain is allowed, `core/style.md`)",
+      "missing": "skip: every duplicated pair is a candidate"
+    },
+    "deps.audit": {
+      "kind": "commands",
+      "assembly": "layers",
+      "about": "known vulnerabilities of dependencies: `python3 {DF}/tools/deps/audit.py probe <format> -- <command>` (formats and output — that file); `tools/deps/audit.py <project>` runs them at review (`approaches/process/review.md`, «Beyond the diff», item 7) and in an audit (findings — `--json`)",
+      "missing": "skip: «dependency vulnerabilities: not run» in the review"
+    }
+  },
+  "tools": [
+    {"name": "jscpd", "check": "jscpd --version", "required": false, "why": "code duplication of 30+ lines (slot scanners, tools/scan/scan.py): changed files at review, the whole repository and between repositories in an audit; needs node", "install": {"macos": "npm install -g jscpd", "linux": "npm install -g jscpd", "url": "https://github.com/kucherenko/jscpd"}}
+  ],
+  "slots": {
+    "scanners": "scanners.json",
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "architecture": {
+      "modularity": "architecture/modularity.md",
+      "contracts": "architecture/contracts.md"
+    },
+    "patterns": {
+      "code-errors": "patterns/errors.md",
+      "code-config": "patterns/config.md",
+      "code-logging": "patterns/logging.md",
+      "code-external-calls": "patterns/external-calls.md",
+      "code-refactoring": "patterns/refactoring.md",
+      "code-testing": "patterns/testing.md",
+      "code-performance": "patterns/performance.md",
+      "code-concurrency": "patterns/concurrency.md",
+      "code-dependencies": "patterns/dependencies.md",
+      "code-caching": "patterns/caching.md",
+      "code-design-patterns": "patterns/design-patterns.md",
+      "code-client": "patterns/client.md"
+    },
+    "project.doc": "project-doc.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "architecture/**",
+      "patterns/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "architecture/**",
+      "patterns/**"
+    ]
+  }
+}

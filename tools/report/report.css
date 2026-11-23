@@ -1,0 +1,168 @@
+/* Print layout of tools/report: A4, a cover page, contents, sections from a new page, page numbers in the page margin
+   (CSS @page margin boxes, Chrome 131+). One accent colour; level and traffic light colours only on badges. */
+:root {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans",
+          "DejaVu Sans", sans-serif;
+  --serif: "Charter", "Iowan Old Style", "Georgia", "Noto Serif", "PT Serif", "DejaVu Serif", serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
+  --ink: #16181d;
+  --ink-2: #5b6170;
+  --rule: #e1e4ea;
+  --fill: #f5f6f8;
+  --accent: #1f4e8c;
+  --accent-soft: #e8eef7;
+  --security: #8f1d2c;
+  --error: #c2410c;
+  --warning: #a16207;
+  --info: #475569;
+  --good: #15803d;
+}
+
+@page {
+  size: A4;
+  margin: 13mm 16mm 18mm 16mm;  /* top: 13 + the 6 mm strip of the back link (.toc, main) */
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt system-ui, Arial, sans-serif; color: #5b6170; }
+  @top-left { font: 8pt system-ui, Arial, sans-serif; color: #5b6170; }
+}
+@page :first { @top-left { content: none; } @bottom-right { content: none; } }
+@page landscape { size: A4 landscape; }  /* a section with "landscape": wide tables; the margin boxes — from @page */
+
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: #fff; color: var(--ink); font: 9.5pt/1.5 var(--font); }
+
+/* cover — a page of its own */
+.cover { box-sizing: border-box; min-height: 262mm; display: flex; flex-direction: column; break-after: page; page-break-after: always;
+         border-top: 6mm solid var(--accent); padding-top: 14mm; position: relative; z-index: 1; background: #fff; }
+         /* above the back link: none seen on the cover */
+
+/* the back link to the contents: position: fixed repeats it on every printed page, in the top strip of the page
+   area; the strip is the top padding of the contents and main, repeated on each page by box-decoration-break: clone.
+   Not in the page margin: a fixed element with a negative offset lands on a neighbour page; not a margin box: a link
+   there is not kept */
+.back { position: fixed; top: 0; left: 0; z-index: 0; font: 7.5pt/1 var(--font); color: var(--ink-2); }
+.toc, main { padding-top: 6mm; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.cover-top { min-height: 10mm; }
+.cover .stamp { display: inline-block; margin: 0; padding: 1mm 3mm; border: 1.2px solid var(--security);
+                color: var(--security); font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; }
+.cover-main { margin: 55mm 0 auto; }
+.cover h1 { margin: 0 0 4mm; font: 600 28pt/1.15 var(--serif); color: var(--ink); max-width: 160mm; }
+.cover .subtitle { margin: 0; font-size: 12pt; color: var(--ink-2); }
+.cover .meta { display: grid; grid-template-columns: max-content 1fr; gap: 1.5mm 6mm; margin: 0; padding-top: 4mm;
+               border-top: 1px solid var(--rule); font-size: 8.5pt; color: var(--ink-2); }
+.cover .meta dt { font-weight: 600; color: var(--ink); }
+.cover .meta dd { margin: 0; overflow-wrap: anywhere; }
+
+/* contents */
+.toc { break-after: page; page-break-after: always; max-width: 178mm; }
+.toc h2 { border: none; }
+.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
+.toc > ol > li { margin: 0 0 2.5mm; font-size: 11pt; font-weight: 600; }
+.toc ol ol { margin: 1.5mm 0 0 6mm; }
+.toc ol ol li { font-size: 9.5pt; font-weight: 400; margin: 0 0 1mm; }
+.toc a { color: var(--ink); display: flex; align-items: baseline; gap: 1.5mm; }
+.toc-d { flex: 1 1 auto; min-width: 4mm; border-bottom: 1px dotted #b8bec9; }
+.toc-n { flex: 0 0 auto; min-width: 7mm; text-align: right; font-variant-numeric: tabular-nums; font-weight: 400; }
+.dead-ref { color: var(--ink-2); }
+
+/* sections: each from a new page, a strong header */
+section.section { break-before: page; page-break-before: always; }
+section.landscape { page: landscape; }
+section.section h2 { margin: 0 0 6mm; padding: 0 0 2.5mm; font: 600 17pt/1.25 var(--serif); color: var(--accent);
+                     border-bottom: 2px solid var(--accent); }
+h1, h2, h3, h4, h5 { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
+h2 { margin: 7mm 0 3mm; font-size: 15pt; }
+h3 { margin: 7mm 0 2.5mm; font-size: 11.5pt; color: var(--ink); }
+h4 { margin: 4mm 0 2mm; font-size: 10pt; }
+h5 { margin: 3mm 0 1mm; font-size: 9.5pt; color: var(--ink-2); }
+section.lead p { font-size: 10pt; }
+p { margin: 0 0 2.5mm; orphans: 3; widows: 3; max-width: 165mm; }
+ul, ol { margin: 0 0 2.5mm; padding-left: 6mm; }
+li { margin: 0 0 1mm; }
+a { color: var(--accent); text-decoration: none; }
+strong { font-weight: 650; }
+code { font: 8pt var(--mono); background: var(--fill); padding: 0 1mm; border-radius: 2px; }
+pre { font: 8pt/1.4 var(--mono); background: var(--fill); padding: 2mm 3mm; white-space: pre-wrap; border-radius: 3px;
+      overflow-wrap: anywhere; break-inside: avoid; }
+pre code { background: none; padding: 0; }
+blockquote { margin: 0 0 3mm; padding: 2mm 4mm; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+
+.block { margin: 0 0 4.5mm; }
+.caption { font-weight: 600; margin: 0 0 1.5mm; break-after: avoid; }
+.note { font-size: 8pt; color: var(--ink-2); margin: 1.5mm 0 0; }
+
+/* tables: hairlines, a light header, zebra rows */
+table { border-collapse: collapse; width: 100%; font-size: 8.5pt; line-height: 1.4; table-layout: auto; }
+table.fixed { table-layout: fixed; }  /* column widths given or by the text (report.py): the table never widens the
+                                        page — a wider one makes the browser shrink every page */
+thead { display: table-header-group; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+th, td { padding: 1.4mm 2mm; border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left;
+         overflow-wrap: break-word; hyphens: auto; }  /* not «anywhere»: a narrow column would split words; paths get <wbr> */
+th { background: var(--fill); border-bottom: 1.5px solid var(--ink-2); font-weight: 600; font-size: 8pt;
+     color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.03em; }
+tbody tr:nth-child(even) td { background: #fafbfc; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.center, th.center { text-align: center; }
+td code { font-size: 7.5pt; }
+
+/* key-value card */
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 1.5mm 6mm; margin: 0; padding: 3mm 4mm;
+      background: var(--fill); border-radius: 3px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; }
+
+/* big number tiles */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(32mm, 1fr)); gap: 3mm; break-inside: avoid; }
+.tile { border: 1px solid var(--rule); border-top: 3px solid var(--ink-2); border-radius: 3px; padding: 2.5mm 3mm; }
+.tile .value { font: 600 20pt/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+.tile .label { font-size: 8pt; color: var(--ink-2); margin-top: 1mm; }
+.tile .tnote { font-size: 7.5pt; color: var(--ink-2); margin-top: 0.5mm; }
+.tone-security { border-top-color: var(--security); } .tone-security .value { color: var(--security); }
+.tone-error { border-top-color: var(--error); } .tone-error .value { color: var(--error); }
+.tone-warning { border-top-color: var(--warning); } .tone-warning .value { color: var(--warning); }
+.tone-info { border-top-color: var(--info); }
+.tone-good { border-top-color: var(--good); } .tone-good .value { color: var(--good); }
+.tone-neutral { border-top-color: var(--accent); }
+
+/* level pills: tables, text, findings */
+.pill, .level { display: inline-block; padding: 0.3mm 1.6mm; border-radius: 6mm; font-size: 7pt; font-weight: 700;
+                letter-spacing: 0.04em; white-space: nowrap; color: #fff; background: var(--info); line-height: 1.5;
+                vertical-align: baseline; }
+.pill-security, .level-security { background: var(--security); }
+.pill-error, .level-error { background: var(--error); }
+.pill-warning, .level-warning { background: #f6e7c1; color: #6b4300; }
+.pill-info, .level-info { background: #e2e8f0; color: var(--info); }
+
+/* traffic lights */
+.light { white-space: nowrap; font-weight: 600; }
+.light .dot { display: inline-block; width: 2.6mm; height: 2.6mm; border-radius: 50%; margin-right: 1.5mm;
+              vertical-align: -0.3mm; background: #cbd2dc; }
+.light-red .dot { background: #c62828; } .light-red { color: #a11d1d; }
+.light-yellow .dot { background: #e0a100; } .light-yellow { color: #8a5a00; }
+.light-green .dot { background: #2e9b4f; } .light-green { color: #1e7a3a; }
+.light-none { color: var(--ink-2); font-weight: 400; }
+
+figure.chart { margin: 0 0 4mm; break-inside: avoid; }
+figure.chart svg { width: 100%; height: auto; display: block; }
+figure.diagram svg { max-height: 240mm; }
+section.landscape figure.diagram svg { max-height: 160mm; }
+figure.chart svg text { font-family: var(--font) !important; }
+figure.image { margin: 0 0 4mm; break-inside: avoid; }
+figure.image img { max-width: 100%; max-height: 200mm; display: block; border: 1px solid var(--rule); }
+.nochart { font-size: 9pt; color: var(--ink-2); border: 1px dashed var(--rule); padding: 3mm; }
+
+.findings .counts { margin: 0 0 2mm; font-size: 8.5pt; color: var(--ink-2); }
+tr.suppressed td { color: var(--ink-2); }
+tr.suppressed .level { opacity: 0.5; }
+.where { font: 7.5pt var(--mono); }
+
+.pagebreak { break-after: page; page-break-after: always; height: 0; }
+
+@media screen {
+  body { padding: 16px; background: #eef0f3; }
+  .cover, .toc, main { max-width: 820px; margin: 0 auto 16px; background: #fff; padding: 24px 32px; box-sizing: border-box; }
+  .cover { min-height: 0; }
+  .back { top: 4px; left: 4px; padding: 2px 6px; background: #fff; }
+  .cover-main { margin: 24px 0; }
+  section.section { padding-top: 16px; }
+}
