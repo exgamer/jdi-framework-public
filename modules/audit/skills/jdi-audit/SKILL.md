@@ -7,7 +7,7 @@ trigger: /jdi-audit
 # /jdi-audit
 
 `{DF}` — `.jdi/framework` in the workspace root; missing — tell the user to create a workspace folder outside the
-system's repositories and run `install.sh <workspace>`, then stop.
+system's repositories and run `install.sh --directions audit <workspace>`, then stop.
 
 ```
 /jdi-audit             # the workspace's manifest: none — the wizard; then a new run (or resume the open one)
@@ -18,12 +18,12 @@ system's repositories and run `install.sh <workspace>`, then stop.
 
 ## Phase 0 — Context
 
-Read `{DF}/core/principles.md`, `{DF}/approaches/process/system-audit.md`, `{DF}/approaches/process/role-chain.md`
+Read `{DF}/core/principles.md`, `{DF}/modules/audit/system-audit.md`, `{DF}/approaches/process/role-chain.md`
 («Coordinator: resume and restart», «Role context»). You are the coordinator: agents read code and rules in their own
 context; you hold the manifest, the answers and the phase state — in the run files, not in memory. Do not poll a running
 agent.
 
-- **Manifest** — `python3 {DF}/tools/audit/manifest.py check <workspace>`; no `system.yaml` — the wizard in the user's
+- **Manifest** — `python3 {DF}/modules/audit/manifest.py check <workspace>`; no `system.yaml` — the wizard in the user's
   terminal is the runtime's: ask the same questions yourself in one message (system name, default branch, the
   repositories — links or paths, a branch where it differs, and a folder with the user's local copies of them) and
   write it with `manifest.py init <workspace> --system … --ref … --repo … [--local-dir …]` (a copy found by its
@@ -31,7 +31,7 @@ agent.
   no component stack modules — `audit.py pin` stops until then). A `check` warning «organization module: none in the
   workspace» — ask in the same message (or with the first question after pin): connect it — its command, then
   `install.sh --update <workspace>`; «no» — its tags are reported outside the catalogs.
-- **Run** — `python3 {DF}/tools/audit/audit.py status <workspace>`: an open run (a phase not marked) — continue from its
+- **Run** — `python3 {DF}/modules/audit/audit.py status <workspace>`: an open run (a phase not marked) — continue from its
   «next»; otherwise a new one from Phase 1 (`pin` makes a new key; a second run of the day — `-2`). Key — the run folder's
   name.
 - **Resume mark** — `python3 {DF}/tools/resume/resume.py set jdi-audit <key> --project <workspace>` once the key is known;
@@ -58,7 +58,9 @@ container with `COMPOSER_AUTH`/`auth.json`). Do not run `scan` before the answer
   пользователя»);
 - downloads allowed — `scan --scanners-network`;
 - running the code allowed — `scan --run <id> …` (Larastan also needs `--scanners-network`); this machine's composer
-  allowed — `--host-keys <id> …`.
+  allowed — `--host-keys <id> …`; running it on this machine (not only in a container) — `audit.py allow <workspace> <id> …`
+  (`pin` lists every clone without this «yes» in `untrusted_code`: `lint.py`, `selfcheck.py` refuse it; agents of Phases 6–7 run no code —
+  stop `audit-repo-run`).
 
 Then `audit.py scan <workspace>` → `audit.py map <workspace>` (also `map/pd.json` — personal data candidates; against the
 previous run — `old-client-broken` for routes old clients still call); then `manifest.py show <workspace>`. A repository not pinned (clone, fetch, ref) — a question in Phase 4, the run goes on without it only on
@@ -68,8 +70,8 @@ local copy — `pin --allow-local`.
 ## Phase 4 — One list of questions
 
 One message, plain text, numbered, each with options and a recommendation («1 — yes, the rest per recommendation»):
-- what is detected — the `manifest.py show` lines marked «confirm» (stack, role, zone, links by the variable name,
-  tracker); the answer — `manifest.py confirm <workspace> --all` or `<id>.<key>=<value>`, `--link FROM:VAR=TO`; links
+- what is detected — the `manifest.py show` lines marked «confirm» (stack, role, zone, `front` — `{DF}/approaches/process/security.md#front`,
+  `?` — ask it, links by the variable name, tracker); the answer — `manifest.py confirm <workspace> --all` or `<id>.<key>=<value>`, `--link FROM:VAR=TO`; `front` — only `<id>.front=<list>|none` by the user's answer, `--all` skips it; links
   changed — `audit.py map` again;
 - what is not checked so far — `map/not-mapped.txt`, `scan/not-run.txt` other than the programs of the first question;
 - the test stand: none in the manifest — no runs against an environment; named — the runs the confirmation phase may
@@ -90,7 +92,7 @@ One message, plain text, numbered, each with options and a recommendation («1 �
   with private packages (composer, Go modules from a company git) — also: fetch them by this machine's tools and keys,
   yes/no (a «yes» after pin counts; «no» — in the container); the scanners' downloads — asked in the first question after pin, not here.
 
-Answers — verbatim into `docs/tasks/<key>/answers.md`. Each phase ends with `audit.py mark <workspace> <phase>`
+Answers — verbatim into `docs/tasks/<key>/answers.md`; a «yes» to run a repository's code on this machine — `audit.py allow <workspace> <id> …` right away. Each phase ends with `audit.py mark <workspace> <phase>`
 (`--skipped <reason>` — nothing to do or cut by `--only`; `--note` — what was cut); `status` reads only these marks.
 
 ## Agent briefs
@@ -135,7 +137,7 @@ For each pinned repository:
   agent by slot `design.checklist` (`#built`) as before.
 
 Each brief links the rules for every agent of `brief.md` and repeats three of them: the run's language (`pin --lang`,
-the «Report language» line of `brief.md`) in every cell; the limits of slot `docs.guides` `doc-report` (`#limits`, its path — in `brief.md`) («Description» — one
+the «Report language» line of `brief.md`) in every cell; the limits of slot `audit.assessment` (`#limits`, its path — in `brief.md`) («Description» — one
 sentence ≤20 words, «Fix» ≤12, «File» — one path); the report ends with the line «Вывод по направлению: …» (≤20
 words; English report — «Direction conclusion: …»). `audit.py merge` takes the findings from the tables of these reports by the header
 names (file `<id>/<path>`, «Fix» — `fix`); a finding row it could not read — a `WARNING` line: fix the row and merge
@@ -156,13 +158,15 @@ component and edge): where each is stored, sent, logged, encrypted — `approach
 Evidence |`, the first cell starts with the manifest's id, state `holds` or `broken`; optional — a table whose first
 column is «Aspect» (aspect × service). The report reads them. Also `cross/context.json` (report's language): `{"actors":
 [{id, name, about}], "externals": [{id, name, kind, about, vars: [ENV]}], "links": [{from, to, what, channel, auth,
-verdict: ok|risk|bad}]}` — `audit.py merge` redraws C1 and C2 with it. Merge yourself → `cross/<group>.md` and rows
-`{"tag", "level", "file": "<id>/<path>", "line", "what", "fix"}` in `cross/findings.jsonl` (`"invariant": "<id>"` — a
-finding that breaks a manifest invariant); no edges — `mark cross --skipped`. A business scenario the agents traced
+verdict: ok|risk|bad}]}` — `audit.py merge` redraws C1 and C2 with it. Findings — the agents' tables in
+`cross/<group>.md` (as Phase 6, File `<id>/<path>`, a column «Invariant» — the manifest's id of an invariant the
+finding breaks); `audit.py merge` reads them itself — no hand or own-script merge into `cross/findings.jsonl`; no
+edges — `mark cross --skipped`. A business scenario the agents traced
 across services (money, an order, a status — up to 3, the ones the invariants name first) — `cross/scenarios/<name>.json`
 in the schema of the `dynamic` level of `{DF}/tools/c4/c4.py` (its docstring: title, steps from, to, what, call, `note` — a short finding on the step, «⚠» in the diagram; the
 title, `what` and `note` in the report's language); `audit.py merge`
-draws them, a step without an edge of the map — «not confirmed by the map».
+draws them, a step without an edge of the map — «not confirmed by the map», a step to a target known nowhere — not in
+the map, `cross/context.json` or the manifest (a barrier, a camera) — an actor, «external device».
 
 ## Phase 8 — Confirmation
 
@@ -182,7 +186,7 @@ findings"` after the coverage.
 
 ## Phase 9 — Findings and delta
 
-`audit.py merge <workspace>` (also draws the scenarios of Phase 7 — `c4/dynamic-<name>.md`; exceptions — `python3
+`audit.py merge <workspace>` (also reads the findings of `cross/<group>.md` and draws the scenarios of Phase 7 — `c4/dynamic-<name>.md`; exceptions — `python3
 {DF}/tools/findings/findings.py suppress <workspace> …` on the user's decision), then `audit.py delta <workspace>` (the
 first run — marked done by itself).
 
@@ -200,7 +204,7 @@ first run — marked done by itself).
    --reason "<a phrase>" --by audit` (outside the component's score and letter, a block of its own; `system-audit.md`,
    «Who fixes it»); then `audit.py tasks <workspace>` again — these stay, the files are rewritten, quick fixes appear.
 2. The main part of the report, for management — `docs/tasks/<key>/summary.json`, in the report's language, plain
-   words, no tags, by slot `docs.guides` `doc-report` (its path — in `brief.md`), «The main part» and «#limits»:
+   words, no tags, by slot `audit.assessment` (its path — in `brief.md`), «The main part» and «#limits»:
    ```json
    {"about": {"what": "<≤60 words: what the system is, for whom>", "scenarios": ["<≤15 words: what it does>"]},
     "verdict": "<≤30 words>", "overview": "<the state, a paragraph>", "strengths": ["<what is done well>"],

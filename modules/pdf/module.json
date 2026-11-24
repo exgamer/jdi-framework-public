@@ -1,0 +1,61 @@
+{
+  "name": "pdf",
+  "version": "0.1.0",
+  "contract": "0.21",
+  "kind": "tool",
+  "title": "PDF documents",
+  "description": "A document for people from a JSON spec: HTML by a print template, PDF in headless Chrome, Markdown of the same spec; a cover, contents, tables, charts, diagrams, findings, badges; secrets masked, the layout checked after the print",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "pdf.render": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "a document for people from a JSON spec: `python3 {DF}/modules/pdf/pdf.py build <spec.json> --out <dir> --name <name> --md <file>` — HTML, PDF, Markdown; the spec, the look, the checks",
+      "missing": "skip: the result — Markdown only, «PDF: the pdf module is not connected» — in the result"
+    }
+  },
+  "tools": [
+    {
+      "name": "matplotlib",
+      "check": "python3 -c \"import matplotlib; print(matplotlib.__version__)\"",
+      "required": false,
+      "why": "charts in documents for people (modules/pdf); without it — a line in place of each chart",
+      "install": {
+        "macos": "python3 -m pip install matplotlib",
+        "linux": "python3 -m pip install matplotlib",
+        "url": "https://matplotlib.org/stable/install/"
+      }
+    },
+    {
+      "name": "chrome",
+      "check": "python3 \"{DF}/modules/pdf/pdf.py\" browser",
+      "required": false,
+      "why": "PDF of documents for people — headless Chrome/Chromium, Edge or Playwright's Chromium (modules/pdf; JDI_CHROME — a path); without it — HTML and Markdown only",
+      "install": {
+        "macos": "brew install --cask google-chrome",
+        "linux": "sudo apt-get install -y chromium",
+        "url": "https://www.google.com/chrome/"
+      }
+    },
+    {
+      "name": "mmdc",
+      "check": "mmdc --version",
+      "required": false,
+      "why": "diagrams in documents for people — Mermaid into SVG by mermaid-cli (modules/pdf); without it — the diagram text and a line",
+      "install": {
+        "macos": "npm install -g @mermaid-js/mermaid-cli",
+        "linux": "npm install -g @mermaid-js/mermaid-cli",
+        "url": "https://github.com/mermaid-js/mermaid-cli"
+      }
+    }
+  ],
+  "slots": {
+    "pdf.render": "render.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

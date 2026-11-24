@@ -9,13 +9,13 @@ run it first (`new.py` does). Items:
 - any kind: `description` and slot files still the template (`modules/_template/<kind>/` with the name and title put
   in): a template line with a `<…>` placeholder kept verbatim or a file equal to the template; a slot value or `detect`
   equal to the template one; no field `tools` (machine requirements, `[]` — none); the module README stub line; an override with the stub; own roles (slot `roles`) — a
-  skill↔agent pair, the agent has `name:` of the role, reads `subagent.md` and follows `…/skills/<role>/SKILL.md`, no stub;
+  skill↔agent pair (a coordinator skill with `trigger:` — no agent), the agent has `name:` of the role, reads `subagent.md` and follows `…/skills/<role>/SKILL.md`, no stub;
 - direction: slots `checklist`, `review.tags`; a direction without code (no chain module declares `architecture`) — slot `chain` and
   a declared result form slot (name with `result`) filled; a step `<own role>:program` — `verify.commands`, `verify.py`
   and a non-empty `examples/`;
 - stack: `review.tags` and `example` in the chain; `lint` or `lint.engine` in the chain or a README line
   «Lint: none — <reason>»;
-- org — an `org.*` slot; host — a `host.*` slot and `detect`; runtime — `runtime.ops`;
+- org — an `org.*` slot; host — a `host.*` slot and `detect`; runtime — `runtime.ops`; tool — a declared slot filled;
 - a framework module (`modules/<name>/` of a repository with `maintain/`): `<name>/` in the GUIDE.md module tree; a direction
   or stack — a proof: `modules/<name>/` in `maintain/tools/check/all.py` or `lint-proof/<name>.py`; a direction — the `/jdi-intro` tour lists
   directions from manifests (`kind: direction`) or names its title. Docs and tour for a new command or tool —
@@ -40,7 +40,8 @@ NO_LINT = re.compile(r"^Lint: none — \S", re.M)
 def tokens(kind, name, title):
     """Template placeholder → value (`new.py` puts them in; ready.py rebuilds the template to compare)."""
     return {"direction": {"<area>": name}, "stack": {"<language or framework>": title, "<language>": title},
-            "org": {"<Company>": title}, "host": {"<Name>": title}, "runtime": {"<Name>": title}}.get(kind, {})
+            "org": {"<Company>": title}, "host": {"<Name>": title}, "runtime": {"<Name>": title},
+            "tool": {"<Name>": title}}.get(kind, {})
 
 
 def fill(text, kind, name, title):
@@ -112,6 +113,15 @@ def stubs(m, folder):
     return out
 
 
+def coordinator(skill_md):
+    """A skill the user starts by its command (frontmatter `trigger:`) — a coordinator like `/jdi`, not a chain step."""
+    try:
+        head = skill_md.read_text(encoding="utf-8").split("\n---", 1)[0]
+    except OSError:
+        return False
+    return bool(re.search(r"^trigger:\s*/\S", head, re.M))
+
+
 def roles(m, folder):
     """Own roles: pairs skill ↔ agent and the agent's mandatory lines."""
     out, skills, agents = [], set(), set()
@@ -119,6 +129,8 @@ def roles(m, folder):
         if role:
             (agents if is_agent else skills).add(role)
     for r in sorted(skills ^ agents):
+        if r in skills and coordinator(folder / "skills" / r / "SKILL.md"):
+            continue  # a command the user starts (`trigger:`), run in the main session — no agent of its own
         out.append((f"role {r}", "skill ↔ agent pair: " + ("no agent agents/" + r + ".md in slot roles" if r in skills
                                                           else "no skill skills/" + r + "/ in slot roles")))
     for r in sorted(skills | agents):
@@ -178,6 +190,8 @@ def by_kind(m, folder, allm):
             out.append(("detect", "hosting sign: .git/config with the domain"))
     elif kind == "tracker" and not any(s.startswith("tracker.") for s in slots):
         out.append(("tracker.*", "no tracker.* slot"))
+    elif kind == "tool" and not any(s in slots for s in m.get("declares", {})):
+        out.append(("declares", "a tool module gives at least one declared slot (`<name>.<what>`), filled"))
     elif kind == "runtime" and "runtime.ops" not in slots:
         out.append(("runtime.ops", "no slot — mandatory for a runtime"))
     return out

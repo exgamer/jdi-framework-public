@@ -18,7 +18,8 @@ direction in their chain and by the organization module. Override `<module>:<fil
 the own chain, same conditions as the core.
 Organization module (kind=org, core/modules.md, «Organization module»): no `detect`, `default` and `requires`; slots —
 `org.*` and «layers» slots (a stack «replace» slot — finding); an `org.*` slot in a module of another kind — finding;
-all stack modules are outside its chain. Hosting module (kind=host, «Hosting module»): no `requires`, slots — only
+all stack modules are outside its chain. Tool module (kind=tool, «Tool module»): no `detect` and `default`, `requires` —
+tool modules only, own slots named `<module>.<what>`. Hosting module (kind=host, «Hosting module»): no `requires`, slots — only
 `host.*` and `guard`; a `host.*` slot in a module of another kind — finding. Tracker module (kind=tracker,
 «Tracker module») — the same with `tracker.*`. Stop files (`guard` slot and
 `core/guard.json`): fields, kind, regular expressions (and `agent`). Model cards (`model.cards` slot): JSON, fields and
@@ -42,7 +43,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from manifest import (ROOT, MODULES, LAYERS, REPLACE, assembly, chain, chain_spec, compatible, contract, declared, load,  # noqa: E402
+from manifest import (ROOT, MODULES, LAYERS, REPLACE, DECLARING, assembly, chain, chain_spec, compatible, contract, declared, load,  # noqa: E402
                       manifests, missing, module_root, owners, project_modules, role_names, split_ref)
 from terms import en, find  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "models"))
@@ -51,7 +52,7 @@ from models import DEFAULT_SLOT as MODEL_DEFAULT, SLOT as MODEL_CARDS, card_prob
 BLOCKED_NAME = re.compile(r"docs/tasks/[^/\s`]+/(?:[\w.-]+/)*((?:report|summary|findings)[\w.-]*\.md)\b", re.I)
 BLOCKED_FILE = re.compile(r"(?:^|/)results/(?:report|summary|findings)[\w.-]*\.md$", re.I)
 
-KINDS = {"direction", "stack", "runtime", "nav", "test", "host", "tracker", "org", "design"}
+KINDS = {"direction", "stack", "runtime", "nav", "test", "host", "tracker", "org", "design", "tool"}
 SLOT_KINDS = ("file", "map", "commands", "markers")
 TEXT = (".md", ".py", ".json", ".sh", ".go", ".neon", ".yml", ".yaml", ".txt", ".php", "")  # where to look for path refs to modules
 FIELDS = ("name", "version", "contract", "kind", "description", "requires", "detect", "slots", "ab")
@@ -257,8 +258,8 @@ def check_title(m):
 def check_declares(name, m, core_slots, owned, problems, where):
     """Slots declared by a direction module: form, name not from the core and not of another direction."""
     decl = m.get("declares", {})
-    if decl and m.get("kind") not in ("direction", "design"):
-        problems.append(f"{where}: declares — only in a kind=direction or kind=design module")
+    if decl and m.get("kind") not in DECLARING:
+        problems.append(f"{where}: declares — only in a kind=direction, design or tool module")
         return
     if not isinstance(decl, dict):
         problems.append(f"{where}: declares — need an object")
@@ -485,6 +486,13 @@ def main(argv=None):
             problems.append(f"{where}: a hosting module has empty requires — it does not sit on a stack")
         if m.get("kind") == "tracker" and m.get("requires"):
             problems.append(f"{where}: a tracker module has empty requires — it belongs to no direction")
+        if m.get("kind") == "tool":  # core/modules.md, «Tool module»
+            problems += [f"{where}: a tool module has no {f} — it comes by the project list or a chain"
+                         for f in ("detect", "default") if m.get(f)]
+            problems += [f"{where}: requires {r} — a tool module stands on tool modules only"
+                         for r in m.get("requires", []) if allm.get(r, {}).get("kind") not in (None, "tool")]
+            problems += [f"{where} declares {s}: a tool module's slot is named «{name}.<what>»"
+                         for s in m.get("declares", {}) if not s.startswith(f"{name}.")]
         if m.get("kind") == "direction":
             lack = [s for s in ("checklist", "review.tags") if s not in have]
             if lack:

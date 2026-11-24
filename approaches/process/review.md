@@ -206,7 +206,7 @@ Also checked (a direct run): what was checked without findings — items, comman
 | MR hygiene   | N      | N        | N    |
 ```
 
-A component review of a system audit (`/jdi-audit`) — one more last column «Fix» in each finding table: how to fix, one line (`system-audit.md`, «Findings»).
+A component review of a system audit (`/jdi-audit`) — one more last column «Fix» in each finding table: how to fix, one line (the audit direction, «Findings»).
 
 After writing, report the path `review_result/{datetime}_{type}.md`.
 

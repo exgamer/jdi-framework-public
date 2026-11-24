@@ -126,7 +126,7 @@ Scenarios:
 - **Several tasks at once:** `/jdi-parallel <name> <tasks or roadmap>` — `approaches/process/parallel.md`.
 - **Reviewer comments in our MR:** `/jdi-mr <id or url>` — `approaches/process/mr-threads.md`.
 - **Service security audit:** `/jdi-security audit`.
-- **System audit** (several repositories): `/jdi-audit` in a workspace folder — `approaches/process/system-audit.md`.
+- **System audit** (several repositories): `/jdi-audit` in a workspace folder installed with the direction `audit` (`install.sh --directions audit <workspace>`) — `modules/audit/system-audit.md`.
 - **Project setup:** `/jdi-config rule "<text>"` (a project rule), `/jdi-config module new org acme` (own organization, stack or direction module in `.jdi/modules/`), `/jdi-config override <rule>`, `/jdi-config show`.
 
 ## Models: cloud, local, hybrid
@@ -196,7 +196,11 @@ modules/         modules (core/modules.md): each has a module.json manifest with
                  of Jira, read-only board snapshot fetch.py (slot tracker.api); writes — only on the user's «yes»
   jira-reports/  team reports stack (data → jira-reports, with jira): report layout, checklist, tags, training example
   gitlab/        hosting (kind host): MR, threads and replies via glab (slots host.*)
-  _template/     templates of a direction, stack, organization, hosting and runtime module (a tracker — like jira/): `tools/modules/new.py` makes a
+  audit/         system audit direction (on software, with report and pdf): /jdi-audit, audit.py and its scripts, the
+                 assessment report form, scores
+  pdf/, report/  tools (kind tool, any task): pdf — a document for people from a JSON spec (HTML, PDF, Markdown; pdf.py);
+                 report — the base of any report on top of pdf; report kinds (an assessment, an analysis) — in their modules
+  _template/     templates of a direction, stack, organization, hosting, runtime and tool module (a tracker — like jira/): `tools/modules/new.py` makes a
                  module from them, `tools/modules/ready.py` lists what is left to fill
 skills/          roles — /jdi* commands
 agents/          jdi-* agents for the /jdi chain

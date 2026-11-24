@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """New framework part from a template, then its check and readiness list (`core/modules.md`).
 
-  new.py direction|stack|org|host|runtime <name> [--title T] [--description D] [--requires a,b] [--path <folder>]
+  new.py direction|stack|org|host|runtime|tool <name> [--title T] [--description D] [--requires a,b] [--path <folder>]
          [--project <root>]
   new.py role <module name or folder> <role> [--project <root>]
   new.py override <file#anchor | module:file#anchor> --project <root> [--module <folder>] [--reason TEXT]
 
 Module: files of `modules/_template/<kind>/` with the name and title put in (placeholders `<…>` left — what `ready.py`
-lists), own README stub; direction — slot `area.result` renamed `<name>.result`. Folder — `modules/<name>/` of the
+lists), own README stub; direction — slot `area.result` renamed `<name>.result`, tool — `tool.main` → `<name>.main`. Folder — `modules/<name>/` of the
 framework (maintainer; in a project copy — `<project>/.jdi/modules/<name>`), `--path` — an own module outside the
 framework (the folder must not exist or be empty);
 `--project` — a line `{"name", "source"}` in `<root>/.jdi/modules.json` (no list — first the modules found by detection);
@@ -34,7 +34,7 @@ from manifest import PROJECT_LIST, ROOT, chain, chain_spec, contract, load, mani
 import ready  # noqa: E402
 from check import rule_problem  # noqa: E402
 
-KINDS = ("direction", "stack", "org", "host", "runtime")
+KINDS = ("direction", "stack", "org", "host", "runtime", "tool")
 NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
 LIST = Path(PROJECT_LIST)  # the module list (tools/modules/manifest.py — its owner)
 
@@ -104,7 +104,7 @@ def new_module(kind, name, a):
             fail(f"--requires {r}: no such framework module")
     folder = target_folder(name, a.path, a.project)
     tm, files = ready.template(kind)
-    title = a.title or (name.replace("-", " ").capitalize() if kind in ("direction", "runtime") else None)
+    title = a.title or (name.replace("-", " ").capitalize() if kind in ("direction", "runtime", "tool") else None)
     m = json.loads(json.dumps(tm))
     m["name"] = name
     if title:
@@ -113,9 +113,10 @@ def new_module(kind, name, a):
         m.pop("title", None)
     m["description"] = a.description or ready.fill(tm["description"], kind, name, title or name)
     m["requires"] = a.requires
-    if kind == "direction":  # template slot area.result → <name>.result
-        m["declares"] = {k.replace("area.", f"{name}.", 1): v for k, v in m.get("declares", {}).items()}
-        m["slots"] = {k.replace("area.", f"{name}.", 1): v for k, v in m["slots"].items()}
+    prefix = {"direction": "area.", "tool": "tool."}.get(kind)
+    if prefix:  # template slot area.result → <name>.result, tool.main → <name>.main
+        m["declares"] = {k.replace(prefix, f"{name}.", 1): v for k, v in m.get("declares", {}).items()}
+        m["slots"] = {k.replace(prefix, f"{name}.", 1): v for k, v in m["slots"].items()}
     folder.mkdir(parents=True, exist_ok=True)
     for rel, text in files.items():
         (folder / rel).parent.mkdir(parents=True, exist_ok=True)

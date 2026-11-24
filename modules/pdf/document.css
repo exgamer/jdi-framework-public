@@ -1,5 +1,5 @@
-/* Print layout of tools/report: A4, a cover page, contents, sections from a new page, page numbers in the page margin
-   (CSS @page margin boxes, Chrome 131+). One accent colour; level and traffic light colours only on badges. */
+/* Print layout of modules/pdf: A4, a cover page, contents, sections from a new page, page numbers in the page margin
+   (CSS @page margin boxes, Chrome 131+). One accent colour; level and badge colours only on badges. */
 :root {
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans",
           "DejaVu Sans", sans-serif;
@@ -92,7 +92,7 @@ blockquote { margin: 0 0 3mm; padding: 2mm 4mm; border-left: 3px solid var(--acc
 
 /* tables: hairlines, a light header, zebra rows */
 table { border-collapse: collapse; width: 100%; font-size: 8.5pt; line-height: 1.4; table-layout: auto; }
-table.fixed { table-layout: fixed; }  /* column widths given or by the text (report.py): the table never widens the
+table.fixed { table-layout: fixed; }  /* column widths given or by the text (pdf.py): the table never widens the
                                         page — a wider one makes the browser shrink every page */
 thead { display: table-header-group; }
 tr { break-inside: avoid; page-break-inside: avoid; }
@@ -133,14 +133,16 @@ td code { font-size: 7.5pt; }
 .pill-warning, .level-warning { background: #f6e7c1; color: #6b4300; }
 .pill-info, .level-info { background: #e2e8f0; color: var(--info); }
 
-/* traffic lights */
-.light { white-space: nowrap; font-weight: 600; }
-.light .dot { display: inline-block; width: 2.6mm; height: 2.6mm; border-radius: 50%; margin-right: 1.5mm;
-              vertical-align: -0.3mm; background: #cbd2dc; }
-.light-red .dot { background: #c62828; } .light-red { color: #a11d1d; }
-.light-yellow .dot { background: #e0a100; } .light-yellow { color: #8a5a00; }
-.light-green .dot { background: #2e9b4f; } .light-green { color: #1e7a3a; }
-.light-none { color: var(--ink-2); font-weight: 400; }
+/* badge words (spec «badges»): a dot and the word — readable in grey print */
+.mark { white-space: nowrap; font-weight: 600; }
+.mark .dot { display: inline-block; width: 2.6mm; height: 2.6mm; border-radius: 50%; margin-right: 1.5mm;
+             vertical-align: -0.3mm; background: #cbd2dc; }
+.mark-red .dot { background: #c62828; } .mark-red { color: #a11d1d; }
+.mark-orange .dot { background: #e8590c; } .mark-orange { color: #b23f04; }
+.mark-yellow .dot { background: #e0a100; } .mark-yellow { color: #8a5a00; }
+.mark-green .dot { background: #2e9b4f; } .mark-green { color: #1e7a3a; }
+.mark-blue .dot { background: #2a78d6; } .mark-blue { color: #1d5aa6; }
+.mark-grey { color: var(--ink-2); font-weight: 400; }
 
 figure.chart { margin: 0 0 4mm; break-inside: avoid; }
 figure.chart svg { width: 100%; height: auto; display: block; }

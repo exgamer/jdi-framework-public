@@ -10,8 +10,8 @@ review and an audit; the module owns the tool, its files, its command and its ru
       repository's code not allowed»; one that downloads (`network`) — only with `--network`, else «not run: no network
       permission»; `--host-keys` — a scanner's `host_args` appended (the user's «yes» to use this machine's tools and
       keys for that repository, e.g. its composer for private packages). Results: a rule in the scanner's `tags` — a finding with the
-      catalog tag and level (`tools/audit/score.py` `tag_levels`; a configuration fact, as trivy's misconfigurations in
-      `tools/audit/scanner-tags.json`); the rest — a candidate (a line «candidate — verify», `--json` — a hint row
+      catalog tag and level (`tools/findings/catalog.py` `tag_levels`; a configuration fact, as trivy's misconfigurations in
+      the audit's `scanner-tags.json`); the rest — a candidate (a line «candidate — verify», `--json` — a hint row
       `{"hint": true, file, line, source, rule, what}`). A pair of fragments (code duplication — the parser gives
       `other`): a candidate naming both places and the scanner's `hint`; dropped when both fragments match the slot
       `paths.domain` of the project's modules (repetition in the domain is allowed, `core/style.md`); with a base — kept
@@ -52,7 +52,6 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "findings"))
 sys.path.insert(0, str(DF / "tools" / "modules"))
-sys.path.append(str(DF / "tools" / "audit"))  # after tools/modules: tools/audit has its own manifest.py
 from findings import make, write  # noqa: E402
 
 SKIP = {"node_modules", "vendor", ".git", ".jdi"}
@@ -249,8 +248,8 @@ def pair(r: dict, s: dict, keep: set, base: str, cross: bool, domain: list[str])
 def scan(root: Path, only: str, base: str, allow_run: bool = False, network: bool = False,
          cross: bool = False, host_keys: bool = False) -> tuple[list[dict], list[dict], list[str]]:
     """(findings, hints, notes)."""
-    import score  # noqa: PLC0415 — the catalog levels
-    levels = score.tag_levels(DF)
+    from catalog import tag_levels  # noqa: PLC0415 — the catalog levels
+    levels = tag_levels(DF)
     files = all_files(root, base, walk=cross)
     found, hints, notes = [], [], []
     domain = None

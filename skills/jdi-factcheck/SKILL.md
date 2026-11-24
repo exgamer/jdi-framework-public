@@ -29,7 +29,7 @@ You do not recount totals, shares and calculations (verification by program) —
 
 ## Step 3 — Report
 
-`factcheck.md`: table "file:line — fact — source — matches / no / not verified — tag and level" (level — only from the tag catalogs), verdict: VERIFIED (no [ERROR]) or NOT VERIFIED. What the critic should look at (sources disagree, a conclusion goes beyond its source) — section "For the critic", up to 5 lines; a script warning (truncated quote) — read the context, then a finding or nothing. Round 2+ — `{DF}/approaches/process/role-chain.md`, "Direction chain", level `critic`.
+`factcheck.md`: table "file:line — fact — source — matches / no / not verified — tag and level" (level — only from the tag catalogs), the line `Verdict: VERIFIED` (no [ERROR]) or `Verdict: NOT VERIFIED` — one per round, round 2+ — under `## Round N`. What the critic should look at (sources disagree, a conclusion goes beyond its source) — section "For the critic", up to 5 lines; a script warning (truncated quote) — read the context, then a finding or nothing. Round 2+ — `{DF}/approaches/process/role-chain.md`, "Direction chain", level `critic`.
 
 ## Step 4 — Result
 

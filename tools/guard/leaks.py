@@ -27,7 +27,7 @@ phone, 12-digit ИИН, a Luhn-valid card number; skipped: example domains (`exa
 A line with `leaks:allow` is skipped (a deliberate value: a public key, a documented test token). Skipped files:
 binaries, lock files, `vendor/`, `node_modules/`, `.git/`, `.jdi/`, `docs/tasks/` (task artifacts are not committed).
 Also a library: `scan_texts`, `commit_check` — for runtime hooks (stop before a commit); `redact` — secret values in a
-text for people masked (`core/principles.md#results-masked`; `tools/report/`).
+text for people masked (`core/principles.md#results-masked`; documents — slot `pdf.render`).
 """
 from __future__ import annotations
 
@@ -123,6 +123,7 @@ def line_findings(text: str) -> list[tuple[int, str, str]]:
 
 PEM_BLOCK = re.compile(r"(-----BEGIN [A-Z ]*PRIVATE KEY-----)[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)")
 URL_PASSWORD = re.compile(r"(://[^\s:/@]+:)([^\s/@]{4,})(@)")
+URL_TOKEN_USER = re.compile(r"(://)([^\s:/@]{16,})(@)")  # a token as the URL user (`https://<token>@host`) — masked by `redact` (output, reports), not a stop pattern
 
 
 def hide(value: str) -> str:
@@ -154,7 +155,14 @@ def redact(text: str) -> tuple[str, int]:
         return hide(whole)
     for rule, rx in [("private-key", PEM_BLOCK)] + [s for s in SECRETS if s[0] != "private-key"]:
         text = rx.sub(lambda m, r=rule: masked(m, r), text)
-    return text, count
+
+    def user(m):
+        nonlocal count
+        if m.group(2).endswith("…") or PLACEHOLDER.search(m.group(2)):
+            return m.group(0)
+        count += 1
+        return m.group(1) + hide(m.group(2)) + m.group(3)
+    return URL_TOKEN_USER.sub(user, text), count
 
 
 def skipped(rel: str) -> bool:

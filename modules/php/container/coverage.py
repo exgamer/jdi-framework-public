@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Test coverage of a PHP repository in Docker — slot `test.coverage.docker` of the php module (`tools/audit/audit.py
-coverage --docker`: only a repository whose code the user let run in a container).
+"""Test coverage of a PHP repository in Docker — slot `test.coverage.docker` of the php module (`/jdi-audit`, phase
+`coverage --docker`: only a repository whose code the user let run in a container).
 
   coverage.py <repository> [--image IMAGE] [--host-deps]
       Projects — the repository root and its subfolders (depth 2) with `composer.json` and `phpunit.xml`,

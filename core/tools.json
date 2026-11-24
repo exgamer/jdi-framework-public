@@ -8,21 +8,6 @@
      "install": {"macos": "xcode-select --install", "linux": "sudo apt-get install -y git", "url": "https://git-scm.com/downloads"}},
     {"name": "gitleaks", "check": "gitleaks version", "required": false,
      "why": "secret scan before a role hands in and before a commit (tools/guard/leaks.py); without it — the framework's own patterns",
-     "install": {"macos": "brew install gitleaks", "linux": "sudo apt-get install -y gitleaks", "url": "https://github.com/gitleaks/gitleaks#installing"}},
-    {"name": "matplotlib", "check": "python3 -c \"import matplotlib; print(matplotlib.__version__)\"", "required": false,
-     "why": "charts in reports for people (tools/report); without it — a line in place of each chart",
-     "install": {"macos": "python3 -m pip install matplotlib", "linux": "python3 -m pip install matplotlib", "url": "https://matplotlib.org/stable/install/"}},
-    {"name": "chrome", "check": "python3 \"{DF}/tools/report/report.py\" browser", "required": false,
-     "why": "PDF of reports for people — headless Chrome/Chromium, Edge or Playwright's Chromium (tools/report; JDI_CHROME — a path); without it — HTML only",
-     "install": {"macos": "brew install --cask google-chrome", "linux": "sudo apt-get install -y chromium", "url": "https://www.google.com/chrome/"}},
-    {"name": "mmdc", "check": "mmdc --version", "required": false,
-     "why": "diagrams in reports for people — Mermaid (C4 of /jdi-audit) into SVG by mermaid-cli (tools/report); without it — the diagram text and a line",
-     "install": {"macos": "npm install -g @mermaid-js/mermaid-cli", "linux": "npm install -g @mermaid-js/mermaid-cli", "url": "https://github.com/mermaid-js/mermaid-cli"}},
-    {"name": "trivy", "check": "trivy --version", "required": false,
-     "why": "system audit scanner (/jdi-audit, tools/audit/scanners.py): vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform; downloads its vulnerability database on the audit's permission, without it — offline on a cached database, none cached — «not run»; not installed — «not installed» in the audit",
-     "install": {"macos": "brew install trivy", "linux": "curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin", "url": "https://trivy.dev/latest/getting-started/installation/"}},
-    {"name": "semgrep", "check": "semgrep --version", "required": false,
-     "why": "system audit scanner (/jdi-audit, tools/audit/scanners.py): code patterns by the registry rules — runs only on the audit's permission to fetch them; without it — «not run» in the audit",
-     "install": {"macos": "brew install semgrep", "linux": "python3 -m pip install semgrep", "url": "https://semgrep.dev/docs/getting-started/"}}
+     "install": {"macos": "brew install gitleaks", "linux": "sudo apt-get install -y gitleaks", "url": "https://github.com/gitleaks/gitleaks#installing"}}
   ]
 }

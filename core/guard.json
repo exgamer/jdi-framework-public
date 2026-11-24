@@ -97,14 +97,14 @@
       "tool": "Bash",
       "line": "^(?![\\s\\S]*\\bselfcheck\\.py\\s+run\\b)(?=[\\s\\S]*?(?:(?:^|[\\s;&|(]|\\b(?:sh|bash|zsh)\\s+-c\\s+['\"])go\\s+test\\b(?![^;&|\\n]*\\s-run[\\s=])[^;&|\\n]*?\\s\\./\\.\\.\\.(?=[\\s;&|)'\"]|$)|(?:^|[;&|(\\n]\\s*|\\b(?:npx|exec|pnpm|yarn|bunx)\\s+(?:--\\s+)?)(?:\\S*/)?(?:vitest(?:\\s+run)?|playwright\\s+test)(?:\\s+(?:--?[\\w-]+(?:=\\S+)?|\\d*>>?&?\\s*\\S+))*\\s*(?=[;&|)\\n]|$)))",
       "decision": "deny",
-      "reason": "A wide test run outside the check gate (`go test ./...`, `vitest run` or `playwright test` without files) takes every core: with several agents or `/jdi-parallel` stages the machine stalls. Check through the gate (`selfcheck.py <project> --task KEY --base REV --files …` — the affected only) or run the command through `python3 .jdi/framework/tools/selfcheck/selfcheck.py run -- <command>` (a machine slot, nice, workers capped to DF_CPUS); a narrow run — a package, test files, `-run Name` — is free (approaches/process/self-check.md, check runs)."
+      "reason": "A wide test run outside the check gate (`go test ./...`, `vitest run` or `playwright test` without files) takes every core: with several agents or `/jdi-parallel` stages the machine stalls. Check through the gate (`selfcheck.py <project> --task KEY --base REV --files …` — the affected only) or run the command through `python3 .jdi/framework/tools/selfcheck/selfcheck.py run -- <command>` (a machine slot, nice, workers capped to DF_CPUS); a narrow run — a package, test files, `-run Name` — is free (approaches/process/self-check.md, check runs); in a system audit workspace an agent runs neither (stop `audit-repo-run`)."
     },
     {
       "id": "pipe-exit-code",
       "tool": "Bash",
-      "line": "^(?![\\s\\S]*(?:pipefail|PIPESTATUS))(?:[\\s\\S]*[;&|(\\n])?\\s*(?:(?:time|nice|sudo|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:(?:docker|podman|docker-compose)\\b(?:(?!\\b(?:find|ls|grep|rg|cat|echo|wc|stat|test)\\s)[^|;&\\n])*?\\s|(?:php|python3?|sh|bash)\\s+(?:-\\S+\\s+)*)?(?:\\S*/)?(?:go\\s+(?:test|build|vet)|make|npm\\s+(?:test|run)|(?:pnpm|yarn|composer(?:\\.phar)?)(?!\\s+(?:why|ls|list|info|view|show|depends|prohibits|licenses|outdated|config|bin|root)(?![.\\w-]))|phpunit|pest|phpstan|psalm|pytest|golangci-lint|selfcheck\\.py|lint\\.py|artisan\\s+test)(?![.\\w-])(?:>&|[^|;&\\n])*\\|(?!\\|)\\s*(?:tail|head|grep)\\b",
+      "line": "^(?![\\s\\S]*(?:pipefail|PIPESTATUS))(?:[\\s\\S]*[;&|(\\n])?\\s*(?:(?:time|nice|sudo|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:(?:docker|podman|docker-compose)\\b(?:(?!\\b(?:find|ls|grep|rg|cat|echo|wc|stat|test)\\s)[^|;&\\n])*?\\s|(?:php|python3?|sh|bash)\\s+(?:-\\S+\\s+)*)?(?:\\S*/)?(?:go\\s+(?:test|build|vet)|make|npm\\s+(?:test|run)|(?:pnpm|yarn|composer(?:\\.phar)?)(?!\\s+(?:why|ls|list|info|view|show|depends|prohibits|licenses|outdated|config|bin|root)(?![.\\w-]))|phpunit|pest|phpstan|psalm|pytest|golangci-lint|selfcheck\\.py|lint\\.py|artisan\\s+test)(?![.\\w-])(?!(?:>&|[^|;&\\n])*?\\s(?:--help|-h)(?=[\\s|]|$))(?:>&|[^|;&\\n])*\\|(?!\\|)\\s*(?:tail|head|grep)\\b",
       "decision": "deny",
-      "reason": "A check (tests, lint, build, analyzers) piped into tail/head/grep returns their exit code, not the check's: a red run looks green; a lookup (`pnpm why`, `composer show`) is not stopped. Prefix `set -o pipefail;` or write the output to a file and use the command's own code (core/principles.md, «Honest result»)."
+      "reason": "A check (tests, lint, build, analyzers) piped into tail/head/grep returns their exit code, not the check's: a red run looks green; a lookup (`pnpm why`, `composer show`) or a help call (`--help`, `-h`) is not stopped. Prefix `set -o pipefail;` or write the output to a file and use the command's own code (core/principles.md, «Honest result»)."
     },
     {
       "id": "zsh-word-split",
@@ -128,6 +128,13 @@
       "line": "^(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:\\.|source)\\s+['\\\"]?[^\\s'\\\";&|]*(?:\\.env|[\\w-]\\.env)(?!\\.(?:example|dist|sample)\\b)[^\\s'\\\";&|]*)(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:(?:echo|printf)\\b[^;&|\\n]*\\$\\{?[A-Za-z_]|printenv\\b|env\\s*(?:$|[;&|)])|(?:declare|export|typeset)\\s+-p\\b|set\\s*(?:$|[;&|)])))",
       "decision": "ask",
       "reason": "A secrets file is loaded into the shell and the same command prints variables (echo/printf of a `$VAR`, env, printenv, set, declare -p): the values reach the context — only on the user's «yes»; check a variable without its value: `[ -n \"$X\" ] && echo X set` (core/principles.md, «Secrets stay out of context»)."
+    },
+    {
+      "id": "remote-url-print",
+      "tool": "Bash",
+      "line": "(?:(?:^|[\\s;&|(])git(?:\\s+(?:-C\\s+\\S+|-c\\s+\\S+|-[pPh]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(?:remote\\s+(?:-v|--verbose|get-url|show)\\b|ls-remote\\b[^;&|\\n]*\\s--get-url\\b|config\\b[^;&|\\n]*(?:\\sremote\\.|\\.url\\b|\\s--list\\b|\\s-l\\b|\\s--get-regexp\\b|\\surl\\.|\\slist\\b))|(?:^|[\\s;&|(])(?:cat|less|more|head|tail|bat|grep|rg|awk|sed|strings|nl|od|xxd|hexdump|cut|tac)\\b[^;&|\\n]*\\.git/config\\b)(?=([^;&|\\n]*))\\1(?!\\|\\s*sed\\b[^|;&\\n]*@)",
+      "decision": "deny",
+      "reason": "The command prints a git remote URL (`git remote -v`/`get-url`/`show`, `git ls-remote --get-url`, `git config` of `remote.*`/`url`/`--list`, `.git/config`): an HTTPS URL may carry a token (as the URL's user or password) and it lands in the context (core/principles.md, «Secrets stay out of context»). Strip the credentials by a `sed` right after it: `git remote get-url origin | sed -E 's#//[^/@]*@#//#'`."
     },
     {
       "id": "network-upload",

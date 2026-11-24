@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the reference system of `/jdi-audit` (`README.md` here): four git repositories with one commit each and the
-manifest `system.yaml` pointing at them — a workspace ready for `tools/audit/audit.py pin <out>`.
+manifest `system.yaml` pointing at them — a workspace ready for `modules/audit/audit.py pin <out>`.
 
   build.py <out> [--clean]
       — `<out>/src/<id>/` — the repositories: `tariffs` (a copy of the Go stack's reference example), `tariffs-legacy`
@@ -184,7 +184,7 @@ def build(out: Path, clean: bool) -> list[str]:
     shutil.copy2(HERE / "system.yaml", out / "system.yaml")
     return [f"system: {len(repos)} repositories in {src} — {', '.join(repos)}",
             f"seeds: {', '.join(dict.fromkeys(applied)) or 'none (--clean)'}",
-            f"next: python3 {DF / 'tools/audit/audit.py'} pin {out} --allow-local"]
+            f"next: python3 {DF / 'modules/audit/audit.py'} pin {out} --allow-local"]
 
 
 def main() -> int:

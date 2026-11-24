@@ -1,6 +1,6 @@
 # Team delivery reports: Scrum and Kanban
 
-Reports a team or a manager builds from a task tracker, with metric definitions and how not to mislead. Fields — the tracker module's snapshot (Jira — slot `tracker.api` (`snapshot`) of module `jira`: `flow`, `sprints`); another tracker — the same meanings from its export. Each report — a section of `data-analysis.md` with its metrics in the tables (result form, slot `data.result`); several reports — one report with several questions.
+Reports a team or a manager builds from a task tracker, with metric definitions and how not to mislead — a periodic report kind on the base of slot `report.base`. Fields — the tracker module's snapshot (Jira — slot `tracker.api` (`snapshot`) of module `jira`: `flow`, `sprints`); another tracker — the same meanings from its export. Each report — a section of `data-analysis.md` with its metrics in the tables (result form, slot `data.result`); several reports — one report with several questions.
 
 <a id="common"></a>
 ## Common rules

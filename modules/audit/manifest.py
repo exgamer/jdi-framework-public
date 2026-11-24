@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""System audit manifest `system.yaml` of a workspace (`approaches/process/system-audit.md`, «Manifest»): the user gives only
-the repositories (a link or a path and a branch); stack, role, trust zone, links and tracker are detected and confirmed.
+"""System audit manifest `system.yaml` of a workspace (`modules/audit/system-audit.md`, «Manifest»): the user gives only
+the repositories (a link or a path and a branch); stack, role, trust zone, what stands in front, links and tracker are
+detected and confirmed.
 
   manifest.py init <ws> [--system NAME] [--ref REF] [--repo URL|PATH …] [--local-dir DIR]
       — first run: a wizard of questions on a terminal; with flags or without a terminal — no questions; refuses an existing
@@ -9,12 +10,13 @@ the repositories (a link or a path and a branch); stack, role, trust zone, links
         to it — fast, the server stays the source)
   manifest.py add-repo <ws> <url|path> [--ref REF] [--id ID]
   manifest.py edit <ws> KEY=VALUE … [--repo ID] [--remove-repo ID]
-      — one command per edit: a top-level key, or a key of repository ID (`ref`, `role`, `stack`, `zone`, `local`); `KEY=` removes it
+      — one command per edit: a top-level key, or a key of repository ID (`ref`, `role`, `stack`, `zone`, `front`, `local`);
+        `KEY=` removes it; `front=ingress,waf` — a comma list, `front=none` — confirmed nothing in front
   manifest.py show <ws>
       — the manifest and what is detected for each repository, marked «detected — confirm» (up to SHOW_LINES lines)
   manifest.py confirm <ws> (--all | ID.KEY=VALUE … | --link FROM:VAR=TO …)
       — stores confirmed values: `--all` — every detected value not set yet (links guessed by a variable name or by the routes the calls hit
-        too)
+        too), except `front` — it weakens findings: only `ID.front=…` from the user's answer
   manifest.py check <ws>
       — validation: `system.yaml:N: what` per problem; a local path — a warning (read as it is locally, not fresh;
         `audit.py pin` takes it only with `--allow-local`)
@@ -30,13 +32,15 @@ the file in the same subset: comments are not kept. Minimal manifest:
       - ../web
 
 Keys: `system` (required), `ref` (default branch or tag, `main`), `repos` (required: a string or {repo, ref, id, role,
-stack, zone, local}; `local` — a local copy of the linked repository to clone from), `links` ([{from, var, to}] — the confirmed target of an address variable, or of a caller's file when its address
+stack, zone, front, local}; `local` — a local copy of the linked repository to clone from; `front` — the measures in
+front of the component, FRONTS or `none`, `approaches/process/security.md#front`), `links` ([{from, var, to}] — the confirmed target of an address variable, or of a caller's file when its address
 is runtime data, `system.py --targets`), `stand`
 (the URL of a test stand the user named — `core/principles.md#env-runs`), `invariants` ([{id, text}]), `tracker` (a tracker
 module or `none`), `max_agents` (default MAX_AGENTS), `recipients` (who receives the report — names or roles, shown in its
 header under the «confidential» stamp). Detected: stack — the repository's modules (`.jdi/modules.json`, else
 detection, `tools/modules/manifest.py`) in its clone `<ws>/repos/<id>` or local path; role — the stack chain's direction,
-else by files; zone — by role; links — `map/system.json` of the latest run (`tools/audit/audit.py map`); tracker — the
+else by files; zone — by role; front — by the clone's deploy files (Kubernetes and Helm YAML, Kong, Traefik,
+nginx; `detect_front`); links — `map/system.json` of the latest run (`modules/audit/audit.py map`); tracker — the
 workspace modules. Exit: 0; 1 — check findings, a bad manifest; 2 — bad arguments.
 """
 from __future__ import annotations
@@ -44,6 +48,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -53,7 +58,8 @@ DF = Path(__file__).resolve().parents[2]
 FILE = "system.yaml"
 LINK_VAR = r"[A-Za-z_]\w*|[\w.-]+(?:/[\w.-]+)+"  # an env variable, or the caller's file (an address from runtime data)
 TOP = ("system", "ref", "repos", "links", "stand", "invariants", "tracker", "max_agents", "recipients")
-REPO_KEYS = ("repo", "ref", "id", "role", "stack", "zone", "local")
+REPO_KEYS = ("repo", "ref", "id", "role", "stack", "zone", "front", "local")
+FRONTS = ("ingress", "gateway", "waf", "mesh", "network-policy", "rate-limit", "tls")  # `approaches/process/security.md#front`
 ROLES = ("backend", "frontend", "mobile", "infra", "edge", "data", "library", "external", "unknown")
 ZONES = ("client", "internal", "infra", "partner", "external")
 ROLE_OF = {"backend": "backend", "frontend": "frontend", "mobile": "mobile", "devops": "infra", "data": "data"}
@@ -223,7 +229,7 @@ def dump(data, indent: int = 0) -> str:
             elif isinstance(v, list) and any(isinstance(x, dict) for x in v):
                 out.append(f"{pad}{k}:")
                 out.append(dump(v, indent + 2))
-            elif isinstance(v, list) and k != "stack":
+            elif isinstance(v, list) and k not in ("stack", "front"):
                 out.append(f"{pad}{k}:")
                 out += [f"{pad}  - {_plain(x)}" for x in v]
             else:
@@ -354,6 +360,10 @@ def check(ws: Path) -> tuple[list[str], list[str]]:
             errs.append(f"{at('repos', i, 'role')}: role {r['role']!r} — one of {', '.join(ROLES)}")
         if r.get("zone") is not None and r["zone"] not in ZONES:
             errs.append(f"{at('repos', i, 'zone')}: zone {r['zone']!r} — one of {', '.join(ZONES)}")
+        fr = r.get("front")
+        if fr is not None and fr != "none" and (not isinstance(fr, (list, str)) or not fr
+                                                or any(x not in FRONTS for x in (fr if isinstance(fr, list) else [fr]))):
+            errs.append(f"{at('repos', i, 'front')}: front {fr!r} — a list of {', '.join(FRONTS)}, or none")
         if r.get("stack") is not None:
             allm = allm if allm is not None else module_names()
             st = r["stack"] if isinstance(r["stack"], list) else [r["stack"]]
@@ -423,9 +433,9 @@ def org_hint(ws: Path, data: dict) -> list[str]:
         for f in (DF / "modules" / m / "lint").glob("*.json"):
             used |= set(re.findall(r'"tag":\s*"([\w-]+)"', f.read_text(encoding="utf-8", errors="replace")))
     orgs = {n for n, m in allm.items() if m.get("kind") == "org"}
-    sys.path.insert(0, str(DF / "tools" / "audit"))
-    import score  # noqa: PLC0415 — catalog tags of this copy
-    known = set(score.tag_levels(DF))
+    sys.path.insert(0, str(DF / "tools" / "findings"))
+    from catalog import tag_levels  # noqa: PLC0415 — catalog tags of this copy
+    known = set(tag_levels(DF))
     org_tags = {t for n in orgs for t in re.findall(r"^\| `([\w-]+)` \|", (DF / "modules" / n / "review-tags.md").read_text(
         encoding="utf-8"), re.M)} if orgs else set()
     missing = sorted(t for t in used if t not in known or t in org_tags)
@@ -465,7 +475,8 @@ def source_of(ws: Path, r: dict) -> Path | None:
 def detect(path: Path | None) -> dict:
     """{stack: [most specific stack modules], chain: [stack modules, general first], role, zone, why}."""
     if path is None:
-        return {"stack": [], "chain": [], "role": None, "zone": None, "why": "not cloned yet — audit.py pin"}
+        return {"stack": [], "chain": [], "role": None, "zone": None, "why": "not cloned yet — audit.py pin",
+                "front": [], "front_why": []}
     lib, allm = _lib(), module_names()
     names, _ = lib.project_modules(path, allm)
     stacks = [n for n in names if allm.get(n, {}).get("kind") == "stack"]
@@ -489,7 +500,71 @@ def detect(path: Path | None) -> dict:
     full = []
     for s in top:
         full += [m for m in chains[s] if allm.get(m, {}).get("kind") == "stack" and m not in full]
-    return {"stack": top, "chain": full, "role": role, "zone": ZONE_OF.get(role), "why": why}
+    front, front_why = detect_front(path)
+    return {"stack": top, "chain": full, "role": role, "zone": ZONE_OF.get(role), "why": why, "front": front,
+            "front_why": front_why}
+
+
+FRONT_SIGNS = (  # (measure, a sign in a deploy file): Kubernetes and Helm YAML, Istio, Linkerd, Gateway API, Kong, Traefik, nginx
+    ("ingress", re.compile(r"(?m)^\s*kind:\s*[\"']?(Ingress|IngressRoute)\b")),
+    ("network-policy", re.compile(r"(?m)^\s*kind:\s*[\"']?(Cilium)?(Clusterwide)?NetworkPolicy\b")),
+    ("mesh", re.compile(r"(?m)^\s*kind:\s*[\"']?(VirtualService|DestinationRule|PeerAuthentication|AuthorizationPolicy|"
+                        r"ServerAuthorization|ServiceProfile)\b|linkerd\.io/inject|istio-injection|sidecar\.istio\.io")),
+    ("gateway", re.compile(r"(?m)^\s*kind:\s*[\"']?(Gateway|HTTPRoute|GRPCRoute|KongPlugin|KongIngress|KongConsumer)\b"
+                           r"|^_format_version:")),
+    ("rate-limit", re.compile(r"nginx\.ingress\.kubernetes\.io/limit-(rps|rpm|connections)|\blimit_req(_zone)?\s"
+                              r"|\blocal_ratelimit\b")),
+    ("waf", re.compile(r"(?i)modsecurity|enable-owasp-core-rules|\bcoraza\b")),
+    ("tls", re.compile(r"cert-manager\.io/(cluster-)?issuer|^\s*ssl_certificate\s", re.M)),
+)
+FRONT_GENERIC = (  # words an app config has too (a DB client's `tls:`, an in-app limiter): only in a manifest or proxy config
+    ("rate-limit", re.compile(r"\brate-limiting\b|\brateLimit:")),
+    ("waf", re.compile(r"\bwaf\b\s*:")),
+    ("tls", re.compile(r"(?m)^\s+tls:\s*$")),
+)
+FRONT_K8S = (re.compile(r"(?m)^\s*apiVersion:"), re.compile(r"(?m)^\s*-?\s*kind:"))  # a Kubernetes/Helm manifest — both
+FRONT_PROXY = re.compile(r"(?m)^_format_version:|^\s*(server|http|upstream)\s*\{|^\s*(frontend|backend|listen)\s+\S"
+                         r"|^\s*entryPoints:|^\s*routers:")  # Kong, nginx, HAProxy, Traefik
+FRONT_OFF = re.compile(r"(?im)^.*\b(waf|modsecurity|owasp)[\w-]*\b[\"']?[ \t]*[:= \t][ \t]*[\"']?(false|off|no|disabled)\b.*$"
+                       r"|^([ \t]*)waf:[ \t]*\n\3[ \t]+enabled:[ \t]*[\"']?false\b.*$")  # a measure switched off — not a measure
+FRONT_FILES = re.compile(r"(?i).*\.(ya?ml|conf|tpl)$|Caddyfile$|haproxy\.cfg$")
+FRONT_SKIP = ("vendor", "node_modules", ".git", "test", "tests", "testdata", "fixtures", "docs")
+FRONT_MAX_FILES, FRONT_MAX_BYTES = 400, 256_000
+
+
+def detect_front(path: Path) -> tuple[list, list]:
+    """(measures of FRONTS found, files they were found in) — a bounded walk of a clone's deploy files (`FRONT_FILES`, not
+    `FRONT_SKIP`, up to FRONT_MAX_FILES files of up to FRONT_MAX_BYTES each; more — the last file entry says so);
+    FRONT_GENERIC signs — only in a manifest or proxy config (`FRONT_K8S`, `FRONT_PROXY`), a switched-off measure (`FRONT_OFF`) —
+    not counted; a guess for the user to confirm, never a fact."""
+    found, files, seen = {}, [], 0
+    for root, dirs, names in os.walk(path):
+        dirs[:] = sorted(d for d in dirs if d not in FRONT_SKIP and not d.startswith("."))
+        for n in sorted(names):
+            p = Path(root) / n
+            if not FRONT_FILES.match(n) or p.is_symlink():
+                continue
+            seen += 1
+            if seen > FRONT_MAX_FILES:
+                break
+            try:
+                if p.stat().st_size > FRONT_MAX_BYTES:
+                    continue
+                text = p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            text = FRONT_OFF.sub("", text)
+            infra = (n in ("Caddyfile", "haproxy.cfg") or all(rx.search(text) for rx in FRONT_K8S)
+                     or bool(FRONT_PROXY.search(text)))
+            hit = [m for m, rx in [*FRONT_SIGNS, *(FRONT_GENERIC if infra else ())] if rx.search(text)]
+            if hit:
+                files.append(p.relative_to(path).as_posix())
+                for m in hit:
+                    found.setdefault(m, True)
+        if seen > FRONT_MAX_FILES:
+            files.append(f"… not all read: {FRONT_MAX_FILES} files")
+            break
+    return [m for m in FRONTS if m in found], files
 
 
 def by_files(path: Path) -> tuple[str, str]:
@@ -642,7 +717,7 @@ def cmd_init(ws: Path, a) -> int:
     print(f"written {ws / FILE}: {len(data['repos'])} repositories")
     for m in errs + warns:
         print(m)
-    print(f"next: python3 {DF}/tools/audit/audit.py pin {ws}, then manifest.py show {ws}")
+    print(f"next: python3 {DF}/modules/audit/audit.py pin {ws}, then manifest.py show {ws}")
     return 1 if errs else 0
 
 
@@ -680,7 +755,10 @@ def set_repo_key(data: dict, i: int, key: str, value) -> None:
     data["repos"][i] = item["repo"] if set(item) == {"repo"} else item
 
 
-def value_of(text: str):
+def value_of(text: str, key: str = ""):
+    """A value of KEY=VALUE: `front` — a comma list (`ingress,waf`) or `none`."""
+    if key == "front" and text not in ("", "none") and not text.startswith("["):
+        return [x.strip() for x in text.split(",") if x.strip()]
     return None if text == "" else _scalar(text, 0)
 
 
@@ -700,7 +778,7 @@ def cmd_edit(ws: Path, a) -> int:
             if k not in REPO_KEYS:
                 print(f"unknown repository key {k} (keys: {', '.join(REPO_KEYS)})", file=sys.stderr)
                 return 2
-            set_repo_key(data, find_repo(data, a.repo), k, value_of(v))
+            set_repo_key(data, find_repo(data, a.repo), k, value_of(v, k))
         else:
             if k not in TOP or k in ("repos", "links", "invariants"):
                 print(f"{k}: a top-level scalar key ({', '.join(x for x in TOP if x not in ('repos', 'links', 'invariants'))});"
@@ -740,6 +818,7 @@ def cmd_show(ws: Path, a) -> int:
                 out.append(f"    {key}: {shown} — detected ({d['why']}) — confirm")
             else:
                 out.append(f"    {key}: ? — {d['why']}")
+        out.append(front_line(r, d))
     links = {(x["from"], x["var"]): x["to"] for x in data.get("links") or [] if isinstance(x, dict)}
     sm = system_map(ws)
     if sm is None:
@@ -765,6 +844,25 @@ def cmd_show(ws: Path, a) -> int:
         out = out[:SHOW_LINES - 1] + [f"… +{len(out) - SHOW_LINES + 1} lines — {ws / FILE}"]
     print("\n".join(out))
     return 0
+
+
+def front_text(v) -> str:
+    return ", ".join(v) if isinstance(v, list) else str(v)
+
+
+def front_line(r: dict, d: dict) -> str:
+    if r.get("front") is not None:
+        return f"    front: {front_text(r['front'])} (confirmed)"
+    if d.get("front"):
+        files = d["front_why"]
+        cut = [x for x in files if x.startswith("…")]
+        named = [x for x in files if not x.startswith("…")]
+        return (f"    front: {', '.join(d['front'])} — detected ({', '.join(named[:3])}{', …' if len(named) > 3 else ''}"
+                f"{'; ' + cut[0] if cut else ''}) — ask the user, confirm <id>.front=<list>|none (not by --all: it "
+                "weakens findings)")
+    cut = next((x for x in d.get("front_why") or [] if x.startswith("…")), "")
+    return (f"    front: ? — not in this repository's deploy files{' (' + cut + ')' if cut else ''}: ask the user "
+            "(approaches/process/security.md#front); confirm <id>.front=<list>|none")
 
 
 def cmd_confirm(ws: Path, a) -> int:
@@ -795,7 +893,7 @@ def cmd_confirm(ws: Path, a) -> int:
         if not m or m.group(2) not in REPO_KEYS:
             print(f"bad {pair!r}: ID.KEY=VALUE, KEY — {', '.join(REPO_KEYS)}", file=sys.stderr)
             return 2
-        set_repo_key(data, find_repo(data, m.group(1)), m.group(2), value_of(m.group(3)))
+        set_repo_key(data, find_repo(data, m.group(1)), m.group(2), value_of(m.group(3), m.group(2)))
         n += 1
     for pair in a.link:
         m = re.fullmatch(rf"([a-z0-9][a-z0-9-]*):({LINK_VAR})=([a-z0-9][a-z0-9-]*)", pair)

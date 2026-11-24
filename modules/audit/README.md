@@ -1,6 +1,6 @@
 # System audit tools
 
-The scripts of `/jdi-audit` (`approaches/process/system-audit.md`). A workspace — a folder outside the system's
+The scripts of `/jdi-audit` (`modules/audit/system-audit.md`). A workspace — a folder outside the system's
 repositories with the framework installed; the manifest `system.yaml` in it lists the repositories:
 
 ```yaml
@@ -11,7 +11,8 @@ repos:
   - ../web
 ```
 
-Everything else is detected and shown to confirm (`manifest.py show`, `confirm`): stack, role, trust zone, links between
+Everything else is detected and shown to confirm (`manifest.py show`, `confirm`): stack, role, trust zone, `front` (what stands in
+front: `ingress`, `gateway`, `waf`, `mesh`, `network-policy`, `rate-limit`, `tls` or `none`; asked, `confirm --all` skips it), links between
 repositories, tracker. Optional `recipients` — who receives the report. A repository on another branch — a mapping with `repo` and `ref`:
 
 ```yaml
@@ -21,12 +22,17 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
 
 - `manifest.py init <ws>` — the wizard; `add-repo`, `edit`, `confirm` — edits; `check` — validation.
 - `audit.py pin|scan|map|merge|delta|status <ws>` — the phases done by script; the run — `<ws>/docs/tasks/system-audit-<date>/`.
+  `pin` puts the clones without the user's «yes» into `untrusted_code` of `<ws>/.jdi/settings.json` (`tools/guard/untrusted.py`):
+  `lint.py`, `selfcheck.py` do not run them on this machine; the module's stop `audit-repo-run` (`guard.json`) keeps
+  every agent but Phase 8 `jdi-qa` and the design agent from running the repositories' code.
   `pin --key <run>` again: the phase marks stay while every commit stays; a moved commit drops the later ones. A local
   path in the manifest — only with `pin --allow-local`.
   `pin --lang ru|en` — the run's language (default ru): the agents' briefs, diagrams, task titles, the report.
   `pin --only <dims>` — the dimensions of `/jdi-audit --only` (`brief.md` lists each component's; `design` — web and
   mobile). `map` also writes `map/pd.json` (personal data candidates, `tools/map/pd.py`) and, against the previous run,
   `old-client-broken` rows for the routes client components called and lost (`tools/map/system.py delta`).
+- `audit.py allow <ws> ID…` — the user's «yes» to run these repositories here (Phase 1a/4): their clones leave
+  `untrusted_code` (`coverage --run` does the same); the «yes» is kept in `state.json` over a repin.
 - `audit.py tasks <ws>` — a task draft from the open findings: `tasks.md` by stack with quick fixes, `tasks.csv` for the
   Jira CSV import (Summary, Description, Priority, Labels — the tag, Labels — the axis, Component), `tasks.json` — effort
   S/M/L, filled by the coordinator, stays on a rerun; `ai/` — the same tasks as blocks for an agent in the component's
@@ -39,9 +45,9 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   decision on tasks (the team's answer, `/jdi-audit respond`): exceptions per finding into `<ws>/.jdi/suppressions.json`,
   applied to the run's `findings.jsonl` at once, kept for the next runs; then `tasks`, `report` (after `clean` —
   the components' role, stack and tests fact kept in `state.json`, the owner — from the last `tasks.json`).
-- `audit.py report <ws> [--html-only] [--lang ru|en] [--draft]` — `report/report.pdf` of the run by `tools/report`,
-  «confidential», by slot `docs.guides` `doc-report`. The coordinator's `summary.json` is required (schema —
-  `skills/jdi-audit/SKILL.md`, Phase 10): a field missing — exit 1 naming it; `--draft` — a report stamped «Черновик».
+- `audit.py report <ws> [--html-only] [--lang ru|en] [--draft]` — `report/report.pdf` of the run by `modules/pdf`,
+  «confidential», by slot `audit.assessment`. The coordinator's `summary.json` is required (schema —
+  `modules/audit/skills/jdi-audit/SKILL.md`, Phase 10): a field missing — exit 1 naming it; `--draft` — a report stamped «Черновик».
   The main part: the system's tiles (each with what it counts), about the system, the verdict, the components, the summary by direction (the result counted from the
   findings and facts), strengths, system risks, between services (`cross/*.md` link verdicts and invariants), the plan
   by actions, scope and limits, open questions, the tile of the findings by bucket; the findings in three blocks by

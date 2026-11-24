@@ -106,7 +106,7 @@ In a fix (`/jdi-fix`, review fixes): a «not confirmed» [SECURITY] finding — 
 ### E — Report
 
 Format — as "Report" / "Persistence" in `review.md` (table "🔴 Security" with column "Confirmation" — status from D1, "Summary by category"), but with file type
-`security-audit`: `review_result/{datetime}_security-audit.md`; in a system audit — `<id>/security.md` of the run with the last column «Fix» (`system-audit.md`, «Findings»). If the user asks for a table/Excel —
+`security-audit`: `review_result/{datetime}_security-audit.md`; in a system audit — `<id>/security.md` of the run with the last column «Fix» (the audit direction, «Findings»). If the user asks for a table/Excel —
 use the `xlsx` skill, columns # / Area / Problem / Description / Code location / Priority / Fix,
 rows sorted by priority, plus column Confirmation.
 

@@ -29,7 +29,12 @@
                                          address variable of an external or unresolved call; with `call` — the same
                                          method and path by segments): no such edge — a dashed arrow «not in the map»,
                                          named on stderr; a step from outside the map into a repository is not checked;
-                                         from outside to outside — not confirmed
+                                         from outside to outside — not confirmed; a step to an actor of the
+                                         context — not checked; to an external of the context — by its id or its
+                                         `vars`; from a repository to a target known nowhere (not in the map, the
+                                         context or the manifest's repositories: a barrier, a camera, a partner's
+                                         hardware) — an actor, a solid arrow «external device», not an error, named on
+                                         stderr «external device (known nowhere): …» (a typo shows there)
   c4.py deployment <folder> [<folder> …]
                                        — deployment: docker-compose, Kubernetes manifests and Helm charts of the folders
                                          read statically (`deploy.py`): a node per compose file, chart and namespace,
@@ -77,7 +82,7 @@ TEXT = {
            "frontend": "веб-клиент", "mobile": "мобильное приложение", "outside": "вне карты системы",
            "routes": "маршрутов: {n}", "no_map": "нет карты", "users_of": "Пользователи {id}", "uses": "использует",
            "no_auth": "без авторизации", "no_cred": "без учётных данных", "auth_unknown": "авторизация ?",
-           "query": "токен в запросе", "of": "\u00a0({n}\u00a0из\u00a0{m})", "header": "заголовок", "unconfirmed": "нет в карте",
+           "query": "токен в запросе", "of": "\u00a0({n}\u00a0из\u00a0{m})", "header": "заголовок", "unconfirmed": "нет в карте", "device": "внешнее устройство",
            "not_mapped": "вызовы не прочитаны", "context": "{name} — контекст", "containers": "{name} — контейнеры", "ext_part": "внешние системы",
            "components": "{name} — компоненты", "deployment": "Развёртывание", "scenario": "Сценарий",
            "more_modules": " (+{n} модулей не показано)", "more_elements": " (+{n} элементов не показано)"},
@@ -85,7 +90,7 @@ TEXT = {
            "frontend": "web client", "mobile": "mobile app", "outside": "outside the system map",
            "routes": "routes {n}", "no_map": "no map", "users_of": "users of {id}", "uses": "uses",
            "no_auth": "no auth", "no_cred": "no credentials", "auth_unknown": "auth ?", "query": "token in query", "of": "\u00a0({n}\u00a0of\u00a0{m})",
-           "header": "header", "unconfirmed": "not in the map", "not_mapped": "calls not read",
+           "header": "header", "unconfirmed": "not in the map", "device": "external device", "not_mapped": "calls not read",
            "context": "{name} — context", "containers": "{name} — containers", "ext_part": "external systems", "components": "{name} — components",
            "deployment": "Deployment", "scenario": "Scenario", "more_modules": " (+{n} modules not shown)",
            "more_elements": " (+{n} elements not shown)"},
@@ -148,12 +153,29 @@ def load_context(path: str | None) -> dict | None:
     return out
 
 
+def slot_file(slot: str) -> Path | None:
+    """The file of a file slot of whichever module of this copy fills it (`core/modules.md`, «Core reference to a
+    module» — by slot, not by path), or None."""
+    root = Path(__file__).resolve().parents[2]
+    for mj in sorted((root / "modules").glob("*/module.json")):
+        try:
+            v = (json.loads(mj.read_text(encoding="utf-8")).get("slots") or {}).get(slot)
+        except (OSError, ValueError):
+            continue
+        if isinstance(v, str) and (mj.parent / v).is_file():
+            return mj.parent / v
+    return None
+
+
 def roles_of(system: dict, manifest: str | None) -> tuple[str, dict, list]:
     """(the system name — the manifest's `system`, else None; {repository id: role}: the manifest's confirmed role
-    (`tools/audit/manifest.py`), else the detection in the node's folder; every repository id — the manifest's, then the
-    map's)."""
+    (the audit direction's manifest reader), else the detection in the node's folder; every repository id — the
+    manifest's, then the map's); no audit module in this copy — no roles, the ids of the map."""
     import importlib.util  # noqa: PLC0415
-    spec = importlib.util.spec_from_file_location("audit_manifest", Path(__file__).resolve().parents[1] / "audit" / "manifest.py")
+    reader = slot_file("audit.manifest")
+    if reader is None:
+        return None, {}, [n["id"] for n in system.get("nodes", [])]
+    spec = importlib.util.spec_from_file_location("audit_manifest", reader)
     mf = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mf)
     conf, name, ids = {}, None, []
@@ -376,16 +398,17 @@ def c2(system: dict, title: str, name: str | None = None, roles: dict | None = N
 
 # ---------- scenario ----------
 
-def step_edges(system: dict, step: dict) -> list[dict]:
+def step_edges(system: dict, step: dict, bases: set | None = None) -> list[dict]:
     """The map's calls a scenario step stands for: the same caller and target (a repository; an external or unresolved
     call — by its address variable; a step to an external with `call` — also a call whose address is not resolved),
     with `call` — the same method and path by segments (the call's path or the route
-    it hits, a gateway prefix dropped)."""
+    it hits, a gateway prefix dropped); `bases` — more address variables of the target (a context external's `vars`)."""
     import system as sysmap  # noqa: PLC0415 — the path rules of the system map, one source
     frm, to = step.get("from"), step.get("to")
+    by = {to, *(bases or ())}
     cands = [e for e in system.get("edges", []) if e["from"] == frm and (e["to"] == to or (e["to"] == "external"
-                                                                                            and e.get("base") == to))]
-    cands += [u for u in system.get("unresolved", []) if u["from"] == frm and u.get("base") and u["base"] == to]
+                                                                                            and e.get("base") in by))]
+    cands += [u for u in system.get("unresolved", []) if u["from"] == frm and u.get("base") and u["base"] in by]
     call = str(step.get("call") or "").split()
     if len(call) == 2 and to not in {n["id"] for n in system.get("nodes", [])}:  # an external: a call its address unknown
         cands += [u for u in system.get("unresolved", []) if u["from"] == frm and not u.get("base")]
@@ -398,30 +421,44 @@ def step_edges(system: dict, step: dict) -> list[dict]:
 
 
 def dynamic(system: dict, scenario: dict, title: str, ctx: dict | None = None,
-            t: dict | None = None) -> tuple[list[str], list[str]]:
-    """(the sequenceDiagram lines, the steps not confirmed by the map — «N. from → to: what»)."""
+            t: dict | None = None, components: list | None = None,
+            devices: list | None = None) -> tuple[list[str], list[str]]:
+    """(the sequenceDiagram lines, the steps not confirmed by the map — «N. from → to: what»); `components` — every
+    repository of the system (a repository without a map is not a node, yet never an external device); a target
+    known nowhere — not in the map, the context or `components` — an external device, its step into `devices`
+    (a typo shows there); a step to a context actor — not checked (the map has no edges to people)."""
     _, _, _, ctx, t = defaults(system, None, None, None, ctx, t)
     ident = Ids()
     ids = {n["id"] for n in system.get("nodes", [])}
     names = {str(x["id"]): x.get("name") or x["id"] for x in [*ctx["actors"], *ctx["externals"]]}
     actors = {str(x["id"]) for x in ctx["actors"]}
     steps = [s for s in scenario.get("steps") or [] if isinstance(s, dict) and s.get("from") and s.get("to")]
+    known = {str(e["base"]) for e in [*system.get("edges", []), *system.get("unresolved", [])] if e.get("base")}
+    var_of = {str(x["id"]): {str(v) for v in x.get("vars") or []} for x in ctx["externals"]}
+    known |= {str(x["id"]) for x in ctx["externals"]}  # a context external without a call — a missing edge, not a device
+    own = {str(x) for x in components or []}
     lines = [*frontmatter(title), "sequenceDiagram", "  autonumber"]
     seen, msgs, bad = set(), [], []
     for n, s in enumerate(steps, 1):
         frm, to = str(s["from"]), str(s["to"])
+        checked = (frm in ids or to not in ids) and to not in actors  # from outside, to a person — no edge to check
+        ok = not checked or (frm in ids and bool(step_edges(system, {**s, "from": frm, "to": to}, var_of.get(to))))
+        device = not ok and frm in ids and to not in ids | known | own  # a target the map does not know: a C1 actor
         for nm, first_from in ((frm, True), (to, False)):
             if nm in seen:
                 continue
             seen.add(nm)
-            is_actor = nm in actors or (not ctx["actors"] and first_from and n == 1 and nm not in ids)
+            is_actor = nm in actors or (not ctx["actors"] and first_from and n == 1 and nm not in ids) \
+                or (device and nm == to)
             lines.append(f'  {"actor" if is_actor else "participant"} {ident("p", nm)} as {wrap(names.get(nm, nm), 99)}')
-        checked = frm in ids or to not in ids  # from outside into a repository — the map has no such edge to check
-        ok = not checked or (frm in ids and bool(step_edges(system, {**s, "from": frm, "to": to})))
         call = str(s.get("call") or "")
-        if not ok:
+        if device and devices is not None:
+            devices.append(f"{n}. {frm} → {to}")
+        if not ok and not device:
             bad.append(f"{n}. {frm} → {to}: {s.get('what', '')}" + (f" ({call})" if call else ""))
-        tail = " · ".join(x for x in (quote(call).replace(";", ","), "" if ok else t["unconfirmed"]) if x)
+        mark = t["device"] if device else "" if ok else t["unconfirmed"]
+        ok = ok or device
+        tail = " · ".join(x for x in (quote(call).replace(";", ","), mark) if x)
         text = "<br/>".join(x for x in (wrap(s.get("what", ""), WRAP_STEP), tail) if x)
         msgs.append(f'  {ident("p", frm)}{"->>" if ok else "-->>"}{ident("p", to)}: {text or " "}')
         if s.get("note"):
@@ -537,7 +574,11 @@ def main() -> int:
             if not any(isinstance(s, dict) and s.get("from") and s.get("to") for s in scenario.get("steps") or []):
                 print(f"scenario {a.more[0]}: no steps with from and to", file=sys.stderr)
                 return 2
-            lines, bad = dynamic(system, scenario, a.title or str(scenario.get("title") or t["scenario"]), ctx, t)
+            devices: list[str] = []
+            lines, bad = dynamic(system, scenario, a.title or str(scenario.get("title") or t["scenario"]), ctx, t,
+                                 roles_of(system, a.manifest)[2], devices)
+            if devices:  # not an error: a typo in a repository id shows here
+                print("external device (known nowhere): " + "; ".join(devices[:MAX_COMPONENTS]), file=sys.stderr)
             if bad:
                 print(f"{UNCONFIRMED}: " + "; ".join(bad[:MAX_COMPONENTS]), file=sys.stderr)
                 code = 3

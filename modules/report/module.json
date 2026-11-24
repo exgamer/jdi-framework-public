@@ -1,0 +1,29 @@
+{
+  "name": "report",
+  "version": "0.1.0",
+  "contract": "0.21",
+  "kind": "tool",
+  "title": "Reports",
+  "description": "The base of any report for people: layers (main part, body, appendices), the main part's order, numbers, the traffic light, language and limits, the result as a spec built by pdf; report kinds (assessment with findings, analysis, periodic) add their parts on top",
+  "requires": [
+    "pdf"
+  ],
+  "detect": [],
+  "declares": {
+    "report.base": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "the base of any report: layers, the main part in order, numbers, the traffic light, language and limits, the result (a spec for `pdf.render`, Markdown of it); a report kind's form builds on it",
+      "missing": "above: the kind's own form only"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "report.base": "base.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

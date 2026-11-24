@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System audit phases done by script (`approaches/process/system-audit.md`); the agent phases — `/jdi-audit`.
+"""System audit phases done by script (`modules/audit/system-audit.md`); the agent phases — `/jdi-audit`.
 
 A run — `<ws>/docs/tasks/system-audit-<YYYY-MM-DD>[-N]/` (a task folder: resume, journal and session tools work on it;
 a second run of the day — the next `-N`); the repositories are the audit's own clones `<ws>/repos/<id>` — nothing is
@@ -23,7 +23,8 @@ from files.
         unless `--allow-local` (a local copy is not the state on the server, `core/principles.md#checked-state`);
         `--lang` — the run's language (default ru, kept for a pin of the same run): `brief.md`, `merge`'s Latin
         warning, the C4 labels, task titles, the report's default; no repository pinned on a new run (a server down) —
-        exit 1 and no run folder left
+        exit 1 and no run folder left; every clone — into `untrusted_code` of `<ws>/.jdi/settings.json`
+        (`tools/guard/untrusted.py`: `lint.py`, `selfcheck.py` do not run it on this machine)
       — then the scanners' programs (`write_tools`, also `audit.py tools`)
   audit.py tools <ws> [--key KEY] [--declined NAME,NAME]
       — the programs `scan` runs for these clones (`scan_tools`: trivy, semgrep, each clone's slot `deps.audit` and
@@ -43,7 +44,7 @@ from files.
         machine's composer and keys, private git packages), `tools/deps/licenses.py --json` (`dependency-license-copyleft`, slot
         `deps.licenses`), once over all clones `scan.py --cross` (code duplicated between repositories →
         `scan/cross-hints.jsonl` for the Phase 7 agents),
-        `tools/audit/hotspots.py --rev <pinned commit> --json` (`code-hotspot`, `single-owner-module`), and when installed trivy and
+        `modules/audit/hotspots.py --rev <pinned commit> --json` (`code-hotspot`, `single-owner-module`), and when installed trivy and
         semgrep (`scanners.py`; their downloads — trivy's vulnerability database, semgrep's rules — only with
         `--scanners-network`, the permission of the first question after pin; without it trivy — offline on a cached
         database, semgrep — not run) per clone → `scan/findings.jsonl` (file `<id>/<path>`, id re-keyed by
@@ -56,10 +57,15 @@ from files.
         none drawn — a line in `map/not-mapped.txt`) with the checked commits; personal data candidates →
         `map/pd.json` (`tools/map/pd.py system`); against the previous run with `map/system.json` — the routes old
         clients still call (`system.py delta`, `old-client-broken`) → `map/findings.jsonl`; prints the system summary
+  audit.py allow <ws> ID … [--key KEY]
+      — the user's Phase 1a or 4 «yes» to run these repositories' code on this machine: their clones leave
+        `untrusted_code` of `<ws>/.jdi/settings.json` (`tools/guard/untrusted.py`), `lint.py`, `selfcheck.py` and
+        Phase 8 `jdi-qa` may run them; an unknown id — exit 2
   audit.py coverage <ws> [--key KEY] [--run ID …] [--docker ID …] [--host-keys ID …] [--elsewhere ID=ENV …]
       — Phase 8, on this machine: slot `test.coverage` (the framework modules of the clone by detection plus the role's
         direction and the organization, as `brief.md`; none of the repository's own modules) in each clone named by
-        `--run` — the repositories the user let run code here in Phase 4; `--docker` — allowed only in a container:
+        `--run` — the repositories the user let run code here in Phase 4 (their clones leave `untrusted_code`);
+        `--docker` — allowed only in a container:
         slot `test.coverage.docker` instead (the command runs the tests in Docker: dependencies without the
         repository's code, tests without network on a read-only clone; PHP `vendor/` — written into the clone);
         `--run` of a repository whose modules have only that slot — the same; `--host-keys` — with `--docker` or `--run`,
@@ -71,7 +77,9 @@ from files.
   audit.py merge <ws> [--key KEY]
       — all findings of the run in one schema: `scan/`, `map/`, `cross/` (`findings.jsonl`; a row without `id` gets it,
         `tools/findings`) and the finding tables of the components' reports `<id>/review.md`, `<id>/security.md`,
-        `<id>/design.md` (its rows — `dimension: design`)
+        `<id>/design.md` (its rows — `dimension: design`), the finding tables of the Phase 7 reports `cross/<group>.md`
+        (a header with a tag and description column; file `<id>/<path>`, a column «Invariant» — `invariant`; the other
+        tables skipped)
         (`approaches/process/review.md`, «Persistence»: columns by the header names — English or Russian (COLUMNS), a
         header without a tag or description column over finding rows — a WARNING; the level — a «Level» column or the
         section, the file into `<id>/<path>`, an optional column «Fix» — `fix`; a finding row not read — a WARNING line); a `cross/` row keeps its `fix` and `invariant`; the
@@ -112,8 +120,8 @@ from files.
         when `outside_owners`; applied to the run's `findings.jsonl` at once (after `clean` too) and kept for the next
         runs (the finding's id); then `tasks`, `report` again
   audit.py report <ws> [--key KEY] [--html-only] [--lang ru|en] [--draft]   (--lang — default the run's)
-      — the report of the run by slot `docs.guides` `doc-report` → `report/spec.json`, then `tools/report/report.py
-        build` → `report/report.html`, `report/report.pdf`; exit — report.py's (2 — HTML only). The coordinator's
+      — the report of the run by slot `audit.assessment` → `report/spec.json`, then `modules/pdf/pdf.py
+        build` → `report/report.html`, `report/report.pdf`; exit — pdf.py's (2 — HTML only). The coordinator's
         `summary.json` (`/jdi-audit` Phase 10) is required: a field missing — exit 1 naming each (`summary_gaps`);
         `--draft` — built anyway, stamped «Черновик», the phase not marked. Header — the «confidential» stamp and
         `recipients` of the manifest. (1) the main part (`main_blocks`): the card (the system's tiles, the findings by
@@ -164,6 +172,7 @@ sys.path.insert(0, str(DF / "tools" / "findings"))
 from findings import LEVELS, OWNERS, STATUSES, apply, code_line, delta, finding_id, suppress, suppressions  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "guard"))
 from leaks import TEST_PATH as TEST_FILE, redact  # noqa: E402
+from untrusted import mark as trust, settings  # noqa: E402
 _spec = importlib.util.spec_from_file_location("deps_origin", DF / "tools" / "deps" / "origin.py")  # by the path: the
 _origin = importlib.util.module_from_spec(_spec)  # name «origin» is taken by a proof next to an importer, deps/ has audit.py
 _spec.loader.exec_module(_origin)
@@ -339,7 +348,7 @@ DELIVERY_DIRS = (".github/workflows", "helm", "charts", "k8s", "kubernetes", "de
 FEATURES = (("payments", re.compile(r"(?i)pay(?!load)|billing|invoice|refund|wallet|(?<!load)balance|tariff|checkout|acquir|fiscal")),
             ("async", re.compile(r"(?i)consumer|outbox|kafka|rabbit|amqp|nats|sqs\b")))  # not «job», «cache»: every framework has them
 SKIP_PARTS = ("vendor", "node_modules", ".git")
-# the report's limits — the one place (`maintain/tools/check/limits.json`; slot `docs.guides` `doc-report`, «#limits»)
+# the report's limits — the one place (`maintain/tools/check/limits.json`; slot `audit.assessment`, «#limits»)
 LIMITS = {"about": 60, "purpose": 12, "scenario": 15, "what": 20, "fix": 12, "verdict": 30, "risk": 20, "consequence": 15, "conclusion": 20, "action": 12,
           "task": 12, "reason": 12, "text": 3}  # words (`text` — sentences)
 PAGES = {"main": (6, 8), "evidence": (3, 5)}  # pages of the main part and of the evidence appendix
@@ -351,7 +360,7 @@ COMMON_BRIEF = ("Every agent of Phases 6–7: the findings tables — as `approa
                 f"one sentence of up to {LIMITS['what']} words, what is wrong and what it leads to; Fix — up to "
                 f"{LIMITS['fix']} words; a fix that changes a contract with a side outside the audit (an API not in "
                 "the manifest) — Fix says what that side must confirm and the fallback on this side; code and paths "
-                "only in File and Line, one path per row (the limits — slot `docs.guides` `doc-report`, «#limits»). The "
+                "only in File and Line, one path per row (the limits — slot `audit.assessment`, «#limits»). The "
                 f"report ends with the line «Вывод по направлению: <up to {LIMITS['conclusion']} words>» (an English "
                 "report — «Direction "
                 "conclusion: …»). Phase 7 — in each `cross/<group>.md` the tables `## Links` (`| # | From → to | Channel | "
@@ -363,7 +372,12 @@ COMMON_BRIEF = ("Every agent of Phases 6–7: the findings tables — as `approa
                 "workspace — the clones and `{DF}`: a dependency not installed in the clone — «not read: dependency not "
                 "installed», never another project of this machine. Env files with values are closed to reading by the "
                 "secret read deny: templates (`.env.example`) and `scan/findings.jsonl` (secrets masked) only; a test env "
-                "file — «not checked: secret read deny».")
+                "file — «not checked: secret read deny». No agent of Phases 6–7 runs a repository's code — tests, "
+                "builds, analyzers, package managers, `lint.py`/`selfcheck.py`, `docker exec/run`, here or in a "
+                "container (stop `audit-repo-run`; the clones are in `untrusted_code`), except the design agent's "
+                "running app of `assess live` on the user's «yes»: a claim that needs a run — «not checked: needs a "
+                "run» in the report, Phase 8 confirms it. A finding that depends on who reaches the component over the "
+                "network — against its `front` line below (`{DF}/approaches/process/security.md#front`).")
 
 
 def delivery_files(clone: Path) -> list[str]:
@@ -390,16 +404,25 @@ def features(clone: Path) -> list[str]:
     return keys
 
 
-def slot_file(slot: str, key: str) -> str:
-    """`{DF}/…` path of a slot key of whichever module declares it (`docs.guides` `doc-report` — the report form), or ''."""
+def slot_file(slot: str, key: str = "") -> str:
+    """`{DF}/…` path of a file slot (or a key of a slot of keys) of whichever module fills it (`audit.assessment` — the
+    report form, `report.base` — its base), or ''."""
     for mj in sorted((DF / "modules").glob("*/module.json")):
         try:
             v = (json.loads(mj.read_text(encoding="utf-8")).get("slots") or {}).get(slot)
         except (OSError, ValueError):
             continue
-        if isinstance(v, dict) and isinstance(v.get(key), str):
-            return "{DF}/" + (mj.parent / v[key].split("#")[0]).relative_to(DF).as_posix()
+        v = v.get(key) if isinstance(v, dict) and key else v
+        if isinstance(v, str):
+            return "{DF}/" + (mj.parent / v.split("#")[0]).relative_to(DF).as_posix()
     return ""
+
+
+def front_brief(front) -> str:
+    """The brief's line of what stands in front of a component (manifest `front`, confirmed in Phase 1a)."""
+    if front is None:
+        return "front: unknown — `{DF}/approaches/process/security.md#front`: a question, not a finding"
+    return f"front: {mf.front_text(front)} (confirmed)"
 
 
 def write_brief(ws: Path, run: Path, state: dict) -> None:
@@ -413,7 +436,8 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
              + (f" (`--only {','.join(only)}`)" if only else ""), "",
              f"Report language: {state.get('lang', 'ru')} — every text an agent writes for the report (`pin --lang`).", "",
              COMMON_BRIEF, "",
-             f"The report form (slot `docs.guides` `doc-report`) — `{slot_file('docs.guides', 'doc-report') or 'no module declares it'}`.", ""]
+             f"The report form (slot `audit.assessment`) — `{slot_file('audit.assessment') or 'no module fills it'}`, on its "
+             f"base (slot `report.base`) — `{slot_file('report.base') or 'no module fills it'}`.", ""]
     comps = components(ws, state)
     for r in pinned(state):
         clone = ws / r["path"]
@@ -427,7 +451,7 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
                            capture_output=True, text=True, timeout=TIMEOUT)
         dims = dimensions(comps.get(r["id"], {}).get("role"), only)
         lines += [f"## {r['id']} — `{r['path']}` @ {r['commit'][:12]}", "",
-                  f"Dimensions: {', '.join(dims) or 'none — cut by --only'}", ""]
+                  f"Dimensions: {', '.join(dims) or 'none — cut by --only'}", "", front_brief(conf.get("front")), ""]
         if "design" in dims:
             lines += ["- " + DESIGN_BRIEF.format(key=state["key"], id=r["id"]), ""]
         if role not in mf.CLIENT_ROLES and any(d in dims for d in ("quality", "performance")):
@@ -505,6 +529,13 @@ def cmd_pin(ws: Path, a) -> int:
     elif old.get("phases"):
         out.append("- commits moved — marks of the later phases dropped, they run again on the new commits")
     write_brief(ws, run, state)
+    # clones are not run on this machine until the user's «yes» (`allow`, `coverage --run`): lint.py, selfcheck.py
+    # refuse; the user's «yes» of this run (`state.json` `allowed`) stays over a repin
+    if old.get("allowed"):
+        state["allowed"] = old["allowed"]
+    yes = set(state.get("allowed", []))
+    if trust(ws, add=[r["path"] for r in state["repos"] if r["id"] not in yes]) is None:
+        out.append(f"- {settings.path(ws)} is broken — untrusted_code not written: fix the file and pin again")
     save_state(run, state, "pin")
     print(f"pinned {len(state['repos']) - bad} of {len(state['repos'])} — {run / 'state.json'}")
     print("\n".join(bounded(out, str(run / "state.json"))))
@@ -770,7 +801,7 @@ def cmd_scan(ws: Path, a) -> int:
                         *(["--network"] if a.scanners_network else []), *(["--host-keys"] if r["id"] in host else [])], "module scanners", r["id"], notes, own,
                        scan_timeout())
         lic = scanner([str(DF / "tools/deps/licenses.py"), clone, "--json"], "licenses", r["id"], notes, own)
-        hot = scanner([str(DF / "tools/audit/hotspots.py"), clone, "--rev", r["commit"], "--json"], "git hot spots",
+        hot = scanner([str(DF / "modules/audit/hotspots.py"), clone, "--rev", r["commit"], "--json"], "git hot spots",
                       r["id"], notes, own)
         found += rekey(leaks + deps + ext + old + eol + mods + lic + hot, r)
         hints += hint + [{**x, "component": r["id"], "file": f"{r['id']}/{x['file']}" if x.get("file") else r["id"],
@@ -959,8 +990,9 @@ def coverage_commands(ws: Path, r: dict, slot: str = "test.coverage") -> list[st
 
 def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False) -> dict:
     """Slot `test.coverage` (`coverage_commands`) run in the clone through `selfcheck.py run` (the machine slot, `nice`,
-    the workers capped — a wide test run); `docker` — slot `test.coverage.docker` instead (the command starts its
-    containers, capped to `DF_CPUS`; also when running here is allowed and the modules have only that slot), `host` —
+    the workers capped — a wide test run); `docker` — slot `test.coverage.docker` instead, under `nice` without
+    `selfcheck.py` (it refuses a clone of `untrusted_code`; the command starts its containers, capped to `DF_CPUS`; also
+    when running here is allowed and the modules have only that slot), `host` —
     with `--host-deps`: each command's last line — the total percent;
     {"status": "ok", "percent": [..]} or {"status": "not run", "reason"}."""
     sys.path.insert(0, str(DF / "tools" / "deps"))
@@ -979,8 +1011,12 @@ def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False) -> 
     for c in cmds:
         try:
             c = f"{c.split('  #')[0].rstrip()} --host-deps" if docker and host else c
-            code, out, err = run_cmd([sys.executable, str(DF / "tools/selfcheck/selfcheck.py"), "run", "--project",
-                                      str(clone), "--", c], clone, TIMEOUT)  # a machine slot, nice, DF_CPUS
+            if docker:  # the command starts its own containers, capped to DF_CPUS; the clone stays off-limits on the host
+                cpus = os.environ.get("DF_CPUS") or str(max(1, (os.cpu_count() or 4) // 4))  # as selfcheck.py `cpus`
+                code, out, err = run_cmd(["env", f"DF_CPUS={cpus}", "nice", "-n", "10", "sh", "-c", c], clone, TIMEOUT)
+            else:
+                code, out, err = run_cmd([sys.executable, str(DF / "tools/selfcheck/selfcheck.py"), "run", "--project",
+                                          str(clone), "--", c], clone, TIMEOUT)  # a machine slot, nice, DF_CPUS
         except (OSError, subprocess.SubprocessError) as e:
             why.append(f"{c.split()[0]}: {e}")
             continue
@@ -997,6 +1033,30 @@ def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False) -> 
     return {"status": "not run", "reason": "; ".join(why)}
 
 
+def remember_yes(run: Path, state: dict, ids) -> None:
+    """The user's «yes» to run these repositories here — into `state.json` `allowed`: a repin keeps them off the list."""
+    state["allowed"] = sorted(set(state.get("allowed", [])) | set(ids))
+    (run / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def cmd_allow(ws: Path, a) -> int:
+    """The user's «yes» to run these repositories' code on this machine (Phase 1a or 4): their clones leave
+    `untrusted_code` — `lint.py`, `selfcheck.py` and Phase 8 `jdi-qa` may run them."""
+    state = load_state(run_dir(ws, a.key))
+    known = {r["id"]: r["path"] for r in state["repos"]}
+    unknown = sorted(set(a.ids) - set(known))
+    if unknown:
+        print(f"allow: not a pinned repository — {', '.join(unknown)} (pinned: {', '.join(known)})", file=sys.stderr)
+        return 2
+    now = trust(ws, remove=[known[x] for x in a.ids])
+    if now is None:
+        print(f"allow: {settings.path(ws)} is broken — nothing changed", file=sys.stderr)
+        return 1
+    remember_yes(run_dir(ws, a.key), state, a.ids)
+    print(f"allowed here: {', '.join(a.ids)}; untrusted_code: {', '.join(now) or '—'}")
+    return 0
+
+
 def cmd_coverage(ws: Path, a) -> int:
     """Phase 8: coverage of the repositories the user let run code (`--run ID …`); the rest — «not run» with the reason."""
     run = run_dir(ws, a.key)
@@ -1010,6 +1070,11 @@ def cmd_coverage(ws: Path, a) -> int:
         return 2
     for x in sorted(host - boxed - allowed):
         print(f"coverage: --host-keys {x} — only with --docker {x} or --run {x}, ignored", file=sys.stderr)
+    # the user's «yes» to run a repository here takes its clone off `untrusted_code` (tools/guard/untrusted.py)
+    if trust(ws, remove=[r["path"] for r in pinned(state) if r["id"] in allowed]) is None:
+        print(f"coverage: {settings.path(ws)} is broken — untrusted_code not changed", file=sys.stderr)
+    elif allowed:
+        remember_yes(run, state, allowed)
     res, out = {}, []
     for r in pinned(state):
         if r["id"] in boxed:
@@ -1067,28 +1132,36 @@ COLUMNS = {"file": ("file", "where", "location", "файл", "где", "мест
            "tag": ("tag", "category", "vulnerability", "тег", "категория", "уязвимость"),
            "what": ("description", "what is wrong", "описание", "что не так"),
            "level": ("level", "severity", "уровень"), "fix": ("fix", "how to fix", "исправление", "как исправить"),
-           "confirmation": ("confirmation", "подтверждение")}  # header names, English and Russian (a cell's start)
+           "confirmation": ("confirmation", "подтверждение"),
+           "invariant": ("invariant", "инвариант")}  # header names, English and Russian (a cell's start)
 NEEDED = ("tag", "what")  # a header without them — its rows not read: a WARNING
 ORDER = {"file": 1, "line": 2, "tag": 3, "what": 4, "confirmation": 5}  # no header: `| R<n> | file | line | tag | description |`
 LEVEL_CELL = re.compile(r"\[?(SECURITY|ERROR|WARNING|INFO)\b", re.I)
 
 
-def report_rows(path: Path, rid: str, notes: list[str] | None = None) -> list[dict]:
+def report_rows(path: Path, rid: str, notes: list[str] | None = None, headed: bool = False) -> list[dict]:
     """Finding rows `| R<n> | … |` (or W<n>, I<n>…) of a component report (`review.md`, `security.md`, `design.md`): columns — by the
     table header names (`#` or `№`, COLUMNS in English or Russian; any order, other columns — skipped), without a
     header — `| R<n> | file | line | tag | description |`; the level — the «Level» cell, else the `##`/`###` heading
     above (Security, Errors, Warnings, Info); the file — into `<id>/<path>` («Where» `path:line` — both). A finding row
     not read (no level, no tag) and a header without a tag or description column over finding rows — a line into
-    `notes`, not dropped silently."""
-    out, level, named, head = [], None, dict(ORDER), None
-    for i, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    `notes`, not dropped silently. `headed` (a Phase 7 report `cross/<group>.md`, rid "" — the file cell is `<id>/<path>`
+    already): a header — any first column over a separator line; rows under a header with the tag and description
+    columns; a header without file, line and level columns (the tables `## Links`, `## Invariants`, «Aspect») — not
+    findings, skipped silently; one with them but no tag or description, and finding rows under a level heading with no
+    header — a line into `notes`; a column «Invariant» — `invariant`."""
+    out, level, named, head = [], None, None if headed else dict(ORDER), None
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for i, raw in enumerate(lines, 1):
         if raw.startswith(("## ", "### ")):
             head = raw.lower()
             level = next((lv for word, lv in SECTIONS if word in head), None)
-            named, head = dict(ORDER), None
+            named, head = None if headed else dict(ORDER), None
             continue
         cells = [c.strip() for c in raw.strip().strip("|").split("|")] if raw.lstrip().startswith("|") else []
-        if cells and cells[0] in ("#", "№"):  # a table header: the columns by name
+        under = i < len(lines) and re.fullmatch(r"\s*\|[\s:|-]+\|\s*", lines[i]) and "-" in lines[i]
+        if cells and (cells[0] in ("#", "№") or (headed and under and not re.fullmatch(r"[A-Z]\d+", cells[0]))):
+            # a table header: the columns by name (a Phase 7 report — any first column over a separator line)
             names = [c.lower().strip("*` ") for c in cells]
             named = {}
             for key, words in COLUMNS.items():
@@ -1096,9 +1169,16 @@ def report_rows(path: Path, rid: str, notes: list[str] | None = None) -> list[di
                 if k is not None:
                     named[key] = k
             miss = [k for k in NEEDED if k not in named]
+            if headed and miss and not {"file", "line", "level"} & set(named):  # Links, Invariants, Aspect — not findings
+                named, miss = None, []
             head = f"{path.name}:{i}: table header «{' | '.join(cells)[:80]}» — no column {', '.join(miss)}" if miss else None
             continue
-        if not cells or not re.fullmatch(r"[A-Z]\d+", cells[0]):  # R1; W1, I1 — numbered by level
+        if cells and named is None and headed and level and re.fullmatch(r"[A-Z]\d+", cells[0]):
+            if head != "said" and notes is not None:  # finding rows under a level heading with no header
+                notes.append(f"{path.name}:{i}: rows «{cells[0]} …» under «{level}» without a table header, not read")
+            head = "said"
+            continue
+        if not cells or named is None or not re.fullmatch(r"[A-Z]\d+", cells[0]):  # R1; W1, I1 — numbered by level
             continue
         if head:  # an unknown header over finding rows: said once, its rows not read
             if head != "said" and notes is not None:
@@ -1111,22 +1191,25 @@ def report_rows(path: Path, rid: str, notes: list[str] | None = None) -> list[di
         quoted = re.match(r"\s*`([^`]+)`", cell("tag"))  # «`tag` (new)» — the quoted name
         tag = quoted.group(1) if quoted else cell("tag").strip("` ")
         if row_level is None or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tag):
-            if notes is not None and (row_level is not None or "level" in named or any(LEVEL_CELL.match(c) for c in cells)):
+            if notes is not None and (headed or row_level is not None or "level" in named
+                                      or any(LEVEL_CELL.match(c) for c in cells)):  # Phase 7: a finding table, always
                 notes.append(f"{path.name}:{i}: {cells[0]} not read — level {row_level or '?'}, tag «{tag[:40]}»")
             continue
         file, line = cell("file").strip("`"), cell("line")
         at = re.fullmatch(r"`?([^`\s:]+):(\d+)\S*`?.*", file) if "line" not in named else None  # «Где» `path:line`
         if at:
             file, line = at.group(1), at.group(2)
-        file = re.sub(rf"^(?:\./)?(?:repos/)?{re.escape(rid)}/", "", file)
+        file = re.sub(rf"^(?:\./)?(?:repos/)?{re.escape(rid) + '/' if rid else ''}", "", file)
         first = re.match(r"\d+", line)  # «106-111», «42 (handler 124)» — the first line
-        row = {"tag": tag, "level": row_level, "file": f"{rid}/{file}" if file and file != "—" else "",
+        row = {"tag": tag, "level": row_level, "file": (f"{rid}/{file}" if rid else file) if file and file != "—" else "",
                "line": int(first.group()) if first else 0, "what": cell("what"), "source": "audit"}
         conf = cell("confirmation")
         if row_level == "[SECURITY]" and conf:
             row["confirmation"] = conf
         if cell("fix") not in ("", "—"):
             row["fix"] = cell("fix")
+        if cell("invariant").strip("` ") not in ("", "—"):
+            row["invariant"] = cell("invariant").strip("` ")
         out.append(row)
     return out
 
@@ -1209,6 +1292,8 @@ def cmd_merge(ws: Path, a) -> int:
     sources += [(f"{rid}/{name}", [{**f, "dimension": "design"} if name == "design.md" else f
                                    for f in report_rows(run / rid / name, rid, unread)])
                 for rid in by_id for name in REPORTS if (run / rid / name).is_file()]
+    sources += [(f"cross/{p.name}", report_rows(p, "", unread, headed=True))  # Phase 7: the agents' finding tables
+                for p in sorted((run / "cross").glob("*.md"))]
     seen, rows, per, at, deps = set(), [], {}, {}, {}
     cat, aligned = sc.tag_level_sets(), []
     for name, found in sources:
@@ -1255,7 +1340,7 @@ def cmd_merge(ws: Path, a) -> int:
     print("\n".join(bounded([f"- {k}: {v}" for k, v in per.items()] + dyn
                              + [f"WARNING: {x} — fix the row or the table header" for x in unread]
                              + [f"WARNING: level by the catalog — {x}" for x in aligned], str(run))))
-    if latin:  # the report is Russian: an agent's row in English reads as a draft (slot `docs.guides` `doc-report`, «Language»)
+    if latin:  # the report is Russian: an agent's row in English reads as a draft (slot `report.base`, «Language»)
         print(f"WARNING: {len(latin)} findings with `what` or `fix` mostly in Latin letters, the report is Russian — "
               + ", ".join(f"{f.get('file', '')}:{f.get('line') or 0}" for f in latin[:5])
               + (", …" if len(latin) > 5 else "") + "; rewrite them in Russian in the source reports, merge again")
@@ -1286,7 +1371,7 @@ def scenarios(run: Path, state: dict) -> list[str]:
     for p in files:
         try:
             d = subprocess.run([sys.executable, str(DF / "tools/c4/c4.py"), "dynamic", str(system), str(p),
-                                *c4_lang(state), *c4_context(run)],
+                                "--manifest", str(ws_of(run) / mf.FILE), *c4_lang(state), *c4_context(run)],
                                capture_output=True, text=True, timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             out.append(f"- scenario {p.stem}: not drawn — over {TIMEOUT} s")
@@ -1511,7 +1596,7 @@ def build_tasks(rows: list[dict], comps: dict, old: dict, ws: Path | None = None
     return tasks
 
 
-BUCKETS = ("urgent", "backlog", "optional")  # the findings' triage — slot `docs.guides` `doc-report`, `#triage`
+BUCKETS = ("urgent", "backlog", "optional")  # the findings' triage — slot `audit.assessment`, `#triage`
 CONFIRMED_TEST = re.compile(r"(?i)^(?:confirmed|подтвержден)")
 
 
@@ -1753,24 +1838,26 @@ def cmd_tasks(ws: Path, a) -> int:
 # ---- report
 
 MERMAID = re.compile(r"```mermaid\n(.*?)```", re.S)
-SUMMARY = "summary.json"  # the coordinator's words — `skills/jdi-audit/SKILL.md`, Phase 10 (its schema)
+SUMMARY = "summary.json"  # the coordinator's words — `modules/audit/skills/jdi-audit/SKILL.md`, Phase 10 (its schema)
 READERS = ("security", "backend", "frontend", "ux", "delivery", "tests", "pd")  # the directions of the findings, in order
 AREA_KEYS = READERS + ("money", "performance", "cross")  # rows of the directions' summary = keys of `summary.json` `areas`
 LIGHTS = ("red", "yellow", "green", "none")
+LIGHT_COLOURS = {"red": "red", "yellow": "yellow", "green": "green", "none": "grey"}  # the spec's «badges» `light`
 RISK_LEVELS = ("critical", "high", "medium", "low")
 BLOCK_DIRS = READERS + ("cross",)  # the direction sections of each bucket's block, in order
 EXTRAS = ("ux", "tests", "pd")  # the directions with an appendix of what is not findings
 TASK_BUCKETS = ("urgent", "backlog")  # the tasks appendix; the optional ones — tasks.csv
 DIM_OF = {"security": "security", "tests": "tests", "performance": "performance", "ux": "design", "cross": "contracts",
           "money": "contracts"}  # an area cut by `--only` without this dimension
+CATALOG_NAMES = DF / "tools" / "findings" / "tag-names.json"  # the names of the core catalogs
 SECRET_TAGS = re.compile(r"^(?:hardcoded-secret|secret-[a-z-]+)$")
 
 
 def tag_names() -> dict:
-    """The report names of tags by language: `tools/audit/tag-names.json` plus `modules/*/tag-names.json` of the
+    """The report names of tags by language: `tools/findings/tag-names.json` plus `modules/*/tag-names.json` of the
     installed modules (a module's own tags — next to its `review-tags.md`)."""
     out: dict = {}
-    for p in [Path(__file__).resolve().parent / "tag-names.json", *sorted((DF / "modules").glob("*/tag-names.json"))]:
+    for p in [CATALOG_NAMES, *sorted((DF / "modules").glob("*/tag-names.json"))]:
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -2700,7 +2787,7 @@ def area_reason(x, k: str) -> str:
 
 
 def problem_key(f: dict) -> tuple:
-    """One problem of the report's numbers (slot `docs.guides` `doc-report`, «#numbers»): a vulnerable dependency —
+    """One problem of the report's numbers (slot `audit.assessment`, «#numbers»): a vulnerable dependency —
     its component and package (each advisory is a row); a scanner's row — its tag and file (several scanners, several
     lines); an agent's row — itself."""
     if f.get("tag") == "dependency-risk" and dep_of(f)[1]:
@@ -2855,7 +2942,7 @@ def plan_rows(x) -> list[list]:
 
 
 def about_blocks(x) -> list:
-    """«About the system» (slot `docs.guides` `doc-report`, «The main part», item 2): what it is and for whom
+    """«About the system» (slot `audit.assessment`, «The main part», item 2): what it is and for whom
     (`summary.json` `about.what`), the components — purpose (`components.<id>.purpose`), the manifest's role and stack,
     what it does (`about.scenarios`), the users and external systems of `cross/context.json` (Phase 7; none — a line
     why)."""
@@ -2887,7 +2974,7 @@ def about_blocks(x) -> list:
 
 
 def main_blocks(x) -> list:
-    """The main part for management (slot `docs.guides` `doc-report`, «The main part»): the card with the system's tiles,
+    """The main part for management (slot `audit.assessment`, «The main part»): the card with the system's tiles,
     about the system, the verdict, the overall state, the components, the summary by direction, the strengths, the system risks, between
     services, the plan, the cost of inaction, scope and limits, the open questions."""
     t, summ, comps = x.t, x.summ, x.comps
@@ -2998,7 +3085,7 @@ def places(fs: list[dict], t: dict) -> str:
 
 def own_text(src: str, what: str, t: dict) -> tuple[str, str] | None:
     """(what, fix) of the framework's own scanners by the fixed English form of their `what` (`tools/deps/eol.py`,
-    `tools/deps/licenses.py`, `tools/deps/outdated.py --json`, `tools/audit/hotspots.py`); another form — None."""
+    `tools/deps/licenses.py`, `tools/deps/outdated.py --json`, `modules/audit/hotspots.py`); another form — None."""
     if src == "scanner:eol" and (m := re.match(r"(\S+) (\S+): support (ended|ends) ?([\d-]*); newest cycle — (\S+)", what)):
         return (t["eol_ended" if m[3] == "ended" else "eol_soon"].format(prod=m[1], ver=m[2], date=m[4]),
                 t["eol_fix"].format(new=m[5]))
@@ -3109,7 +3196,7 @@ def group_what(fs: list[tuple], t: dict) -> str:
 
 
 def anchor_id(prefix: str, value) -> str:
-    """A renderer anchor (`tools/report/README.md`, «Navigation»): the prefix and the value, other characters — `-`."""
+    """A renderer anchor (`modules/pdf/render.md`, «Navigation»): the prefix and the value, other characters — `-`."""
     return prefix + re.sub(r"[^A-Za-z0-9_-]", "-", str(value))[:60]
 
 
@@ -3479,7 +3566,7 @@ def report_context(ws: Path, run: Path, state: dict, lang: str, draft: bool):
 
 
 def report_spec(ws: Path, run: Path, state: dict, lang: str = "ru", draft: bool = False):
-    """The report spec (`tools/report/README.md`) by slot `docs.guides` `doc-report`: the main part for management, the
+    """The report spec (`modules/pdf/render.md`) by slot `audit.assessment`: the main part for management, the
     findings in three blocks by bucket (`#triage`: urgent, backlog, optional — each with the same direction sections),
     the conclusions by direction, the appendices of what is not findings (UX/UI, tests, personal data), architecture
     (C4), the tasks, the evidence and the run; `lang` — the fixed strings of TEXT and the tag names (finding texts stay as
@@ -3499,7 +3586,8 @@ def report_spec(ws: Path, run: Path, state: dict, lang: str = "ru", draft: bool 
     commits = ", ".join(f"{r['id']} {r['commit'][:12]}" for r in pinned(state))
     spec = {"title": f"{t['title']} — {state.get('system', '')}", "subtitle": t["subtitle"].format(date=x.date),
             "stamp": f"{t['draft']} · {t['stamp']}" if draft else t["stamp"], "date": dt.date.today().isoformat(),
-            "state": f"{t['state']}: {commits}", "lang": lang, "sections": sections}
+            "state": f"{t['state']}: {commits}", "lang": lang, "sections": sections,
+            "badges": {"light": {t["lights"][k]: c for k, c in LIGHT_COLOURS.items()}}}  # report.base, «Traffic light»
     try:
         recipients = [str(r) for r in mf.load(ws)[0].get("recipients") or []]
     except mf.ManifestError:
@@ -3663,8 +3751,9 @@ def cmd_report(ws: Path, a) -> int:
     out.mkdir(exist_ok=True)
     spec, x = report_spec(ws, run, state, a.lang, a.draft)
     (out / "spec.json").write_text(json.dumps(masked_obj(spec), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    p = subprocess.run([sys.executable, str(DF / "tools/report/report.py"), "build", str(out / "spec.json"), "--out",
-                        str(out), "--root", str(run), *(["--html-only"] if a.html_only else [])], capture_output=True, text=True,
+    p = subprocess.run([sys.executable, str(DF / "modules/pdf/pdf.py"), "build", str(out / "spec.json"), "--out",
+                        str(out), "--name", "report", "--root", str(run), *(["--html-only"] if a.html_only else [])],
+                       capture_output=True, text=True,
                        timeout=TIMEOUT)
     print("\n".join(bounded((p.stdout + p.stderr).strip().splitlines(), str(out))))
     print(("draft — " if a.draft else "") + x.ck.line())
@@ -3749,7 +3838,7 @@ def main() -> int:
     parsers = [sub.add_parser("pin"), sub.add_parser("scan"), sub.add_parser("map"), sub.add_parser("merge"),
                sub.add_parser("delta"), sub.add_parser("status"), sub.add_parser("mark"), sub.add_parser("tasks"),
                sub.add_parser("report"), sub.add_parser("clean"), sub.add_parser("coverage"), sub.add_parser("tools"),
-               sub.add_parser("decide")]
+               sub.add_parser("decide"), sub.add_parser("allow")]
     for p in parsers:
         p.add_argument("ws")
         p.add_argument("--key")
@@ -3779,10 +3868,12 @@ def main() -> int:
     parsers[12].add_argument("--owner", choices=OWNERS)
     parsers[12].add_argument("--reason", required=True)
     parsers[12].add_argument("--by", required=True)
+    parsers[13].add_argument("ids", nargs="+", metavar="ID")
     a = ap.parse_args()
     fn = {"pin": cmd_pin, "scan": cmd_scan, "map": cmd_map, "merge": cmd_merge, "delta": cmd_delta,
           "status": cmd_status, "mark": cmd_mark, "tasks": cmd_tasks, "report": cmd_report,
-          "clean": cmd_clean, "coverage": cmd_coverage, "tools": cmd_tools, "decide": cmd_decide}[a.cmd]
+          "clean": cmd_clean, "coverage": cmd_coverage, "tools": cmd_tools, "decide": cmd_decide,
+          "allow": cmd_allow}[a.cmd]
     try:
         return fn(Path(a.ws).resolve(), a)
     except (LookupError, ValueError, mf.ManifestError) as e:

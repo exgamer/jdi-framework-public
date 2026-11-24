@@ -90,7 +90,7 @@ The user is needed to: answer questions, decide on the deviation log and confirm
 | assess a ready document (spec, design, plan, article), without asking to act on it | "Document opinion" below |
 | a bug within the contract | `/jdi-fix` (`bugfix.md`, "Boundaries"); not merged with the short path |
 | a security audit of a service | `/jdi-security audit` |
-| an audit of a system of several repositories | `/jdi-audit` (`system-audit.md`) |
+| an audit of a system of several repositories | `/jdi-audit` (direction module `audit`) |
 | a small task — all signs of the short path | "Short path" below |
 | everything else | full path: `/jdi` Phases 1–8 (slot `chain` — "Direction chain" below) |
 

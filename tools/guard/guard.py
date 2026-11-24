@@ -640,7 +640,7 @@ def main():
         return 2
     result, data = None, None
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.read(), strict=False)
         if isinstance(data, dict):
             project = Path(data.get("project") or os.getcwd())
             agent = data.get("agent") if isinstance(data.get("agent"), str) else None

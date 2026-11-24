@@ -43,7 +43,7 @@ Restart Claude Code (or opencode) in the project afterwards.
 | `/jdi-parallel <name> <tasks>` | several tasks at once: a map of stages → each in its own copy (branch or repository) and session, shared decisions, status; merging — yours |
 | `/jdi-mr <id or url>` | reviewer comments in your MR: sort, discuss, fix, draft replies (installed with hosting that has MR threads) |
 | `/jdi-security audit` | deep security audit of a service |
-| `/jdi-audit` | audit of a system of several repositories: run in a workspace folder with `system.yaml` (the first run asks for the repositories) |
+| `/jdi-audit` | audit of a system of several repositories: run in a workspace folder with `system.yaml` (the first run asks for the repositories); the folder is installed with the direction `audit` — `install.sh --directions audit <workspace>` |
 | `/jdi-config` | project rules, own modules, rule overrides, `show` — the current setup |
 | `/jdi-intro` | the tour |
 

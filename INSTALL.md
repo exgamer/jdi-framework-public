@@ -12,11 +12,8 @@ Overview of the framework — [README.md](README.md); tools and SDK references �
 | `python3` ≥ 3.9 (opencode ≥ 3.10) | core, data, jira, opencode | yes | install.sh and tools/ scripts; analysis scripts that reproduce the report numbers; issue.py (a task by key) and fetch.py (board snapshot); opencode session scripts (modules/opencode/spend.py) | `brew install python3` |
 | `git` | core | yes | clone, task diffs, gates against the base branch | `xcode-select --install` |
 | `gitleaks` | core | no | secret scan before a role hands in and before a commit (tools/guard/leaks.py); without it — the framework's own patterns | `brew install gitleaks` |
-| `matplotlib` | core | no | charts in reports for people (tools/report); without it — a line in place of each chart | `python3 -m pip install matplotlib` |
-| `chrome` | core | no | PDF of reports for people — headless Chrome/Chromium, Edge or Playwright's Chromium (tools/report; JDI_CHROME — a path); without it — HTML only | `brew install --cask google-chrome` |
-| `mmdc` | core | no | diagrams in reports for people — Mermaid (C4 of /jdi-audit) into SVG by mermaid-cli (tools/report); without it — the diagram text and a line | `npm install -g @mermaid-js/mermaid-cli` |
-| `trivy` | core | no | system audit scanner (/jdi-audit, tools/audit/scanners.py): vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform; downloads its vulnerability database on the audit's permission, without it — offline on a cached database, none cached — «not run»; not installed — «not installed» in the audit | `brew install trivy` |
-| `semgrep` | core | no | system audit scanner (/jdi-audit, tools/audit/scanners.py): code patterns by the registry rules — runs only on the audit's permission to fetch them; without it — «not run» in the audit | `brew install semgrep` |
+| `trivy` | audit | no | system audit scanner (/jdi-audit, modules/audit/scanners.py): vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform; downloads its vulnerability database on the audit's permission, without it — offline on a cached database, none cached — «not run»; not installed — «not installed» in the audit | `brew install trivy` |
+| `semgrep` | audit | no | system audit scanner (/jdi-audit, modules/audit/scanners.py): code patterns by the registry rules — runs only on the audit's permission to fetch them; without it — «not run» in the audit | `brew install semgrep` |
 | `claude` | claude-code | yes | the Claude Code runtime | `curl -fsSL https://claude.ai/install.sh \| bash` |
 | `hadolint` | devops | no | Dockerfile rules (slot scanners, tools/scan/scan.py): changed Dockerfiles in lint, the whole repository in an audit | `brew install hadolint` |
 | `checkov` | devops | no | misconfigurations of Dockerfile, Kubernetes, Helm, Terraform and CI (slot scanners, tools/scan/scan.py): changed files in lint, the whole repository in an audit | `brew install checkov` |
@@ -30,6 +27,9 @@ Overview of the framework — [README.md](README.md); tools and SDK references �
 | `swag` | gosdk-github | no | Swagger regeneration after an API change (review-checks.md, «Tools») | `go install github.com/swaggo/swag/cmd/swag@latest` |
 | `intellij-idea` | idea | no | navigation by the IDE index: MCP server idea (modules/idea/README.md, «Setup»); without it — grep | `https://www.jetbrains.com/idea/download/` |
 | `opencode` | opencode | yes | the opencode runtime (not in PATH — OPENCODE_BIN) | `brew install sst/tap/opencode` |
+| `matplotlib` | pdf | no | charts in documents for people (modules/pdf); without it — a line in place of each chart | `python3 -m pip install matplotlib` |
+| `chrome` | pdf | no | PDF of documents for people — headless Chrome/Chromium, Edge or Playwright's Chromium (modules/pdf; JDI_CHROME — a path); without it — HTML and Markdown only | `brew install --cask google-chrome` |
+| `mmdc` | pdf | no | diagrams in documents for people — Mermaid into SVG by mermaid-cli (modules/pdf); without it — the diagram text and a line | `npm install -g @mermaid-js/mermaid-cli` |
 | `composer` | php | no | known vulnerabilities of the lock file's packages on the host (slot deps.audit, tools/deps/audit.py) | `brew install composer` |
 | `playwright` | playwright | no | running UI autotests (Python + Playwright + pytest); the rules analyzer needs only python3 | `python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium` |
 | `jscpd` | software | no | code duplication of 30+ lines (slot scanners, tools/scan/scan.py): changed files at review, the whole repository and between repositories in an audit; needs node | `npm install -g jscpd` |
@@ -68,7 +68,7 @@ cd ~/AIProjects/jdi-framework
 | `--warn-line on\|off` | the red status line «no personal data, passwords or corporate information in the chat» in Claude Code, on by default (`off` — `"warn_line": false`); installed only when no status line of one's own is set (project or `~/.claude/settings.json`), otherwise a hint how to add it. The warning at every session start is always on (`.jdi/settings.json` `"chat_warning": false` — off) |
 | `--pick` | cloud by plan task size: the ladder `sonnet → opus → human` with `"pick": true` — before each plan task `models.py pick` takes the first model whose card fits it (`approaches/process/models.md`, «Model per plan task»); on Claude Code — also the default: a new project gets this config without the flag |
 | `--stats-dir DIR` | shared task statistics folder for all your projects (a cloud drive or a team git repository — shared between machines; into `.jdi/settings.local.json`, not git; `''` — off): after each task one line without code or task text; task estimates use it (`tools/metrics/estimate.py`) |
-| `--extras a,b` | hosting / IDE / tests modules, `ui-look` — visual check of screens, only by choice (the whole list; `''` — none) |
+| `--extras a,b` | hosting / IDE / tests / tracker / design modules, tools (`pdf`, `report`), `ui-look` — visual check of screens, only by choice (the whole list; `''` — none) |
 | `--org NAME` | organization module (`none` — none) |
 | `--cloud` | models: removes the model config — the runtime default applies (Claude Code — sonnet → opus by plan task size), a runtime without one — the environment's model |
 | `--session-model` | models: every role on the environment's model — `.jdi/models.json` `{"mode": "session"}`, no runtime default, launches name no model (a gateway, Bedrock or Vertex with one model, no opus access) |

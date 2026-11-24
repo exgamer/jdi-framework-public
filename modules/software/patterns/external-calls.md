@@ -25,7 +25,7 @@ Any development — server, client, mobile app, CLI. An external call — anythi
 - A permanent error (4xx except 408/429, a validation or business error) is not retried (tag `external-call-without-timeout`).
 - Backoff is exponential with jitter; the attempt count and the delay are in config (`config.md#adapter-settings`); all attempts fit in the overall deadline.
 - <a id="get-timeout"></a>A GET that failed by a timeout while waiting for the response is not retried blindly: the other side is slow, a retry doubles its load. Retry it only when the error says the request did not arrive (connection refused, dropped before sending).
-- A change (POST without an idempotency key) is not retried by code: the result is unknown, a retry can do it twice. The user repeats it, or the call gets an idempotency key agreed with the other side — generated once per user action or operation and kept across its retries, so a retry after a timeout does not charge twice.
+- A change (POST without an idempotency key) is not retried by code: the result is unknown, a retry can do it twice. The user repeats it, or the call gets an idempotency key agreed with the other side — generated once per user action or operation and kept across its retries, so a retry after a timeout does not charge twice. What the call's result is meanwhile — `#unknown-outcome`.
 
 ```
 // bad: retry everything, forever, without delay
@@ -34,6 +34,25 @@ while (!ok) { ok = client.post("/pay", body) }
 retry(attempts = cfg.attempts, base = cfg.retryDelay, jitter = true, deadline = ctx.deadline,
       retryOn = [ConnectTimeout, ConnectionRefused, Status(502, 503, 504)]) { client.get("/prices", ctx) }
 ```
+
+## <a id="unknown-outcome"></a>A change with an unknown result
+
+- A change sent, then the connection dropped or the response timed out: the result is **unknown** — neither success nor failure (tag `change-outcome-assumed`). The operation gets the status «unknown», the user is not told «failed» (a repeat charges twice) and not «done».
+- The status is settled by the other side's answer: a status request by the idempotency key or the external id, or the partner's reconciliation (slot `patterns` (`idempotency`)); until then — no blind retry and no compensation. Money, receipts, bookings — settled before the operation is closed; a status that stays unknown past its deadline — an alert for a person.
+- The log line of the call carries the key (idempotency key, external id), so the operation can be found on both sides.
+
+```
+// bad: a timeout after sending is a failure — the user pays again, the first charge stays
+catch (Timeout) { order.fail(); return "payment failed" }
+// good: unknown until the partner answers by the key
+catch (Timeout | ConnectionReset) { order.markUnknown(key); log.warn("payment unknown", key); queue.checkStatus(key) }
+```
+
+## <a id="connection-reuse"></a>Connections in a long-lived process
+
+- A process that lives long (a queue worker, a resident app server — Octane, Swoole, RoadRunner, a Go service, a mobile app) keeps a pooled keep-alive connection; the partner or a proxy closes it after its idle timeout, and the next request on it fails or hangs (tag `stale-connection-reuse`). The pool's idle time is below the other side's idle timeout (from its documentation or a measurement; unknown — a few seconds), or a rare changing call goes without reuse (a new connection, `Connection: close`).
+- A failure on a reused connection before sending is a transient error (`#retries`); after sending — `#unknown-outcome`, not a retry.
+- Stack settings of the HTTP client and of the resident server — the stack module's slot `patterns` / `conventions`, by link here.
 
 ## <a id="batch"></a>Many calls
 

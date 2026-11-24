@@ -51,6 +51,8 @@ Broken:
   newer than the metrics journal's first row and under LOST_DAYS old (by its state files), no `kind: task` row of it there: its agents never reached the metrics —
   left without a result (`role-chain.md`, «Resume mark»: `session.py spend --outcome stopped`) or its rows lost (a
   parallel stage copy removed with them); recovered by `usage.py --task <key> --recover [--sessions-of <copy folder>]`.
+A system-audit workspace (`system.yaml` at the root, module `audit` in `.jdi/modules.json`) writes no code and has no
+project doc of its own: `context-ab-skipped`, `code-ab-skipped`, `project-doc` are not raised there (AUDIT_SKIP).
 """
 from __future__ import annotations
 
@@ -88,6 +90,7 @@ NO_ROW = ("log-unreviewed", "log-framework-open", "guard-fail-open", "checks-not
 MODEL_SINCE_TS = datetime.fromisoformat("2026-11-17").timestamp()  # model-not-picked, architect-delta-many: tasks
 # with an older file — before the runtime default and the delta row types
 DELTA_PER_STAGE = 2
+AUDIT_SKIP = ("context-ab-skipped", "code-ab-skipped", "project-doc")  # not for a system-audit workspace
 LOST_DAYS = 30  # spend-not-recorded: older tasks — no longer named (transcripts may be gone, nothing to recover)
 
 
@@ -288,6 +291,14 @@ def doc_problems(project: Path) -> list[str]:
         return []
 
 
+def audit_workspace(project: Path) -> bool:
+    """A system-audit workspace: `system.yaml` at the root and module `audit` in the module list (`manifest.py`)."""
+    if not (project / "system.yaml").is_file():
+        return False
+    import manifest  # noqa: PLC0415 — tools/modules is on the path; the module list's owner
+    return any((r.get("name") if isinstance(r, dict) else r) == "audit" for r in manifest.list_rows(project))
+
+
 def broken_task(project: Path, key: str, rows: list[dict], with_doc: bool = False) -> list[tuple[str, str, str]]:
     out = []
     d = project / "docs" / "tasks" / key
@@ -304,7 +315,8 @@ def broken_task(project: Path, key: str, rows: list[dict], with_doc: bool = Fals
         probs = doc_problems(project) if with_doc and (d / "result.md").stat().st_mtime >= DOC_SINCE_TS else []
         if probs:
             out.append(("project-doc", f"{len(probs)} AGENTS.md finding(s) after the task — doc.py check <project>: {probs[0][:120]}"))
-    return [("broken", i, t) for i, t in out]
+    skip = AUDIT_SKIP if audit_workspace(project) else ()
+    return [("broken", i, t) for i, t in out if i not in skip]
 
 
 def broken_project(project: Path) -> list[tuple[str, str, str, str]]:

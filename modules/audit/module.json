@@ -1,0 +1,57 @@
+{
+  "name": "audit",
+  "version": "0.1.0",
+  "contract": "0.21",
+  "kind": "direction",
+  "title": "System audit",
+  "description": "Direction «system audit» (sits on software): several repositories at pinned commits — scanners, system map and C4, each component's security and quality, links between services, scores, tasks, a report for management",
+  "requires": [
+    "software",
+    "report",
+    "pdf"
+  ],
+  "detect": [],
+  "suggest": [
+    {"file": "system.yaml"}
+  ],
+  "declares": {
+    "audit.assessment": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "report kind «assessment with findings» on top of slot `report.base`: the main part, triage into three buckets, findings, limits, look",
+      "missing": "above: slot `report.base` only, findings by level"
+    },
+    "audit.manifest": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "the reader of the audit workspace manifest `system.yaml` (a Python module: `parse`, `repos`, `detect`, `ManifestError`) — C4 roles of repositories (`tools/c4/c4.py`)",
+      "missing": "above: C4 without roles — the repository ids of the map"
+    }
+  },
+  "tools": [
+    {"name": "trivy", "check": "trivy --version", "required": false,
+     "why": "system audit scanner (/jdi-audit, modules/audit/scanners.py): vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform; downloads its vulnerability database on the audit's permission, without it — offline on a cached database, none cached — «not run»; not installed — «not installed» in the audit",
+     "install": {"macos": "brew install trivy", "linux": "curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin", "url": "https://trivy.dev/latest/getting-started/installation/"}},
+    {"name": "semgrep", "check": "semgrep --version", "required": false,
+     "why": "system audit scanner (/jdi-audit, modules/audit/scanners.py): code patterns by the registry rules — runs only on the audit's permission to fetch them; without it — «not run» in the audit",
+     "install": {"macos": "brew install semgrep", "linux": "python3 -m pip install semgrep", "url": "https://semgrep.dev/docs/getting-started/"}}
+  ],
+  "slots": {
+    "checklist": "checklist.md",
+    "review.tags": "review-tags.md",
+    "audit.assessment": "assessment.md",
+    "audit.manifest": "manifest.py",
+    "guard": "guard.json",
+    "roles": [
+      "skills/jdi-audit/"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": [
+      "checklist.md",
+      "review-tags.md"
+    ]
+  }
+}

@@ -65,6 +65,10 @@ def chain_spec():
     return roles, levels
 
 
+EXTRA_KINDS = ("host", "nav", "test", "tracker", "design", "tool")  # the installer's extras step (`--extras`)
+OFFER_KINDS = ("direction", "design", "tracker", "test", "tool")  # modules a task may need — `slots.py` names the missing ones
+
+
 def role_names(value):
     """[(role name, path, is agent)] from the `roles` slot value: `skills/<name>/` and `agents/<name>.md`; other — name None."""
     out = []
@@ -91,7 +95,7 @@ def role_needed(skill_md, all_manifests, names):
     return any(isinstance(step, str) and step.split(":")[0] == m.group(2) for s in slots for step in s.get("chain") or [])
 
 
-DECLARING = ("direction", "design")  # kinds whose manifest may declare its own slots
+DECLARING = ("direction", "design", "tool")  # kinds whose manifest may declare its own slots
 
 
 def declared(all_manifests, names=None):

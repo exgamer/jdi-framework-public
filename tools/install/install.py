@@ -47,7 +47,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / "tools" / "modules"))
-from manifest import chain, incompatible, list_rows, manifests, pack_info, pack_sources, project_modules, role_names, role_needed  # noqa: E402
+from manifest import OFFER_KINDS, chain, incompatible, list_rows, manifests, pack_info, pack_sources, project_modules, role_names, role_needed  # noqa: E402
 import settings  # noqa: E402 — the owner of .jdi/settings.json (tools/data/registry.json)
 from workdir import LOCAL  # noqa: E402 — the local files of .jdi/ (the path registry)
 sys.path.insert(0, str(SRC / "tools" / "lint"))
@@ -56,7 +56,7 @@ import ruleset  # noqa: E402 — [ERROR] analyzer rules new or tightened by the 
 FW = ".jdi/framework"
 CORE_DIRS = ("core", "approaches", "regulations", "skills", "agents", "tools")
 CORE_FILES = ("README.md", "USAGE.md", "GUIDE.md", "INSTALL.md", "TOOLS.md")
-AUDIT_MANIFEST = "system.yaml"  # the /jdi-audit workspace manifest (`tools/audit/manifest.py` FILE)
+AUDIT_MANIFEST = "system.yaml"  # the /jdi-audit workspace manifest (the audit direction's manifest reader, FILE)
 AUDIT_SKIP = {"runtime", "host", "org"}  # kinds the project list picks itself, not copied whole into a workspace
 TEMPLATES = "modules/_template/"  # module templates — `tools/modules/new.py` in the project
 SKIP = {"__pycache__", ".git", ".DS_Store"}
@@ -192,6 +192,20 @@ def role_units(allm, mods, maintainer=False):
                 units.setdefault(dst, (allm[n]["_dir"] / path).resolve())
     dirs = role_dirs(allm, mods)
     return {k: v for k, v in units.items() if k.rsplit("/", 1)[0] in dirs}
+
+
+
+
+def available(allm, mods) -> list:
+    """Framework modules not in the copy that a task may ask for: [{name, kind, title}] (`slots.py`, «not connected»)."""
+    have = set(mods)
+    for n in mods:
+        try:
+            have |= set(chain(n, allm))
+        except ValueError:
+            pass
+    return [{"name": n, "kind": m.get("kind"), "title": m.get("title", n)} for n, m in sorted(allm.items())
+            if n not in have and m.get("kind") in OFFER_KINDS and "_source" not in m and "_pack_dir" not in m]
 
 
 def copy_plan(allm, mods):
@@ -434,7 +448,8 @@ def sync_copy(project: Path, update: bool, force: bool) -> int:
     version = {"source": source_version(), **({"version": number} if isinstance(number, int) else {}), "clone": str(SRC),
                "installed": datetime.date.today().isoformat(), "modules": mods,
                **({"audit_workspace": True} if (project / AUDIT_MANIFEST).is_file() else {}),  # `audit.py pin` checks it
-               **({"packs": packs} if packs else {}), "files": dict(sorted(hashes.items()))}
+               **({"packs": packs} if packs else {}), "available": available(allm, mods),
+               "files": dict(sorted(hashes.items()))}
     fw.mkdir(parents=True, exist_ok=True)
     (fw / "VERSION").write_text(json.dumps(version, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     write_local_ignore(project)

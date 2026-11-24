@@ -1,7 +1,7 @@
 # Reference system of `/jdi-audit`
 
 A small fictional system `parking` of four repositories with seeded defects between services: the target of the audit's
-script phases (proof — `maintain/tools/check/lint-proof/audit_system.py`) and of a trial run with agents. Built from
+script phases (the framework's proof of the audit) and of a trial run with agents. Built from
 the framework's reference examples, not stored: `build.py` copies them (the stack module's slot `example`), adds two
 stubs, applies the glue and the seeds, and makes each a git repository with one commit (seeded `cityparking` — two
 more: the history seed). The references themselves are only read.
@@ -43,10 +43,10 @@ example env files (`hardcoded-secret`), dependency advisories (`dependency-risk`
 ## Build and run
 
 ```bash
-python3 tools/audit/examples/system/build.py <out>          # seeded; --clean — without the seeds
-python3 tools/audit/manifest.py check <out>                 # local paths — warnings, fine
-python3 tools/audit/audit.py pin <out> --allow-local        # then scan, map, merge — tools/audit/README.md
-python3 tools/audit/examples/system/expected.py <run>       # recall of the seeds; --static — script phases only
+python3 modules/audit/examples/system/build.py <out>          # seeded; --clean — without the seeds
+python3 modules/audit/manifest.py check <out>                 # local paths — warnings, fine
+python3 modules/audit/audit.py pin <out> --allow-local        # then scan, map, merge — modules/audit/README.md
+python3 modules/audit/examples/system/expected.py <run>       # recall of the seeds; --static — script phases only
 ```
 
 `<out>` is the workspace: `src/<id>/` — the repositories, `system.yaml` — a copy of `system.yaml` here. For a trial run

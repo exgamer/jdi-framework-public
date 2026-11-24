@@ -5,7 +5,7 @@
   slots.py --project <project root> --add <name> [--add <name> …]
                                               — the table with these modules added to the found ones, nothing written
                                                 (a system audit: the direction of a component's confirmed role, the
-                                                workspace's organization module — `tools/audit/audit.py pin`)
+                                                workspace's organization module — `/jdi-audit` `pin`)
   slots.py --project <project root> --write [--org <name>]
                                               — write the modules found by detect to .jdi/modules.json;
                                                 --org — add an organization module (kind=org: not found by
@@ -19,7 +19,8 @@ specific, the organization — before the project rules. A slot is assembled by 
 (the «missing» column; a mandatory slot in a project without a stack module — «by the project», core/contract.md,
 «No stack module»); slots declared by the table's directions (`declares`) are added to the core slots. Below the
 table — overrides of core and chain module rules (overrides) of the table's modules. A project list exists and a
-hosting module is found by its signs but not listed — a hint to add it. A model config `.jdi/models.json` exists — a
+hosting module is found by its signs but not listed — a hint to add it. «not connected» — direction, design, tracker, test and
+tool modules of the framework outside the project's chains (a copy — `available` of its `VERSION`). A model config `.jdi/models.json` exists — a
 «Models» block at the end: role → model, for a role on a rules pack — a line about `pack.py` (`tools/models/models.py`);
 the `model.cards` and `model.default` slots are not printed in the table — that block and `models.py show` read them; maintenance slots (`module.selfcheck`,
 `ab.task` — run from the framework repository, may point into `{DF}/maintain/`, absent from a project copy) — neither.
@@ -32,7 +33,7 @@ import json
 import sys
 from pathlib import Path
 
-from manifest import (FROM_DETECT, FROM_LIST, LAYERS, chain, list_path, contract, declared, detected, manifests, module_root,
+from manifest import (EXTRA_KINDS, OFFER_KINDS, FROM_DETECT, FROM_LIST, LAYERS, chain, list_path, contract, declared, detected, manifests, module_root,
                       org_modules, project_modules, split_ref, PROJECT_LIST)
 from terms import en
 from workdir import work_path
@@ -58,6 +59,28 @@ def show(value, root):
     if isinstance(value, list):
         return "; ".join(one(v) for v in value)
     return one(value)
+
+
+
+
+def not_connected(names, allm) -> list:
+    """Framework modules a task may need but the project lacks: a copy — `available` of its `VERSION` (the installer
+    writes it; the copy holds only the project's modules), the source repository — its own manifests."""
+    version = Path(__file__).resolve().parents[2] / "VERSION"
+    if version.is_file():
+        try:
+            got = json.loads(version.read_text(encoding="utf-8")).get("available", [])
+        except (OSError, ValueError):
+            got = []
+        return [x for x in got if isinstance(x, dict) and x.get("name") not in names]
+    have = set(names)
+    for n in names:
+        try:
+            have |= set(chain(n, allm))
+        except ValueError:
+            pass
+    return [{"name": n, "kind": m.get("kind"), "title": m.get("title", n)} for n, m in sorted(allm.items())
+            if n not in have and m.get("kind") in OFFER_KINDS and "_source" not in m]
 
 
 def main():
@@ -98,6 +121,14 @@ def main():
               "`source` with its folder from the project root)")
         return 1
     print(f"project modules ({how}): {', '.join(names) or 'none'}")
+    absent = not_connected(names, allm)
+    if absent:
+        group = {"--directions": [n for n in names if allm.get(n, {}).get("kind") == "direction"],
+                 "--extras": [n for n in names if allm.get(n, {}).get("kind") in EXTRA_KINDS]}
+        flag = lambda x: "--directions" if x.get("kind") == "direction" else "--extras"  # noqa: E731
+        print("not connected (a task in its area — offer it; the flag replaces its whole list): "
+              + "; ".join(f"{x['name']} — {x['title']} (install.sh --update <project> {flag(x)} "
+                          f"{','.join(group[flag(x)] + [x['name']])})" for x in absent))
     hosts = [n for n, m in allm.items() if m.get("kind") == "host" and n not in names and detected(m, a.project)]
     if how == FROM_LIST and hosts and not any(allm[n].get("kind") == "host" for n in names):
         print(f"hosting module {', '.join(hosts)} found by its signs but missing from {PROJECT_LIST} — suggest "

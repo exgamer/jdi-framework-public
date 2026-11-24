@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""Report for people: a JSON spec → `report.html` by the template → `report.pdf` through headless Chrome/Chromium.
-Any report: an audit, tracker analytics, a summary. Everything is inline (CSS, SVG charts): no network.
+"""A document for people: a JSON spec → `<name>.html` by the template → `<name>.pdf` through headless Chrome/Chromium;
+`--md` — the same spec as Markdown. Any document: a report, a guide, a summary, a handout. Everything is inline (CSS, SVG
+charts): no network.
 
-  report.py build <spec.json> --out <dir> [--html-only] [--root <dir>]  — report.html and report.pdf in <dir>; --root —
-                                                         where image blocks may take files (default — the spec's folder)
-  report.py check <spec.json>                            — the spec checked: errors with the block path
-  report.py schema                                       — the spec schema, short
-  report.py browser                                      — the browser found (exit 0) or none (exit 1)
+  pdf.py build <spec.json> --out <dir> [--name N] [--md <file>] [--html-only] [--root <dir>]
+                                    — <dir>/<N>.html and <N>.pdf (N — default «document»), the layout checked after the
+                                      print; --md — Markdown of the same spec; --root — where image blocks take files
+                                      (default — the spec's folder)
+  pdf.py check <spec.json>          — the spec checked: errors with the block path
+  pdf.py schema                     — the spec schema, short
+  pdf.py browser                    — the browser found (exit 0) or none (exit 1)
 
-Spec — `README.md` next to this file (`schema` prints it short). Every string of the spec and of a findings file goes
+Spec — `render.md` next to this file (`schema` prints it short). Every string of the spec and of a findings file goes
 through `tools/guard/leaks.py` `redact` (`core/principles.md#results-masked`): a secret value — its first 4 and `…`.
-Charts — matplotlib SVG; no matplotlib — the line «chart not built» in its place, the report is built. Diagrams —
+Charts — matplotlib SVG; no matplotlib — the line «chart not built» in its place, the document is built. Diagrams —
 Mermaid through `mmdc` (mermaid-cli) into an inline SVG without scripts, event handlers or outside links; no `mmdc` — the
 Mermaid text and the line «diagram not rendered».
 Browser — `JDI_CHROME` (a path), then standard install paths, then PATH names, then Playwright's Chromium; run with a
 time limit and a temporary profile.
-Navigation: the contents — links with page numbers (a second print), the outline (bookmarks) from the headings, a
-link back to the contents on every page, cross-references «[t](#id)» to an «anchor»; a missing anchor — a warning.
+Navigation: the contents — every section and its headings, links with page numbers (a second print), the outline
+(bookmarks) from the headings, a link back to the contents on every page, cross-references «[t](#id)» to an «anchor»;
+a missing anchor — a warning.
+Layout check after the print (`--dump-dom` of the page at the width of its paper): a block wider than its page (a table,
+a tile row, code, a diagram) and a running header longer than its margin — a warning with the block path.
 Exit: 0 — built; 1 — bad spec; 2 — HTML only: no browser or the browser failed (not with --html-only), bad arguments.
 """
 from __future__ import annotations
@@ -38,19 +44,18 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "guard"))
-sys.path.insert(0, str(HERE.parent / "findings"))
+sys.path.insert(0, str(HERE.parents[1] / "tools" / "guard"))
+sys.path.insert(0, str(HERE.parents[1] / "tools" / "findings"))
 from leaks import redact  # noqa: E402
 from findings import LEVELS  # noqa: E402
 
 ENV = "JDI_CHROME"
+NAME = re.compile(r"[\w.-]{1,80}")  # --name: output file names, no folder
 TIMEOUT = 120  # seconds for one PDF print
 BLOCKS = ("text", "table", "chart", "diagram", "findings", "kv", "stats", "image", "pagebreak")
-BADGES = ("level", "light")  # a table column's «badge»: its cells as coloured pills
 TONES = ("security", "error", "warning", "info", "good", "neutral")  # a stats tile's colour
-# traffic light words → a tone, both languages
-LIGHTS = {"красный": "red", "жёлтый": "yellow", "желтый": "yellow", "зелёный": "green", "зеленый": "green",
-          "не проверено": "none", "red": "red", "yellow": "yellow", "green": "green", "not checked": "none"}
+# a table column's «badge»: "level" — [SECURITY]…[INFO] as pills; else a name of the spec's «badges»: word → colour
+MARKS = ("red", "orange", "yellow", "green", "blue", "grey")
 LEVEL_WORD = re.compile(r"\[(SECURITY|ERROR|WARNING|INFO)\]")
 # a cross-reference target: «anchor» of a section, a block, a table row, a finding; «{#id}» after a Markdown heading;
 # a link to it — «[text](#id)» in any inline Markdown. Ids of the page itself (toc, s1, s1-1) are reserved.
@@ -60,7 +65,7 @@ HEADING_ID = re.compile(r"\s*\{#([^}\s]*)\}\s*$")
 # an image block: a local file inside the root (`--root`, default — the spec's folder), its type by content, size caps
 IMAGES = {"png": ("image/png", (b"\x89PNG\r\n\x1a\n",)), "jpeg": ("image/jpeg", (b"\xff\xd8\xff",)),
           "webp": ("image/webp", (b"RIFF",))}
-IMAGE_MAX, IMAGES_MAX = 3 * 1024 * 1024, 12 * 1024 * 1024  # bytes: one image, all images of a report
+IMAGE_MAX, IMAGES_MAX = 3 * 1024 * 1024, 12 * 1024 * 1024  # bytes: one image, all images of a document
 KINDS = ("bar", "line", "stacked")
 ALIGNS = ("left", "right", "center")
 # categorical order, fixed (a series keeps its color by position); text stays in ink colors
@@ -87,7 +92,7 @@ LABELS = {
 SCHEMA = """Spec (JSON):
 {"title": str (required), "subtitle": str, "date": str, "state": str (the checked state: commit, data as of),
  "lang": "ru" | "en" (labels; default "ru"), "stamp": str (a classification mark in the header and the page margin,
- e.g. «Конфиденциально»), "recipients": [str] (who receives the report — under the stamp),
+ e.g. «Конфиденциально»), "recipients": [str] (who receives the document — under the stamp),
  "sections": [{"title": str, "landscape": bool (its pages — A4 landscape, for wide tables), "anchor": id,
                "blocks": [block, …]}, …] (required)}
 Cross-references: "anchor": id (letters, digits, _ and -; starts with a letter; unique) on a section, any block, a
@@ -97,11 +102,11 @@ Blocks ("type" required; any block may have "anchor"):
   text      {"md": str} — headings #…### (and «{#id}» after one), paragraphs, lists -/1., **bold**, *italic*, `code`,
             ```code```, tables |a|b|, links [t](https://…) or [t](#id), > quote; HTML is escaped
   table     {"columns": [str | {"title", "align": left|right|center, "digits": int, "width": 1…100 (% of the
-            table), "badge": "level" | "light"}], "rows": [[…] | {"anchor": id, "cells": […]}, …], "caption": str, "note": str} — full width; no
+            table), "badge": "level" | <a name of "badges">}], "rows": [[…] | {"anchor": id, "cells": […]}, …], "caption": str, "note": str} — full width; no
             "width" given — by the text (a column gets its longest word, long text the rest); a numeric column
             is right-aligned unless "align" says otherwise; "badge": "level" — [SECURITY]/[ERROR]/[WARNING]/[INFO]
-            as coloured pills, "light" — красный/жёлтый/зелёный/не проверено (red/yellow/green/not checked) as a dot
-            and the word; a cell equal to a level is a pill in any column
+            as coloured pills, a name of the spec's "badges" — its word as a dot of its colour and the word; a cell
+            equal to a level is a pill in any column
   chart     {"kind": bar|line|stacked, "x": [labels], "series": [{"name", "values": [numbers]}], "title": str,
             "y_label": str, "ref": [{"value": number | "median", "label": str}], "highlight": label of x (bar),
             "note": str} — values of each series match x; "median" — of the first series
@@ -132,7 +137,7 @@ def check(spec) -> list[str]:
     err = []
     if not isinstance(spec.get("title"), str) or not spec["title"].strip():
         err.append("title: a non-empty string expected")
-    for k in ("subtitle", "date", "state", "stamp"):
+    for k in ("subtitle", "date", "state", "stamp", "running"):
         if k in spec and not isinstance(spec[k], str):
             err.append(f"{k}: a string expected")
     rec = spec.get("recipients")
@@ -143,6 +148,12 @@ def check(spec) -> list[str]:
     sections = spec.get("sections")
     if not isinstance(sections, list) or not sections:
         return err + ["sections: a non-empty list expected"]
+    badges = spec.get("badges", {})
+    if not isinstance(badges, dict) or not all(
+            isinstance(n, str) and n != "level" and isinstance(d, dict) and d
+            and all(isinstance(w, str) and w.strip() and c in MARKS for w, c in d.items()) for n, d in badges.items()):
+        err.append(f"badges: {{name: {{word: colour}}}}, a colour — one of {', '.join(MARKS)}; the name «level» is built in")
+        badges = {}
     seen: set = set()
     for i, s in enumerate(sections):
         p = f"sections[{i}]"
@@ -158,7 +169,7 @@ def check(spec) -> list[str]:
             err.append(f"{p}.blocks: a list expected")
             continue
         for j, b in enumerate(s["blocks"]):
-            err += check_block(b, f"{p}.blocks[{j}]")
+            err += check_block(b, f"{p}.blocks[{j}]", badges)
             err += anchors_in(b, f"{p}.blocks[{j}]", seen)
     return err
 
@@ -198,7 +209,8 @@ def anchors_in(b, p: str, seen: set) -> list[str]:
     return err
 
 
-def check_block(b, p: str) -> list[str]:
+def check_block(b, p: str, badges: dict | None = None) -> list[str]:
+    badges = badges or {}
     if not isinstance(b, dict) or b.get("type") not in BLOCKS:
         return [f"{p}: type — one of {', '.join(BLOCKS)}"]
     t, err = b["type"], []
@@ -219,8 +231,8 @@ def check_block(b, p: str) -> list[str]:
                     err.append(f"{p}: columns[{k}].digits — an integer 0…6")
                 if "width" in c and not (num(c["width"]) and 0 < c["width"] <= 100):
                     err.append(f"{p}: columns[{k}].width — a number 1…100 (% of the table)")
-                if "badge" in c and c["badge"] not in BADGES:
-                    err.append(f"{p}: columns[{k}].badge — one of {', '.join(BADGES)}")
+                if "badge" in c and c["badge"] != "level" and c["badge"] not in badges:
+                    err.append(f"{p}: columns[{k}].badge — \"level\" or a name of «badges» ({', '.join(badges) or 'none given'})")
             elif not isinstance(c, str):
                 err.append(f"{p}: columns[{k}] — a string or {{title, align, digits, width, badge}}")
         rows = b.get("rows")
@@ -231,6 +243,11 @@ def check_block(b, p: str) -> list[str]:
                 r = r.get("cells") if isinstance(r, dict) else r
                 if not isinstance(r, list) or len(r) != len(cols):
                     err.append(f"{p}: rows[{k}] — a list of {len(cols)} cells (or {{anchor, cells}}) expected")
+                    continue
+                for c, v in zip(cols, r):
+                    words = badges.get(c.get("badge")) if isinstance(c, dict) else None
+                    if words and str(v or "").strip() and mark(v, words) is None:
+                        err.append(f"{p}: rows[{k}]: «{v}» — not a word of badge «{c['badge']}» ({', '.join(words)})")
     elif t == "chart":
         if b.get("kind") not in KINDS:
             err.append(f"{p}: kind — one of {', '.join(KINDS)}")
@@ -345,7 +362,7 @@ def cells(line: str) -> list[str]:
 
 
 def markdown(md: str) -> str:
-    """The Markdown subset (see SCHEMA) → HTML. `#` → h3: h1 is the report title, h2 — a section."""
+    """The Markdown subset (see SCHEMA) → HTML. `#` → h3: h1 is the document title, h2 — a section."""
     lines, out, i = md.replace("\r\n", "\n").split("\n"), [], 0
     para: list[str] = []
 
@@ -465,16 +482,22 @@ def pill(level: str) -> str:
     return f'<span class="pill pill-{level.lower()}">{level}</span>'
 
 
-def badge(v, kind: str | None) -> str | None:
-    """A table cell as a badge: a level ([SECURITY]…) — in any column, a traffic light word — in a «light» column;
-    None — a plain cell."""
+def mark(v, words: dict) -> str | None:
+    """The colour of a cell word in a badge dictionary (case and «ё» ignored); None — not a word of it."""
+    key = str(v or "").strip().lower().replace("ё", "е")
+    return next((c for w, c in words.items() if w.strip().lower().replace("ё", "е") == key), None)
+
+
+def badge(v, kind: str | None, badges: dict | None = None) -> str | None:
+    """A table cell as a badge: a level ([SECURITY]…) — in any column; a word of the column's dictionary (spec
+    «badges») — a coloured dot and the word, readable in grey print; None — a plain cell."""
     text = "" if v is None else str(v).strip()
     m = LEVEL_WORD.fullmatch(text)
     if m and kind in (None, "level"):
         return pill(m.group(1))
-    tone = LIGHTS.get(text.lower()) if kind == "light" else None
+    tone = mark(text, (badges or {}).get(kind) or {}) if kind and kind != "level" and text else None
     if tone:
-        return f'<span class="light light-{tone}"><span class="dot"></span>{esc(text)}</span>'
+        return f'<span class="mark mark-{tone}"><span class="dot"></span>{esc(text)}</span>'
     return None
 
 
@@ -527,7 +550,7 @@ def row_id(obj) -> str:
     return f' id="{esc(a)}"' if a else ""
 
 
-def table(b: dict, landscape: bool = False) -> str:
+def table(b: dict, landscape: bool = False, badges: dict | None = None) -> str:
     cols = [c if isinstance(c, dict) else {"title": c} for c in b["columns"]]
     given_rows = b.get("rows") or []
     rows = [r["cells"] if isinstance(r, dict) else r for r in given_rows]
@@ -545,7 +568,7 @@ def table(b: dict, landscape: bool = False) -> str:
     head = "".join(f"<th{classes[k]}{width[k]}>{esc(c['title'])}</th>" for k, c in enumerate(cols))
 
     def cell(k: int, v) -> str:
-        got = badge(v, cols[k].get("badge"))
+        got = badge(v, cols[k].get("badge"), badges)
         text = soft(fmt(v, cols[k].get("digits"))) if num(v) else soft_md(fmt(v))
         return f"<td{classes[k]}>{got if got is not None else text}</td>"
     body = "".join(f"<tr{row_id(g)}>" + "".join(cell(k, v) for k, v in enumerate(r)) + "</tr>"
@@ -564,14 +587,14 @@ def note(b: dict) -> str:
 
 def image_data(file: str, base: Path, root: Path, used: list) -> tuple[str, str]:
     """(data URI, "") of an image block's file, or ("", why not): inside `root` (the path normalized, `..` counted), no
-    symbolic link from the root to the file, a PNG, JPEG or WebP by its first bytes, up to IMAGE_MAX bytes and IMAGES_MAX for the report (`used` — [bytes])."""
+    symbolic link from the root to the file, a PNG, JPEG or WebP by its first bytes, up to IMAGE_MAX bytes and IMAGES_MAX for the document (`used` — [bytes])."""
     try:
         top = root.resolve()
         lexical = Path(os.path.normpath(base.resolve() / file))
     except (OSError, RuntimeError):
         return "", "not resolved"
     if top != lexical and top not in lexical.parents:
-        return "", "outside the report root"
+        return "", "outside the document root"
     q = lexical
     while q != top:  # a link anywhere between the root and the file
         if q.is_symlink():
@@ -584,7 +607,7 @@ def image_data(file: str, base: Path, root: Path, used: list) -> tuple[str, str]
     if size > IMAGE_MAX:
         return "", f"over {IMAGE_MAX // (1024 * 1024)} MB"
     if used[0] + size > IMAGES_MAX:
-        return "", f"over {IMAGES_MAX // (1024 * 1024)} MB of images in the report"
+        return "", f"over {IMAGES_MAX // (1024 * 1024)} MB of images in the document"
     data = real.read_bytes()
     kind = next((m for m, (_, sigs) in IMAGES.items() if any(data.startswith(s) for s in sigs)
                  and (m != "webp" or data[8:12] == b"WEBP")), None)
@@ -659,7 +682,7 @@ def chart_svg(b: dict, idx: int, lab: dict) -> str:
     import matplotlib  # noqa: PLC0415
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt  # noqa: PLC0415
-    rc = {"svg.fonttype": "none", "svg.hashsalt": f"report-chart-{idx}", "font.family": "sans-serif",
+    rc = {"svg.fonttype": "none", "svg.hashsalt": f"doc-chart-{idx}", "font.family": "sans-serif",
           "font.size": 9, "axes.edgecolor": RULE, "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2,
           "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "axes.grid.axis": "y",
           "grid.color": RULE, "grid.linewidth": 0.6, "axes.axisbelow": True, "legend.frameon": False}
@@ -769,7 +792,7 @@ def render(spec: dict, base: Path, root: Path | None = None, warn: list | None =
         sid = f"s{n}"
         parts = [f'<h2 id="{sid}">{esc(s["title"])}</h2>'] if s.get("title") else []
         subs: list = []
-        for b in s["blocks"]:
+        for j, b in enumerate(s["blocks"]):
             t = b["type"]
             if t == "pagebreak":
                 parts.append('<div class="pagebreak"></div>')
@@ -783,7 +806,7 @@ def render(spec: dict, base: Path, root: Path | None = None, warn: list | None =
             elif t == "text":
                 inner = markdown(b["md"])
             elif t == "table":
-                inner = table(b, bool(s.get("landscape")))
+                inner = table(b, bool(s.get("landscape")), spec.get("badges"))
             elif t == "findings":
                 inner = findings_block(b, base, lab, counter)
             elif t == "image":
@@ -792,12 +815,12 @@ def render(spec: dict, base: Path, root: Path | None = None, warn: list | None =
                 inner = kv(b)
             elif t == "stats":
                 inner = stats(b)
-            if t == "text" and n == 1:  # the main part's headings — in the contents
+            if t == "text":  # the headings of every section — in the contents, portrait and landscape alike
                 def anchor(m):
                     subs.append((m.group(1) or f"{sid}-{len(subs) + 1}", m.group(2)))
                     return f'<h3 id="{subs[-1][0]}">{m.group(2)}</h3>'
                 inner = re.sub(r'<h3(?: id="([^"]+)")?>(.*?)</h3>', anchor, inner)
-            parts.append(f'<div{row_id(b)} class="block block-{t}">{inner}</div>')
+            parts.append(f'<div{row_id(b)} class="block block-{t}" data-p="sections[{n - 1}].blocks[{j}]">{inner}</div>')
         if s.get("title"):
             toc.append(f"<li>{toc_entry(sid, esc(s['title']))}"
                        + ("<ol>" + "".join(f"<li>{toc_entry(i, h)}</li>" for i, h in subs) + "</ol>" if subs else "")
@@ -807,19 +830,23 @@ def render(spec: dict, base: Path, root: Path | None = None, warn: list | None =
     meta = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (
         (lab["date"], esc(spec.get("date", ""))), (lab["state"], soft(spec.get("state", ""))),
         (lab["recipients"], esc(", ".join(spec.get("recipients") or [])))) if v)
-    head = (f"{spec['stamp']} · " if spec.get("stamp") else "") + spec["title"]
-    running = re.sub(r"[\\\"\n\r]", " ", head)[:90].replace("<", "\\3c ")  # a CSS string in <style>
+    running = re.sub(r"[\\\"\n\r]", " ", running_text(spec)).replace("<", "\\3c ")  # a CSS string in <style>
     stamp = f'<p class="stamp">{esc(spec["stamp"])}</p>' if spec.get("stamp") else ""
     contents = (f'<nav class="toc" id="toc"><h2>{lab["contents"]}</h2><ol>{"".join(toc)}</ol></nav>'
                 if len(toc) > 1 else "")
     back = f'<a class="back" href="#toc">{lab["back"]}</a>' if contents else ""  # position: fixed — on every page
     values = {"lang": esc(spec.get("lang", "ru")), "title": esc(spec["title"]),
-              "css": (HERE / "report.css").read_text(encoding="utf-8"), "running": running,
+              "css": (HERE / "document.css").read_text(encoding="utf-8"), "running": running,
               "subtitle": f'<p class="subtitle">{esc(spec["subtitle"])}</p>' if spec.get("subtitle") else "",
               "meta": f'<dl class="meta">{meta}</dl>' if meta else "", "stamp": stamp, "toc": contents,
               "body": dead_refs("\n".join(body), contents, warn), "back": back}
     page = re.sub(r"\{\{(\w+)\}\}", lambda m: values[m.group(1)], (HERE / "template.html").read_text(encoding="utf-8"))
     return page, counter[0]
+
+
+def running_text(spec: dict) -> str:
+    """The running header: «running» of the spec, else the stamp and the title."""
+    return spec.get("running") or (f"{spec['stamp']} · " if spec.get("stamp") else "") + spec["title"]
 
 
 def toc_entry(target: str, title: str) -> str:
@@ -956,7 +983,7 @@ def pdf_done(pdf: Path) -> bool:
 
 def print_pdf(browser: str, page: Path, pdf: Path) -> str:
     """HTML → PDF; '' — done, else the reason. A complete PDF ends the run: some builds keep running after it."""
-    profile = tempfile.mkdtemp(prefix="jdi-report-")
+    profile = tempfile.mkdtemp(prefix="jdi-pdf-")
     cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
            "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update",
            "--disable-default-apps", "--mute-audio", f"--user-data-dir={profile}", "--no-pdf-header-footer",
@@ -999,6 +1026,162 @@ def print_pdf(browser: str, page: Path, pdf: Path) -> str:
     return f"exit {proc.returncode}: {err.strip()[-300:]}"
 
 
+# ---------- layout check after the print ----------
+
+PAPER = {"portrait": 210 - 32, "landscape": 297 - 32}  # mm of text across the page: A4 minus the side margins
+RUNNING_SHARE = 0.95  # of the text width: longer, the running header wraps in the top margin and leaves the page
+LAYOUT_JS = """(function(){
+var MM=96/25.4,out=[],W=%s,R=%s;
+document.querySelectorAll('.cover,.toc,main').forEach(function(e){e.style.maxWidth='none';e.style.padding='0';e.style.margin='0'});
+document.body.style.padding='0';
+document.querySelectorAll('section.section').forEach(function(s){
+ s.style.width=(s.classList.contains('landscape')?W.landscape:W.portrait)*MM+'px';s.style.boxSizing='border-box'});
+function mm(px){return Math.round(px/MM)}
+document.querySelectorAll('.block[data-p]').forEach(function(b){
+ var p=b.getAttribute('data-p');
+ var bad=null;
+ b.querySelectorAll('td,th,.tile,pre,dd').forEach(function(e){
+  if(!bad&&e.scrollWidth>e.clientWidth+2)bad=e});
+ if(bad){var what=bad.classList.contains('tile')?'a tile':bad.tagName=='PRE'?'code':'a cell';
+  out.push(p+': '+what+' wider than its box by '+mm(bad.scrollWidth-bad.clientWidth)+' mm: «'+
+   (bad.textContent||'').trim().slice(0,40)+'»')}
+ else if(b.scrollWidth>b.clientWidth+2)out.push(p+': wider than its page by '+mm(b.scrollWidth-b.clientWidth)+' mm');
+});
+var s=document.createElement('span');s.style.font='8pt system-ui, Arial, sans-serif';s.style.whiteSpace='nowrap';
+s.textContent=R;document.body.appendChild(s);
+if(s.getBoundingClientRect().width>W.portrait*MM*%s)
+ out.push('running header: '+mm(s.getBoundingClientRect().width)+' mm, the margin holds '+mm(W.portrait*MM*%s)+
+  ' mm — it wraps and leaves the page; a shorter «running» in the spec');
+var pre=document.createElement('pre');pre.id='jdi-layout';pre.textContent=JSON.stringify(out);document.body.appendChild(pre);
+})();"""
+
+
+def layout(browser: str, page: Path) -> list[str]:
+    """Blocks wider than their page and a running header longer than its margin box, by the page laid out at the width
+    of its paper in the same browser (`--dump-dom`); [] — fine or not measured (the browser failed — a warning)."""
+    text = page.read_text(encoding="utf-8")
+    m = re.search(r'@top-left \{ content: "((?:[^"\\]|\\.)*)"', text)
+    running = re.sub(r"\\3c ", "<", m.group(1)) if m else ""
+    js = LAYOUT_JS % (json.dumps(PAPER), json.dumps(running), RUNNING_SHARE, RUNNING_SHARE)
+    probe = text.replace("default-src 'none';", "default-src 'none'; script-src 'unsafe-inline';", 1)
+    probe = probe.replace("</body>", f"<script>{js}</script>\n</body>", 1)
+    folder = tempfile.mkdtemp(prefix="jdi-pdf-layout-")
+    try:
+        f = Path(folder) / "probe.html"
+        f.write_text(probe, encoding="utf-8")
+        cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+               "--disable-extensions", "--disable-background-networking", "--disable-sync", "--mute-audio",
+               f"--user-data-dir={Path(folder) / 'profile'}", "--window-size=1400,1000", "--dump-dom", f.as_uri()]
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            cmd.insert(1, "--no-sandbox")
+        try:
+            dom = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT).stdout
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return [f"layout not checked: {e}"]
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    got = re.search(r'<pre id="jdi-layout">(.*?)</pre>', dom, re.S)
+    if not got:
+        return ["layout not checked: the browser gave no page"]
+    return json.loads(html.unescape(got.group(1)))
+
+
+# ---------- Markdown of the spec ----------
+
+DOTS = {"red": "🔴", "orange": "🟠", "yellow": "🟡", "green": "🟢", "blue": "🔵", "grey": "⚪"}
+
+
+def md_cell(v, col: dict | None = None, badges: dict | None = None) -> str:
+    """A Markdown table cell: the value as text, «|» escaped, a line break — <br>; a badge word — its dot first."""
+    col = col or {}
+    text = fmt(v, col.get("digits")) if num(v) else ("" if v is None else str(v))
+    words = (badges or {}).get(col.get("badge")) if col.get("badge") not in (None, "level") else None
+    tone = mark(text, words) if words and text.strip() else None
+    text = (f"{DOTS[tone]} " if tone else "") + text
+    return text.replace("|", "\\|").replace("\r", "").replace("\n", "<br>")
+
+
+def md_table(head: list[str], rows: list[list[str]], right: list[bool] | None = None) -> list[str]:
+    right = right or [False] * len(head)
+    return ["| " + " | ".join(h.replace("|", "\\|") for h in head) + " |",
+            "|" + "|".join("---:" if r else "---" for r in right) + "|"] + ["| " + " | ".join(r) + " |" for r in rows]
+
+
+def md_text(md: str) -> list[str]:
+    """A text block: headings one level down (`#` → `###`: `#` is the title, `##` — a section), «{#id}» dropped."""
+    out, fence = [], False
+    for line in md.split("\n"):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        elif not fence and re.match(r"^#{1,3}\s", line):
+            line = "##" + HEADING_ID.sub("", line).rstrip()
+        out.append(line)
+    return out
+
+
+def to_markdown(spec: dict, base: Path) -> tuple[str, int]:
+    """The spec (checked) as Markdown, masked like the page: the same title, sections and blocks; (text, masked)."""
+    counter = [0]
+    spec = mask_all(spec, counter)
+    lab, badges = LABELS[spec.get("lang", "ru")], spec.get("badges") or {}
+    out = [f"# {spec['title']}", ""]
+    if spec.get("stamp"):
+        out += [f"**{spec['stamp']}**", ""]
+    if spec.get("subtitle"):
+        out += [f"*{spec['subtitle']}*", ""]
+    meta = [(lab["date"], spec.get("date")), (lab["state"], spec.get("state")),
+            (lab["recipients"], ", ".join(spec.get("recipients") or []))]
+    out += [f"- **{k}:** {v}" for k, v in meta if v] + ([""] if any(v for _, v in meta) else [])
+    for s in spec["sections"]:
+        if s.get("title"):
+            out += [f"## {s['title']}", ""]
+        for b in s["blocks"]:
+            t, lines = b["type"], []
+            if b.get("caption"):
+                lines += [f"**{b['caption']}**", ""]
+            if t == "text":
+                lines += md_text(b["md"])
+            elif t == "table":
+                cols = [c if isinstance(c, dict) else {"title": c} for c in b["columns"]]
+                rows = [r["cells"] if isinstance(r, dict) else r for r in b.get("rows") or []]
+                right = [c.get("align") == "right" or (c.get("align") is None and any(num(r[k]) for r in rows)
+                         and all(num(r[k]) or r[k] in (None, "") for r in rows)) for k, c in enumerate(cols)]
+                lines += md_table([c["title"] for c in cols],
+                                  [[md_cell(v, cols[k], badges) for k, v in enumerate(r)] for r in rows], right)
+            elif t == "chart":
+                if b.get("title"):
+                    lines += [f"**{b['title']}**", ""]
+                lines += md_table([b.get("y_label") or ""] + [str(x["name"]) for x in b["series"]],
+                                  [[md_cell(x)] + [md_cell(x_["values"][i]) for x_ in b["series"]]
+                                   for i, x in enumerate(b["x"])], [False] + [True] * len(b["series"]))
+            elif t == "diagram":
+                if b.get("title"):
+                    lines += [f"**{b['title']}**", ""]
+                lines += ["```mermaid", b["mermaid"].rstrip(), "```"]
+            elif t == "findings":
+                items = b.get("items")
+                if items is None:
+                    from findings import read  # noqa: PLC0415
+                    items = mask_all(read(base / b["file"]), counter)
+                lines += md_table([lab["level"], lab["tag"], lab["what"], lab["where"]], [
+                    [md_cell(f.get("level")), md_cell(f.get("tag")), md_cell(f.get("what")),
+                     md_cell((f.get("file") or f.get("key") or "") + (f":{f['line']}" if f.get("file") and f.get("line") else ""))]
+                    for f in items]) if items else [lab["none"]]
+            elif t == "kv":
+                items = b["items"].items() if isinstance(b["items"], dict) else b["items"]
+                lines += [f"- **{k}:** {fmt(v)}" for k, v in items]
+            elif t == "stats":
+                lines += [f"- **{fmt(it['value'])}** — {it['label']}" + (f" ({it['note']})" if it.get("note") else "")
+                          for it in b["items"]]
+            elif t == "image":
+                lines += [f"![{b.get('alt') or b.get('caption') or ''}]({b['file']})"]
+            if b.get("note"):
+                lines += ["", f"*{b['note']}*"]
+            if lines:
+                out += lines + [""]
+    return "\n".join(out).rstrip() + "\n", counter[0]
+
+
 # ---------- commands ----------
 
 def load(path: str):
@@ -1016,6 +1199,8 @@ def main() -> int:
     b = sub.add_parser("build")
     b.add_argument("spec")
     b.add_argument("--out", required=True)
+    b.add_argument("--name", default="document", help="file names <name>.html, <name>.pdf (default «document»)")
+    b.add_argument("--md", help="also write the spec as Markdown to this file")
     b.add_argument("--html-only", action="store_true")
     b.add_argument("--root", help="the folder image files may come from (default — the spec's folder)")
     c = sub.add_parser("check")
@@ -1034,25 +1219,34 @@ def main() -> int:
     errors = [why] if why else check(spec)
     if errors:
         for e in errors[:30]:
-            print(f"report: {e}", file=sys.stderr)
+            print(f"pdf: {e}", file=sys.stderr)
         return 1
     if a.cmd == "check":
-        print("report: spec ok")
+        print("pdf: spec ok")
         return 0
     warn: list[str] = []
     try:
         page, masked = render(spec, Path(a.spec).resolve().parent, Path(a.root).resolve() if a.root else None, warn)
     except ValueError as e:  # a findings file with a bad line
-        print(f"report: {e}", file=sys.stderr)
+        print(f"pdf: {e}", file=sys.stderr)
         return 1
     for w in warn[:20]:
-        print(f"report: warning: {w}", file=sys.stderr)
+        print(f"pdf: warning: {w}", file=sys.stderr)
     if len(warn) > 20:
-        print(f"report: warning: … {len(warn) - 20} more", file=sys.stderr)
+        print(f"pdf: warning: … {len(warn) - 20} more", file=sys.stderr)
+    if not NAME.fullmatch(a.name):
+        print("pdf: --name — letters, digits, _ . - (no folder)", file=sys.stderr)
+        return 2
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "report.html").write_text(page, encoding="utf-8")
-    print(f"report: {out / 'report.html'}" + (f" (secrets masked: {masked})" if masked else ""))
+    page_file, pdf_file = out / f"{a.name}.html", out / f"{a.name}.pdf"
+    page_file.write_text(page, encoding="utf-8")
+    print(f"pdf: {page_file}" + (f" (secrets masked: {masked})" if masked else ""))
+    if a.md:
+        md, _ = to_markdown(spec, Path(a.spec).resolve().parent)
+        Path(a.md).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.md).write_text(md, encoding="utf-8")
+        print(f"pdf: {a.md}")
     if a.html_only:
         return 0
     lab = LABELS[spec.get("lang", "ru")]
@@ -1060,18 +1254,20 @@ def main() -> int:
     if not browser:
         print(lab["no_pdf"].format(env=ENV))
         return 2
-    why = print_pdf(browser, out / "report.html", out / "report.pdf")
+    why = print_pdf(browser, page_file, pdf_file)
     if not why and 'class="toc-n"' in page:  # the second print: the contents with page numbers
-        pages = dest_pages((out / "report.pdf").read_bytes())
+        pages = dest_pages(pdf_file.read_bytes())
         if pages:
-            (out / "report.html").write_text(fill_toc(page, pages), encoding="utf-8")
-            why = print_pdf(browser, out / "report.html", out / "report.pdf")
+            page_file.write_text(fill_toc(page, pages), encoding="utf-8")
+            why = print_pdf(browser, page_file, pdf_file)
         else:
-            print("report: warning: the contents without page numbers — the PDF destinations not read", file=sys.stderr)
+            print("pdf: warning: the contents without page numbers — the PDF destinations not read", file=sys.stderr)
     if why:
         print(f"{lab['pdf_failed']} ({why})")
         return 2
-    print(f"report: {out / 'report.pdf'}")
+    for w in layout(browser, page_file)[:20]:
+        print(f"pdf: warning: {w}", file=sys.stderr)
+    print(f"pdf: {pdf_file}")
     return 0
 
 

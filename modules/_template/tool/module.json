@@ -1,0 +1,27 @@
+{
+  "name": "tool",
+  "version": "0.1.0",
+  "contract": "0.21",
+  "kind": "tool",
+  "title": "<Name>",
+  "description": "Tool <Name>: <what it does for any task or module>",
+  "requires": [],
+  "detect": [],
+  "declares": {
+    "tool.main": {
+      "kind": "file",
+      "assembly": "replace",
+      "about": "<what a role reads here: the program's call, its input and output, the rules of its use>",
+      "missing": "<what a role does without the module>"
+    }
+  },
+  "tools": [],
+  "slots": {
+    "tool.main": "main.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

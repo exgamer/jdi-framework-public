@@ -1,7 +1,7 @@
 {
   "name": "gosdk-github",
   "version": "0.1.0",
-  "contract": "0.20",
+  "contract": "0.21",
   "kind": "stack",
   "description": "Go SDK gosdk-* — public version (GitHub, github.com/exgamer)",
   "requires": [

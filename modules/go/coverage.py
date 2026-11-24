@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Test coverage of a Go repository in Docker — slot `test.coverage.docker` of the go module (`tools/audit/audit.py
-coverage --docker`: only a repository whose code the user let run in a container).
+"""Test coverage of a Go repository in Docker — slot `test.coverage.docker` of the go module (`/jdi-audit`, phase
+`coverage --docker`: only a repository whose code the user let run in a container).
 
   coverage.py <repository> [--image IMAGE] [--host-deps]
       Modules — every `go.mod` of the repository (not under `vendor/`, `node_modules/`, `.git/`); per module:

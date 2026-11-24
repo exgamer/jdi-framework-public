@@ -1,0 +1,10 @@
+{
+  "about": "Report names of this module's own tags (`tools/findings/tag-names.json`, «about»): 2–5 words, what is wrong.",
+  "ru": {
+    "audit-claim-unsupported": "Вывод без подтверждения",
+    "audit-state-unpinned": "Не указан проверенный коммит",
+    "audit-triage-wrong": "Находка не в своей корзине",
+    "code-hotspot": "Горячая точка кода",
+    "single-owner-module": "Модуль одного автора"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "about": "System audit scores — the only place of their numbers (`modules/audit/score.py`, `modules/audit/system-audit.md`, «Result»). A score is 0–100: 100 × e^(−lost / `scale`), lost — the sum of the open findings' penalties (suppressed ones do not count), so a long list does not flatten every component to 0; the k-th finding of one tag in one component counts its penalty × `repeat_decay`^(k−1) (one problem repeated is not k problems); per component, per axis of a component and for the system (the components' average weighted by role). An axis of a finding — by its tag, from the catalogs (`score.py` `tag_axes`). `exposure` — the multiplier of a [SECURITY] or security-axis penalty by the component's confirmed trust zone (`system.yaml` `zone`): client and external — reached from the internet, partner — by partners, internal and infra — only from inside; no confirmed zone — `unknown`. `tests_cap` — the highest «tests» axis of a component by the fact of its clone (`audit.py` `tests_state`): no tests, tests not run in CI, run in CI, not known (no clone). `security_cap` — the best letter of a component (and of the system) with an open [SECURITY]. `outside_owners` — owners of a finding (`findings.py` `owner`) outside the component's own work: its finding stays in the report («outside the component»), takes no points and does not cap the letter. `triage` — the lists of the findings' buckets «urgent / backlog / optional» (the rule — slot `audit.assessment`, `#triage`; `audit.py` `triage`): the public zones, the risk levels that make a linked finding urgent, the tags of money or data loss, the style tags of a [WARNING] that is optional.",
+  "penalty": {"[SECURITY]": 25, "[ERROR]": 8, "[WARNING]": 2, "[INFO]": 0},
+  "repeat_decay": 0.5,
+  "scale": 150,
+  "tests_cap": {"none": 0, "not_in_ci": 50, "in_ci": 100, "unknown": 100},
+  "unconfirmed_security": 0.5,
+  "exposure": {"client": 1.0, "external": 1.0, "partner": 0.9, "internal": 0.75, "infra": 0.6, "unknown": 1.0},
+  "axes": ["security", "quality", "tests", "performance"],
+  "role_weight": {"backend": 3, "data": 3, "frontend": 2, "mobile": 2, "infra": 2, "edge": 2, "library": 1, "external": 1, "unknown": 1},
+  "letters": [["A", 90], ["B", 75], ["C", 60], ["D", 40], ["E", 0]],
+  "security_cap": "C",
+  "outside_owners": ["platform", "product"],
+  "priority": {"[SECURITY]": "Highest", "[ERROR]": "High", "[WARNING]": "Medium", "[INFO]": "Low"},
+  "triage": {"public_zones": ["client", "external"], "risk_levels": ["critical", "high"],
+             "loss_tags": ["missing-idempotency", "double-processing", "lost-update", "out-of-order-overwrite",
+                           "multi-write-without-transaction", "cross-service-write-assumed-atomic", "side-effect-without-outbox"],
+             "optional_tags": ["ai-style-comment", "class-too-long", "command-query-form", "constant-not-enum", "dead-code-left",
+                               "design-token-bypassed", "dto-setter-widened-type", "enum-untyped", "file-wrong-location",
+                               "interface-file-group", "nested-call-chain", "query-split-into-pieces", "raw-design-value",
+                               "route-id-constrained", "task-artifact-ref-in-code", "unclear-copy"]},
+  "quick_fix": {"effort": ["S"], "levels": ["[SECURITY]", "[ERROR]"], "buckets": ["urgent"]}
+}

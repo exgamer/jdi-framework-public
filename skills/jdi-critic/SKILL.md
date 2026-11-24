@@ -33,7 +33,7 @@ Result files — from the brief; no brief — `docs/tasks/<key>/*.md` except req
 
 ## Step 3 — Report
 
-`critique.md`: table "file:line — what is wrong — tag and level" (level — only from the tag catalogs), verdict: ACCEPTED (no [ERROR]) or NOT ACCEPTED. A remark without a broken rule — `result-note`. Round 2+ — `{DF}/approaches/process/role-chain.md`, "Direction chain", level `critic`.
+`critique.md`: table "file:line — what is wrong — tag and level" (level — only from the tag catalogs), the line `Verdict: ACCEPTED` (no [ERROR]) or `Verdict: NOT ACCEPTED` — one per round (`tools/guard/result.py` reads it). A remark without a broken rule — `result-note`. Round 2+ — under the heading `## Round N` in the same file (`{DF}/approaches/process/role-chain.md`, "Direction chain", level `critic`): without it the rounds merge and the previous round's rows count against the new verdict.
 
 ## Step 4 — Result
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Where a dependency comes from — by the lock file, no network: runtime or dev only, direct or transitive, and the
-chain from a direct dependency of the project («who brought it»). Read by `tools/audit/audit.py scan` for each
+chain from a direct dependency of the project («who brought it»). Read by the system audit's `scan` phase (`/jdi-audit`) for each
 `dependency-risk` row (trivy, the stack's own audit): a dev-only package is not shipped, a transitive one is fixed by
 an override, not by an update of the project's own requirement.
 

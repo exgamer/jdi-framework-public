@@ -217,17 +217,25 @@ def rounds(text: str) -> list[tuple[int, list[str]]]:
     return out
 
 
-def verdict(lines: list[str], keys) -> tuple[str | None, str]:
-    """(verdict key | None, raw value) from a `| Verdict | … |` row or a `Verdict: …` line."""
+def verdict_raws(lines: list[str], keys) -> list[str]:
+    """The verdict values of a round: `| Verdict | … |` rows and `Verdict: …` lines, then lines that are only a verdict
+    (`**NOT ACCEPTED**`, `## ACCEPTED`)."""
+    out = []
     for line in lines:
         c = cells(line) if line.lstrip().startswith("|") else None
         if c and len(c) > 1 and is_term(c[0].strip("*"), "report.verdict"):
-            raw = c[1]
-        else:
-            m = re.match(rf"^\W*{rx('report.verdict')}\W*:\W*(.+)", line.strip(), re.I)
-            if not m:
-                continue
-            raw = m.group(1)
+            out.append(c[1])
+            continue
+        m = re.match(rf"^\W*{rx('report.verdict')}\W*:\W*(.+)", line.strip(), re.I)
+        if m:
+            out.append(m.group(1))
+    bare = {f.casefold() for k in keys for f in forms(k)}
+    return out + [x.strip() for x in lines if x.strip() and x.strip(" *_#>`.:").casefold() in bare]
+
+
+def verdict(lines: list[str], keys) -> tuple[str | None, str]:
+    """(verdict key | None, raw value) of the round's first verdict (`verdict_raws`)."""
+    for raw in verdict_raws(lines, keys)[:1]:
         rest, found = raw, []
         for k in keys:  # longest first: «NOT ACCEPTED» before «ACCEPTED»
             for f in forms(k):
@@ -237,6 +245,13 @@ def verdict(lines: list[str], keys) -> tuple[str | None, str]:
                     break
         return (found[0] if len(found) == 1 else None), raw.strip()
     return None, ""
+
+
+def verdict_twice(lines: list[str], keys, where: str) -> list[str]:
+    """Two verdicts in one round — a later round written without its «Round N» heading: its rows would be counted here."""
+    n = len(verdict_raws(lines, keys))
+    return [f"{where}: {n} verdicts in one round — each next round under its heading «## Round N» "
+            f"(role-chain.md, «Direction chain»)"] if n > 1 else []
 
 
 def tag_problems(tag: str, level: str, row: str, cat: dict, log: str, where: str) -> list[str]:
@@ -352,6 +367,7 @@ def table_report_problems(name: str, text: str, cat: dict, log: str, project: Pa
                     continue
                 errors += level in ("level.security", "level.error")
                 out += tag_problems(tag, level, line, cat, log, where)
+        out += verdict_twice(lines, VERDICTS[name], where)
         got, raw = verdict(lines, VERDICTS[name])
         neg, pos = VERDICTS[name]
         if got is None:

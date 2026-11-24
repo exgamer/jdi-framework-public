@@ -69,10 +69,11 @@
       "owner": [
         "tools/modules/settings.py"
       ],
-      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, warn_line, ui_app {start, cwd, url, ready, timeout, stand}",
+      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, warn_line, ui_app {start, cwd, url, ready, timeout, stand}, untrusted_code [path]",
       "same_in_copies": true,
       "writers": [
-        "tools/install/wizard.py"
+        "tools/install/wizard.py",
+        "tools/guard/untrusted.py"
       ]
     },
     "models.json": {

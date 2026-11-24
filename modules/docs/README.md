@@ -5,6 +5,6 @@ Project documents (guide, regulation, reference, README, ADR, runbook, postmorte
 - Connecting: `{"name": "docs", "source": "{DF}/modules/docs"}` in the `modules` list of the project's `.jdi/modules.json`, then `install.sh <project>` — installs `jdi-tech-writer`.
 - Chain (slot `chain`): `analyst` → `jdi-tech-writer:program` → `critic:critic`.
 - Example: `/jdi service deployment guide for the on-call engineer: steps, rollback, whom to contact`.
-- Guides — slot `docs.guides` (`guides/`, keys `doc-*`: types and how to pick, style, structure, README, API, ADR, runbook and postmortem, changelog and release notes, onboarding, diagrams, docs as code, accessibility and localization, assessment report — audit, review, delivery report); templates of document kinds — `results/<kind>.md`.
+- Guides — slot `docs.guides` (`guides/`, keys `doc-*`: types and how to pick, style, structure, README, API, ADR, runbook and postmortem, changelog and release notes, onboarding, diagrams, docs as code, accessibility and localization; `doc-report` — a pointer: a report for people is not a documentation type, its base — module `report`, the document — module `pdf`); templates of document kinds — `results/<kind>.md`.
 - Result form — `results/docs.md`, reviewer checklist — `checklist.md`, tags — `review-tags.md`.
 - Program check — `verify.py` (training example — `examples/docs.md` and `examples/guide.md`).

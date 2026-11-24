@@ -1,7 +1,7 @@
 {
   "name": "playwright",
   "version": "0.1.0",
-  "contract": "0.20",
+  "contract": "0.21",
   "kind": "test",
   "description": "UI autotests with Playwright",
   "requires": [],

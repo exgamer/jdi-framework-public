@@ -129,6 +129,8 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
 from manifest import chain, chain_spec, manifests, project_modules  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "guard"))
+from untrusted import refused as untrusted  # noqa: E402
+sys.path.insert(0, str(DF / "tools" / "guard"))
 import leaks  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "journal"))
 import journal as checks  # noqa: E402 — the check journal's owner (`selfcheck.py` has its own `journal()`)
@@ -1747,7 +1749,8 @@ def cmd_run(args):
     global PART_TIMEOUT
     project = Path(args.project).resolve()
     PART_TIMEOUT = part_timeout(project)
-    why = not_a_repo(project)
+    why = not_a_repo(project) or untrusted(project, project / args.sub if args.sub else None,
+                                            *[project / f for f in args.files or []])
     if why:
         print(f"{en('selfcheck.not-run')}: {why}")
         return 2
@@ -2317,6 +2320,10 @@ def cmd_wrap(argv: list[str]) -> int:
                   or Path.cwd())
     line = cmd[0] if len(cmd) == 1 else shlex.join(cmd)  # one string — a shell line; words — one command
     cwd = Path.cwd()
+    why = untrusted(cwd) or untrusted(root)
+    if why:
+        print(f"selfcheck.py run: not run — {why}")
+        return 2
     global PART_TIMEOUT
     PART_TIMEOUT = part_timeout(root)  # the lock wait — 2 × the project's part limit
     with lock(root, "run"):

@@ -38,6 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 from manifest import chain, lint_engines, lint_profile, manifests  # noqa: E402
 from terms import en  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "guard"))
+from untrusted import refused as untrusted  # noqa: E402
 
 CACHE = Path.home() / ".cache" / "jdi-lint"
 
@@ -126,6 +128,10 @@ def main():
     p.add_argument("--setup", action="store_true", help="project install (install.sh): what the stack engine needs once "
                    "(PHP — pick the container and remember it); engines without setup — nothing")
     a = p.parse_args()
+    why = untrusted(a.project, Path(a.project) / a.sub if a.sub else None)
+    if why:
+        print(f"lint.py: run not performed — {why}", flush=True)
+        return 2
     try:
         a.profile = profile_of(Path(a.project).expanduser().resolve(), a.stack)
     except ValueError as e:

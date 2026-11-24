@@ -11,7 +11,8 @@
                                  the main session compacted while a framework command ran (none started since; no mark
                                  needed) — deny, except Read, editing the task records and one call of the framework's
                                  restart scripts (session.py compact_stop)
-  hooks.py posttool            — for PostToolUse (Bash): long output → summary plus the full log (`tools/guard/squeeze.py`;
+  hooks.py posttool            — for PostToolUse (Bash): secrets masked (`tools/guard/leaks.py` `redact`); long output →
+                                 summary plus the full log (`tools/guard/squeeze.py`;
                                  card gate there) as `updatedToolOutput`, other fields unchanged; else silent; a stream
                                  at Claude Code's output limit (`BASH_MAX_OUTPUT_LENGTH`, 30000) is already cut — the
                                  summary and the log say «cut by the runtime», counts are of the head only
@@ -98,7 +99,8 @@ PATH_KEYS = ("file_path", "notebook_path", "filePath", "pathInProject", "path", 
 READ_DENY = ["Read(.env)", "Read(.env.local)", "Read(.env.*.local)", "Read(.env.prod*)", "Read(.env.stag*)",
              "Read(.env.dev*)", "Read(.env.test*)", "Read(.env.live)", "Read(.env.secret*)", "Read(*.env)",
              "Read(*.pem)", "Read(*.key)", "Read(*.p12)", "Read(*.pfx)", "Read(id_rsa*)", "Read(id_ed25519*)",
-             "Read(.netrc)", "Read(.pgpass)", "Read(.git-credentials)", "Read(auth.json)", "Read(credentials*.json)"]
+             "Read(.netrc)", "Read(.pgpass)", "Read(.git-credentials)", "Read(auth.json)", "Read(credentials*.json)",
+             "Read(**/.git/config)"]  # a remote URL may carry a token (stop remote-url-print)
 
 # shared stop parsing — core (tools/guard/guard.py): the runtime only translates the hook input into stop subjects
 
@@ -367,7 +369,7 @@ def output(result):
 def cmd_pretool(_):
     project = os.environ.get("CLAUDE_PROJECT_DIR")
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.read(), strict=False)
     except ValueError as e:
         fail_open(project, f"hook input not parsed: {e}")
         return
@@ -379,13 +381,15 @@ def cmd_pretool(_):
 
 
 def posttool(data):
-    """PostToolUse output for a Bash result, or None: each long stream (stdout, stderr) → summary; the Bash result shape
+    """PostToolUse output for a Bash result, or None: secrets in each stream (stdout, stderr) masked (`leaks.py`
+    `redact`), each long stream → summary; the Bash result shape
     kept (`stdout`, `stderr`, `interrupted`, `isImage` — Claude Code ignores a value off the tool's output schema)."""
     resp = data.get("tool_response")
     if data.get("tool_name") != "Bash" or not isinstance(resp, dict) or not isinstance(data.get("tool_input"), dict):
         return None
     sys.path.insert(0, str(DF / "tools" / "guard"))
     from squeeze import squeeze  # noqa: E402
+    from leaks import redact  # noqa: E402
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     agent = data.get("agent_type") if isinstance(data.get("agent_type"), str) else None
     command = str(data["tool_input"].get("command") or "")
@@ -396,7 +400,12 @@ def posttool(data):
         limit = 30000
     for k in ("stdout", "stderr"):
         text = resp.get(k)
-        short = squeeze(project, agent, command, text, cut_at=len(text) if len(text) >= limit else None) \
+        size = len(text) if isinstance(text, str) else 0  # the runtime's cut — by the text as it came
+        if isinstance(text, str):  # a secret in the output (a token in a remote URL, a key in a log) — masked
+            text, n = redact(text)  # before it reaches the context (core/principles.md, «Secrets stay out of context»)
+            if n:
+                new[k] = text
+        short = squeeze(project, agent, command, text, cut_at=len(text) if size >= limit else None) \
             if isinstance(text, str) else None
         if short is not None:
             new[k] = short
@@ -408,7 +417,7 @@ def posttool(data):
 def cmd_posttool(_):
     project = os.environ.get("CLAUDE_PROJECT_DIR")
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.read(), strict=False)
         out = posttool(data) if isinstance(data, dict) else None
     except Exception as e:  # noqa: BLE001 — a hook failure must not stop the work: the output stays as it is
         fail_open(project, f"posttool: {type(e).__name__}: {e}")
@@ -545,7 +554,7 @@ def gate_reason(data, agent, transcript):
 
 def cmd_subagentstop(_):
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.read(), strict=False)
         reason = stop_decision(data) if isinstance(data, dict) else None
     except Exception:  # noqa: BLE001 — a hook failure must not stop the work
         return
@@ -579,7 +588,7 @@ def self_restart(data, project: Path) -> str | None:
 
 def cmd_stop(_):
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.read(), strict=False)
         project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
         nxt = self_restart(data, project) if isinstance(data, dict) else None
     except Exception:  # noqa: BLE001 — a hook failure must not stop the work
@@ -881,7 +890,7 @@ def status_line(settings: dict, project: Path, added: list) -> str | None:
 def cmd_statusline(_):
     """The red one-line chat warning (Claude Code status line; stdin — session JSON, not needed)."""
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.read(), strict=False)
     except ValueError:
         data = {}
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or (data.get("cwd") if isinstance(data, dict) else None) or os.getcwd())

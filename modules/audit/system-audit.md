@@ -2,7 +2,7 @@
 
 Run — `/jdi-audit`. An audit of a system of several repositories (backend, web, mobile, infrastructure, external
 partners): what is wrong inside each component and on the links between them. One repository and security only —
-`/jdi-security audit` (`security-audit.md`).
+`/jdi-security audit` (`approaches/process/security-audit.md`).
 
 The audit only orchestrates: phases, manifest, questions, budget, the findings file. Every check lives in its own place —
 the core, a direction, a stack — and this file links to it; a check written only here is a gap (`core/rules-evolution.md`).
@@ -20,8 +20,9 @@ the core, a direction, a stack — and this file links to it; a check written on
   into the clone). Each role keeps its
   own contract: it writes only the files its stops allow (a review — `<id>/review.md` of the run).
 - **Manifest** `system.yaml` — the user gives only the repositories (a link or a path, a branch); the rest is detected and
-  shown to confirm: stack — the repository's modules, role — the stack chain's direction, trust zone — by role, links —
-  the system map, tracker — the workspace modules. Format, keys and defaults — `tools/audit/manifest.py`, an example — `tools/audit/README.md`; a reference system with seeded defects — `tools/audit/examples/system/README.md`.
+  shown to confirm: stack — the repository's modules, role — the stack chain's direction, trust zone — by role, what stands in front (`front`: ingress,
+  gateway, WAF, mesh, NetworkPolicy, rate limit, TLS) — by the deploy files, else a question (`approaches/process/security.md#front`), links —
+  the system map, tracker — the workspace modules. Format, keys and defaults — `modules/audit/manifest.py`, an example — `modules/audit/README.md`; a reference system with seeded defects — `modules/audit/examples/system/README.md`.
 - First run — `manifest.py init` (a wizard of questions); an edit — one command (`add-repo`, `edit`, `confirm`); `check`
   before each run.
 - A local path is read as it is locally: for what runs in production — the link (`core/principles.md#checked-state`). The user's local copy of a linked repository — `local` of the repository (`manifest.py init --local-dir`, the wizard asks): `pin` clones from the server with `--reference` to it — fast, the state stays the server's.
@@ -53,16 +54,16 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   a result names the commits (`core/principles.md#checked-state`). A repository moved during the run — `pin --key <run>` again:
   a moved commit drops the marks of the later phases, they run again on the new commit.
 - **Scanners before agents** — phase 2 before 5–7; agents get the scanners' findings and judge reach and false alarms,
-  not search again (`security-audit.md`, A). A scanner «not run» — «Not checked» of the result. The modules declare
+  not search again (`approaches/process/security-audit.md`, A). A scanner «not run» — «Not checked» of the result. The modules declare
   what they scan, `audit.py scan` runs it: dependency freshness (slot `deps.outdated`, one folded finding per package
   manager), end of support of platforms (slot `deps.eol`), dependency licenses (slot `deps.licenses`, copyleft —
   `dependency-license-copyleft`), external scanners of the modules' files (slot `scanners`: hadolint, checkov of
   `devops`, gosec of Go, jscpd — duplication candidates, also between repositories for phase 7, Larastan of Laravel —
-  only where running the repository's code is allowed); <a id="hotspots"></a>hot spots of the git history — `tools/audit/hotspots.py` over 12
+  only where running the repository's code is allowed); <a id="hotspots"></a>hot spots of the git history — `modules/audit/hotspots.py` over 12
   months before the pinned commit: a file changed often and complex (churn × complexity, both in the top decile) —
   `code-hotspot`, the riskiest place to change, the first to cover with tests and split; a module with one author of
   ≥ 90 % of its commits — `single-owner-module`, knowledge in one head; abandoned code — a hint. trivy and semgrep —
-  optional; a result maps to a catalog tag by `tools/audit/scanner-tags.json`, the rest — hints for phase 6; their
+  optional; a result maps to a catalog tag by `modules/audit/scanner-tags.json`, the rest — hints for phase 6; their
   downloads (trivy's vulnerability database, semgrep's rules) — only on the phase 1a permission, without it trivy runs
   on a cached database or not at all, semgrep — not at all.
 - **Links — by the system map** — edges, authorization of edges, shared credentials and what to check by reading
@@ -74,10 +75,10 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   and Helm of any repository (none — «not drawn»); scenarios — from phase 7, a step without an edge of the map marked.
 - **System threat model** — per edge of C2: the trust boundary it crosses and what proves each side — the link question
   of `security.md` ("`design` mode — threat model"); zones — from the manifest.
-- **Component security** — the method of `security-audit.md` (B–D) on the component's clone, not a copy of it: the
+- **Component security** — the method of `approaches/process/security-audit.md` (B–D) on the component's clone, not a copy of it: the
   perimeter — the clone, scanners — done (phase 2), the report — `<id>/security.md` of the run instead of
   `review_result/`.
-- **Component quality, tests, performance** — a review without a diff (`review.md`, `--all`): levels by the rules, no
+- **Component quality, tests, performance** — a review without a diff (`approaches/process/review.md`, `--all`): levels by the rules, no
   «inherited»; performance — slot `patterns` (`code-performance`, `performance`) of the component's stack; the
   patterns its code calls for — by its file names (`audit.py` `features`: money — `payments`, `idempotency`,
   `transactions`; a message broker — `async`, `outbox`), a line of `brief.md`.
@@ -89,7 +90,7 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   reading — only the workspace (the clones, `{DF}`), not another project of the machine; env files with values — closed
   by the secret read deny: templates and the masked scanner findings, a test env file — «not checked».
 - **Between services** — the direction checklist (slot `checklist`, `#between-services`, `#between-services-state`) on each edge and the tags of the
-  security catalog (`security.md#catalog`); business invariants of the manifest — where each can break
+  security catalog (`approaches/process/security.md#catalog`); business invariants of the manifest — where each can break
   (`analysis.md`, "Invariants").
 - **Personal data** — the candidates of `map/pd.json` (`tools/map/pd.py`: the project maps' fields and columns by the
   core dictionary `core/pd-fields.json`, per component and per edge); the flows — phase 7 by
@@ -106,8 +107,8 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   `## UX` (mode, roles, key jobs, main problems), «Opinion» and «Research plan» — in the report, not findings;
   findings — axis quality.
 - **Findings** — one schema (`tools/findings/findings.py`): `merge` takes the tables of the components' reports
-  (`review.md`, «Persistence»; columns by the header names, a level column or the section; a finding row not read — a
-  warning) and the rows `{tag, level, file: "<id>/<path>", line, what}` of `cross/findings.jsonl`, adds
+  (`approaches/process/review.md`, «Persistence»; columns by the header names, a level column or the section; a finding row not read — a
+  warning), the finding tables of `cross/<group>.md` (Phase 7) and the rows `{tag, level, file: "<id>/<path>", line, what}` of `cross/findings.jsonl`, adds
   the id and the commit; a recommendation — `fix` (an optional column «Fix» of a report table, `fix` of a row), by
   the agents of phases 6–7; a fix that changes a contract with a side outside the audit (an API not in the manifest) —
   `fix` names what that side must confirm and the fallback on this side (a draft, the control removed); exceptions —
@@ -122,7 +123,7 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   question after pin when a scanner runs the code (phase 1a), otherwise with the list (phase 4), in an isolated
   environment when there is one.
 - **Budget** — the number of agents of phases 5–8 is estimated before them and asked with the list (phase 4); over
-  `max_agents` of the manifest — more units per agent, not more agents; the agent counts of `security-audit.md`, C per
+  `max_agents` of the manifest — more units per agent, not more agents; the agent counts of `approaches/process/security-audit.md`, C per
   component — within this budget.
 - **Repeat** — a new run (its date, `-N` the same day), `pin` and `delta` against the previous run: new, fixed, open; the commits that moved.
 
@@ -141,8 +142,8 @@ stand by «yes» (`core/principles.md#env-runs`). In the result — hot spots by
   of one tag in a component — decaying (one problem repeated); suppressed or outside the component (below) — nothing;
   the tests axis — not above the clone's tests fact (no tests, tests not run in CI). The system — the components'
   average weighted by role, a letter A–E; an open [SECURITY] caps the letter (component and system), the letter's cell
-  names its tasks. Scores — in the evidence appendix, not the headline. The report gives the penalties summed by component and axis. Numbers — only `tools/audit/score.json`;
-  the axis of a finding — by its tag in the catalogs (`tools/audit/score.py`).
+  names its tasks. Scores — in the evidence appendix, not the headline. The report gives the penalties summed by component and axis. Numbers — only `modules/audit/score.json`;
+  the axis of a finding — by its tag in the catalogs (`modules/audit/score.py`).
 - <a id="owner"></a>**Who fixes it** — the zone of a task: the component's team; DevOps — a deploy or CI file, a
   delivery catalog tag (in the score: it ships with the component); outside the component — the platform (the cause is
   in a shared package or the organization's kit, the same in every application: the team cannot close it in its
@@ -159,17 +160,17 @@ stand by «yes» (`core/principles.md#env-runs`). In the result — hot spots by
   effort marked) — the coordinator (`tasks.json`, kept on a rerun); the zone — «Who fixes it». A finding's level —
   its tag's catalog row (`merge` aligns an agent's row). Output — `tasks.md` and `tasks.csv`
   (Jira CSV import, labels — the tag and the axis); nothing is written to a tracker.
-- **Report** — `audit.py report [--lang ru|en]` → `report/report.pdf` (`tools/report`), stamped «confidential», the
-  manifest's `recipients` in the header; the form — slot `docs.guides` `doc-report`:
-  - the main part, for management — slot `docs.guides` `doc-report`, «The main part»: the card with the system's tiles,
+- **Report** — `audit.py report [--lang ru|en]` → `report/report.pdf` (`modules/pdf`), stamped «confidential», the
+  manifest's `recipients` in the header; the form — slot `audit.assessment`:
+  - the main part, for management — slot `audit.assessment`, «The main part»: the card with the system's tiles,
     about the system (what, for whom, the components' purpose, key scenarios), the verdict, the components, the summary by direction (every appendix plus money, performance, between services;
     «Result» counted by `audit.py`), the strengths, the system risks, between services (the links' verdicts of
     `cross/*.md`: the bad links, the rest counted; the invariants), the plan by actions, the cost of inaction, scope and
     limits, open questions; not filled (a line in «Scope and limits») — a finding card's likelihood (no likelihood data), the plan's «done» criterion (the retest is the next run); the card's scenario and prevention — in the finding's description and fix; the words
-    — the coordinator's `summary.json` (`skills/jdi-audit/SKILL.md`, Phase 10), required: without them — only a draft
+    — the coordinator's `summary.json` (`modules/audit/skills/jdi-audit/SKILL.md`, Phase 10), required: without them — only a draft
     (`--draft`); the plan's rows — the bucket and term, effort and owner — in the tasks appendix; the tile of the
     findings by bucket;
-  - the findings in three blocks by bucket (slot `docs.guides` `doc-report`, `#triage`; the coordinator's moves —
+  - the findings in three blocks by bucket (slot `audit.assessment`, `#triage`; the coordinator's moves —
     `summary.json` `triage`): «Срочно», «В бэклог», «Необязательно», each with the same direction sections (security,
     backend, frontend code, UX/UI, delivery, tests, personal data, between services), its findings by component (one
     problem in several places — one row; the secrets of the history — one table by repository) in the limits of its

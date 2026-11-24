@@ -18,13 +18,13 @@ Writes `.jdi/modules.json` (other keys kept), `.jdi/settings.json` (`language`),
 `tools/metrics/stats.py`; empty — off) — only in `.jdi/settings.local.json` (both not in git; the folder is created).
 Lists come from manifests: directions — `kind: direction` not required by another direction, label `title`,
 preselect — `suggest` globs and chains of detected stacks; stacks — `kind: stack` with the direction in the chain;
-extras — `host`/`nav`/`test`/`tracker` (`default` ones — only with a code direction or stack; a direction with its own role
+extras — `host`/`nav`/`test`/`tracker`/`design`/`tool` (`default` ones — only with a code direction or stack; a direction with its own role
 chain — not code even with a stack), organization — `org`.
 Repeated run: current values are the defaults, the user picks what to change.
 UI: arrows/space/enter in a terminal; numbered input when stdin or stdout is not a TTY, `TERM=dumb` or Windows;
 end of input — defaults for the rest. `--yes` (or flags only) — no questions: flags, else current, else detect.
 `--stack` keeps a listed stack that builds on a flagged one (`gosdk-github` on `go`): a flag replaces only what it names.
-`--extras` — hosting / IDE / tests / tracker modules (the whole list, `''` — none), `--org` — organization module (`none` — none),
+`--extras` — hosting / IDE / tests / tracker / design / tool modules (the whole list, `''` — none), `--org` — organization module (`none` — none),
 `--cloud` — models: no model config (removed) — the runtime default (slot `model.default`; Claude Code — sonnet → opus by
 plan row size), a runtime without one — the environment's model. A new project whose every runtime has a default gets it
 written as `.jdi/models.json` (the preset «Cloud by task size»); a repeated run keeps what is there.
@@ -56,7 +56,7 @@ SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / "tools" / "modules"))
 sys.path.insert(0, str(SRC / "tools" / "models"))
 sys.path.insert(0, str(SRC / "tools" / "install"))
-from manifest import chain, detected, manifests  # noqa: E402
+from manifest import EXTRA_KINDS, chain, detected, manifests  # noqa: E402
 import doctor  # noqa: E402
 from models import COMPACT_WINDOW, HUMAN, SLOT as CARDS_SLOT, card_problems, env_name, known_roles, runtime_default  # noqa: E402
 
@@ -64,7 +64,6 @@ WORK = ".jdi"
 EXAMPLES = SRC / "tools" / "models" / "examples"
 TIMEOUT = 4
 LANGS = [("ru", "Русский"), ("en", "English")]
-EXTRA_KINDS = ("host", "nav", "test", "tracker", "design")
 # step → one-line help shown above its menu (title prefix; the first match)
 HELP = (
     ("Change", "Pick the steps to change; the rest keep their current answers."),

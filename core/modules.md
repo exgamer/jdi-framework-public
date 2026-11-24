@@ -1,6 +1,6 @@
 # Modules: for module authors
 
-Contract version: **0.20**. While 0.x it may break; all modules are fixed in the same commit. With the first third-party module it becomes 1.0 and follows semver: a slot is renamed via a synonym, the installer warns about the rename. **Compatibility** of a module of another source (an own module, a module pack with `pack.json`) — one rule (`tools/modules/manifest.py`, `compatible`): 0.x — only the same version; from 1.0 — the same major and the module's minor not above the core's. `install.sh` (install and `--update`) stops on an incompatible module or pack and changes nothing; `tools/modules/check.py` checks own modules by the same rule, framework modules — the exact version.
+Contract version: **0.21**. While 0.x it may break; all modules are fixed in the same commit. With the first third-party module it becomes 1.0 and follows semver: a slot is renamed via a synonym, the installer warns about the rename. **Compatibility** of a module of another source (an own module, a module pack with `pack.json`) — one rule (`tools/modules/manifest.py`, `compatible`): 0.x — only the same version; from 1.0 — the same major and the module's minor not above the core's. `install.sh` (install and `--update`) stops on an incompatible module or pack and changes nothing; `tools/modules/check.py` checks own modules by the same rule, framework modules — the exact version.
 
 How a role takes a slot, a project without a stack module, the task chain, stops before action and overrides for the role — `core/contract.md`; here — manifest, module kinds, slot table, rules for module and core authors.
 
@@ -31,7 +31,7 @@ Manifest:
 }
 ```
 
-- `kind`: `direction` — work direction (`backend`; later client and non-dev areas), section «Direction module». `stack` — language, framework or SDK; a project has one or more. `runtime` — the roles' runtime, exactly one. `nav` — code navigation, optional. `test` — test kind, optional. `host` — repository hosting (MR, threads, replies), at most one per project (section «Hosting module»). `tracker` — task tracker (an issue by key, the tracker's API and objects), at most one per project, any direction (section «Tracker module»). `org` — organization agreements, at most one per project (section «Organization module»). `design` — UI/UX design roles for tasks with screens (slot `design.roles`), optional, any direction with a user interface.
+- `kind`: `direction` — work direction (`backend`; later client and non-dev areas), section «Direction module». `stack` — language, framework or SDK; a project has one or more. `runtime` — the roles' runtime, exactly one. `nav` — code navigation, optional. `test` — test kind, optional. `host` — repository hosting (MR, threads, replies), at most one per project (section «Hosting module»). `tracker` — task tracker (an issue by key, the tracker's API and objects), at most one per project, any direction (section «Tracker module»). `org` — organization agreements, at most one per project (section «Organization module»). `design` — UI/UX design roles for tasks with screens (slot `design.roles`), optional, any direction with a user interface. `tool` — a capability any module or task may use (a document renderer, the base of a report), belongs to no direction (section «Tool module»).
 - `requires` — modules this one stands on: SDK — on a framework or language (an SDK module → `laravel` → `php`, `gosdk-github` → `go`), language — on a direction. Transitive; a cycle or a missing dependency — check error.
 - `detect` — project signs: a file in the root, optionally with a substring; one matching sign is enough.
 - `tools` — programs the module needs on the machine (`[]` — none); the chain's and the core's (`core/tools.json`) are added, a name in several — once, `required` if any says so, the highest `min`. Item: `name`, `why`, `required` (bool); `check` — shell command, exit 0 — present (none — checked by hand; `{DF}` — the framework root); `version` — regex with one group over its output, `min` — lowest version; `ready` — `{"check", "fix"}`: installed but not usable (not authorized, daemon stopped); `install` — `macos`, `linux` (command), `url`. Checked and offered for install by `tools/install/doctor.py` (wizard step «Requirements», `install.sh --doctor`); `--maintainer` — also the framework maintainer's (repository only).
@@ -40,13 +40,13 @@ Manifest:
 - `suggest` — a direction or a test module: file name globs (`[{"file": "package.json"}]`); a direction — the wizard preselects it when the file is in the project root, nothing connects by it (unlike `detect`), and next to a stack its side checks run for the folder holding the file (`tools/selfcheck/selfcheck.py`); a test module (`pytest.ini`) named in the project list — its analyzer (slot `lint.engine`, `tools/lint/lint.py <name> <folder>`) runs as a side check on each folder holding the file, for changes there.
 - `slots` — slot → value per slot kind (table below). Paths are relative to the module folder; `#anchor` is `<a id="anchor"></a>` in the file — at the start of its item (after the number or bullet) or in a heading: the section is read from the anchor to the next anchor or heading.
 - `overrides` — overrides of rules of the core or of a module of its chain, optional (section «Rule override»).
-- `declares` — direction and design modules only: slots it declares (section «Direction module»).
+- `declares` — direction, design and tool modules only: slots it declares (section «Direction module»).
 - `vocab` — a framework, SDK or organization module: names only it has (e.g. `["Eloquent", "DB::"]`); the framework's maintenance check finds them in general modules of its chain and the core — a specific rule in a general place.
 - `ab` — module files that affect code writing (`code`) and review findings (`review`); by them `/jdi-rule`, Step 3a, decides whether A/B and a review on a real MR are needed.
 
 **Stack module level** — `tools/modules/check.py` computes it from slots filled in the module's chain (itself and everything from `requires`). Mandatory: `checklist`, `structure`; a chain without them is rejected. Basic also needs `review.tags`, `example`; full — also `lint`, `module.selfcheck`, `ab.task`. Below basic — level "incomplete": the module is accepted, the role writes the needed form after a neighbouring project module, "no reference example" goes into the result (e.g. `php`).
 
-**New module** — `python3 tools/modules/new.py <kind> <name>` from `modules/_template/<kind>/` (`direction`, `stack`, `org`, `host`, `runtime` — `modules/_template/runtime/README.md`), own roles — `new.py role <module> jdi-<role>`; what is left to fill — `tools/modules/ready.py <folder>`. An own project module outside the framework — `--path <folder> --project <root>` (`/jdi-config module new`), a line in `.jdi/modules.json` with its `source` (`core/contract.md`, «Project module list»).
+**New module** — `python3 tools/modules/new.py <kind> <name>` from `modules/_template/<kind>/` (`direction`, `stack`, `org`, `host`, `runtime`, `tool` — `modules/_template/runtime/README.md`, `modules/_template/tool/README.md`), own roles — `new.py role <module> jdi-<role>`; what is left to fill — `tools/modules/ready.py <folder>`. An own project module outside the framework — `--path <folder> --project <root>` (`/jdi-config module new`), a line in `.jdi/modules.json` with its `source` (`core/contract.md`, «Project module list»).
 
 ## Core reference to a module
 
@@ -102,6 +102,15 @@ A `kind: "tracker"` module — a task tracker (Jira, YouTrack, GitLab issues): h
 - **Slots.** `tracker.*` and stops `guard` (section «Stops file»: writes to the tracker — only on the user's «yes»); `tracker.*` slots are unavailable to other module kinds. `requires` is empty.
 - **No module** — a task given as a key: ask the user for the task text (or a link the role can open); the tracker is not called by guessing its API.
 
+## Tool module
+
+A `kind: "tool"` module — a capability not tied to one area: a program and its rules any task, direction or module may use (`pdf` — a document for people from a spec; `report` — the base of any report). It does not change the task route and has no chain.
+
+- **Choice.** Connected by a line in the project list (the installer's extras step, `--extras`) or by `requires` of a module that stands on it (`audit` → `report` → `pdf`): the chain brings it. No `detect`, no `default`.
+- **Slots.** Own — declared in `declares`, named `<module>.<what>` (`pdf.render`, `report.base`): a role reads them by slot like a direction's; core «layers» slots too (`guard`, `review.tags`). `requires` — tool modules only.
+- **On it.** A module of another kind that builds on it (a report kind on the base, a module that renders a document) lists it in `requires` and references its files by path like any chain module; the core and a module outside its chain — only by slot.
+- **No module** — a slot's «missing» says what a role does (Markdown only, no PDF).
+
 ## Module packs
 
 A pack — a repository of modules outside the framework (a company's own stacks and organization module): `pack.json`
@@ -155,7 +164,7 @@ Value kinds: `file` — path or list of paths, optionally with `#anchor`; `map` 
 | `conventions` | file | layers | numbered stack conventions | skip |
 | `style` | file | layers | code formatting | above: `core/style.md` |
 | `security` | file | layers | direction measures and tags («Security tag catalog», «Measures by topic»; first layer), signs in stack code («Signs in code»), «Measures by layer», «Audit perimeter»; process, level rules, measures of any development — core `approaches/process/security.md` | above: `approaches/process/security.md` |
-| `review.tags` | file | layers | direction and stack tag catalog with levels; a module's own tags — their report names in `tag-names.json` next to it (`tools/audit/tag-names.json`, «about») | above: `approaches/process/review-tags.md` |
+| `review.tags` | file | layers | direction and stack tag catalog with levels; a module's own tags — their report names in `tag-names.json` next to it (`tools/findings/tag-names.json`, «about») | above: `approaches/process/review-tags.md` |
 | `review.checks` | file | layers | order of the stack's review checks | skip |
 | `sdk.capabilities` | file | replace | map "task → SDK package/class" | skip: plain-language project |
 | `sdk.lookup` | file | replace | how to find what the SDK already has: version, reference, docs | above: dependency sources in the project |
@@ -192,7 +201,7 @@ Value kinds: `file` — path or list of paths, optionally with `#anchor`; `map` 
 | `machine.cache` | commands | layers | a build cache of the stack shared by every copy on this machine: stdout — one JSON line `{"path", "clean"}` (its folder, the command that empties it); `parallel.py watch` — over `parallel_watch.cache_gb` an event offering the clean on the user's «yes», never cleaned by itself | skip: the cache grows unwatched |
 | `test.guide` | file | replace | how to write tests on the SDK | above: `approaches/process/testing.md` |
 | `test.ui` | file | replace | UI autotests | skip: UI tests are not written |
-| `test.coverage` | commands | replace | test coverage of the repository in a system audit (`tools/audit/audit.py coverage` — only a repository the user let run code): run in the project root by `sh -c`, the last stdout line holds the total percent `NN.N%`, exit 0; files it writes — temporary, outside the project | skip: «coverage not measured» |
+| `test.coverage` | commands | replace | test coverage of the repository in a system audit (`/jdi-audit`, `coverage` phase — only a repository the user let run code): run in the project root by `sh -c`, the last stdout line holds the total percent `NN.N%`, exit 0; files it writes — temporary, outside the project | skip: «coverage not measured» |
 | `test.coverage.docker` | commands | replace | the same coverage in a container (`audit.py coverage --docker` — a repository the user let run code only in a container): the command runs the repository's tests in Docker itself — dependencies fetched without running the repository's code, the tests without network, the repository mounted read-only (PHP `vendor/` — installed into the clone); also under `audit.py coverage --run` when the modules have no `test.coverage`; `--host-deps` appended — dependencies by the host's tools (`audit.py coverage --host-keys`); the last stdout line — `NN.N%`, exit 0 | skip: «coverage not measured» |
 | `ui.app` | commands | replace | how to start the app for a visual check: stdout — one JSON line `{"start", "cwd", "url", "ready", "timeout"}` (start command, its folder from the project root, app URL, URL or path answering when ready, seconds to wait); a field unknown — left out; `ui_app` of `.jdi/settings.json` (same fields, plus `stand` — the project's stand URL) overrides it field by field | skip: the slot `ui.look` command needs `--url` |
 | `ui.look` | file | replace | visual check of screens: when a role runs it and its command — starts the app by `ui.app`, opens pages or a step scenario at several widths in a clean headless browser, saves screenshots the role reads, prints mechanical findings; exit 0 — none, 1 — findings, 2 — not run with the reason | skip: «not visually verified» in the result (slot `ui.done`) |
