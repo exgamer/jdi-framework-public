@@ -1,7 +1,7 @@
 {
   "name": "vue",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "stack",
   "title": "Vue",
   "description": "Vue 3 + TypeScript — web client framework",
@@ -25,7 +25,9 @@
     "security": "security.md",
     "lint": [
       "python3 {DF}/tools/lint/lint.py vue <project root> --base <base>",
-      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>"
+      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/locales.py <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/ts_silence.py <project root> --base <base>"
     ],
     "lint.engine": {
       "vue": "lint/engine.py"

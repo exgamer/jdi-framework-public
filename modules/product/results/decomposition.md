@@ -15,3 +15,4 @@ Max size: 2d
 
 - `Max size` — optional, default `2d`; size per `README.md#form-size`, dependencies per `README.md#form-deps`.
 - `kind` — `user`, or `tech|research|refactor: <reason>`.
+- Into the tracker — slot `tracker.publish`: an epic and an issue per row, «depends on» → links; a plan first, the write on the user's «yes».

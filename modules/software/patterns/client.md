@@ -31,7 +31,7 @@ Any app with screens that talks to its backend — web client, mobile app, deskt
 
 ## <a id="session-reset"></a>Session reset
 
-- Logout, a user switch and a forced logout (refresh failed, account blocked) clear everything user-bound: tokens, in-memory stores and user-scope objects, caches (query, HTTP, images of private content), persisted state and the user's local data, queued changes, open realtime channels, the user's scheduled jobs, the analytics user id; device bindings (push token) are released on the server. Why: the next user on the same device sees the previous one's data. Platform list and tag — the direction's.
+- Logout, a user switch and a forced logout (refresh failed, account blocked) clear everything user-bound: tokens, in-memory stores and user-scope objects, caches (query, HTTP, images of private content), persisted state and the user's local data, queued changes, open realtime channels, the user's scheduled jobs, the analytics and error tracker user id; device bindings (push token) are released on the server. Why: the next user on the same device sees the previous one's data. Platform list and tag — the direction's.
 
 ## <a id="offline-queue"></a>Offline changes
 

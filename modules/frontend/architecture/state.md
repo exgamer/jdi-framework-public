@@ -24,6 +24,15 @@ Derived values — `computed`, selectors, `useMemo`.
 - State is serializable: no `Date` objects, class instances, functions, DOM nodes — SSR transfers state as JSON.
 - <a id="reset"></a>**Session reset** — slot `patterns` (`code-client`), `#session-reset` (`state-not-reset-on-logout`). Web form: stores (`$reset` or an equivalent), the query cache, `localStorage`/`IndexedDB` of the user, open realtime channels.
 
+## <a id="scope"></a>Selected scope
+
+A global choice of scope (tenant, organization, site) that filters every list — global store state.
+
+- Every list query key has the scope in it; a scope change refetches the lists (`data.md#query-keys`).
+- The user changes the scope — list filters and the page reset. The first set at app start — a silent refetch that keeps the filters from the URL.
+- A persisted scope keeps its owner's user id; another account drops it (`state-not-reset-on-logout`).
+- After permissions load, the scope is checked against the available ones: not available — the first available one, none — the no-permission state.
+
 ## <a id="ssr-state"></a>SSR
 
 On the server one module instance serves **all requests**. Mutable state at module level (`const state = reactive({})`, a module-level `let`, a singleton store created outside the request) is shared between users — one user's data leaks to another (`ssr-shared-state`; the general rule — slot `architecture` (`modularity`), `#no-global-state`). Only per-request state: the framework's request-scoped state, a store created per request, or client-only code.

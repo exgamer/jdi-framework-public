@@ -17,7 +17,7 @@ Checking IDE access at startup and offering to enable it — `nav.code#startup`:
 
 ## Project map <a id="project-map"></a>
 
-An index of the project's modules built by a script from code: a module per line (purpose, main types, entry points, layers) and a module section on request (files by layer, types and methods, interface implementations, routes → handlers, commands, consumers, migrations, links between modules). `/jdi` builds it once in Phase 0; run separately — `index` builds it itself. No `map.build` slot — no map, work as before (Grep/Read). A web client without a stack module — a map of its outbound calls and env only (the frontend direction's part): modules — Grep/Read.
+An index of the project's modules built by a script from code: a module per line (purpose, main types, entry points, layers) and a module section on request (files by layer, types and methods, interface implementations, routes → handlers, commands, consumers, migrations, links between modules). `/jdi` builds it once in Phase 0; run separately — `index` builds it itself. No `map.build` slot — no map, work as before (Grep/Read). A web client — its modules too (the frontend direction's part: FSD slices or a framework's domain folders, routes, stores, outbound calls).
 
 ```
 python3 {DF}/tools/map/map.py index <project root>                 # index, up to 60 lines

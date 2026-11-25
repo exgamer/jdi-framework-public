@@ -1,0 +1,23 @@
+{
+  "Colors": {
+    "$type": "color",
+    "Gray": {
+      "50": {"$value": {"colorSpace": "srgb", "components": [0.9686, 0.9686, 0.9725], "alpha": 1, "hex": "#f7f7f8"}},
+      "600": {"$value": {"colorSpace": "srgb", "components": [0.3608, 0.3725, 0.4], "alpha": 1, "hex": "#5c5f66"}},
+      "900": {"$value": {"colorSpace": "srgb", "components": [0.102, 0.1059, 0.1176], "alpha": 1, "hex": "#1a1b1e"}}
+    },
+    "White": {"$value": "#ffffff"},
+    "Text": {
+      "Primary": {"$value": "{Colors.Gray.900}"},
+      "Secondary": {"$value": "{Colors.Gray.600}"}
+    },
+    "Surface": {"Muted": {"$value": "{Colors.Gray.50}"}}
+  },
+  "Spacing": {
+    "$type": "dimension",
+    "Small": {"$value": {"value": 8, "unit": "px"}},
+    "Medium": {"$value": {"value": 16, "unit": "px"}}
+  },
+  "Radius": {"Medium": {"$type": "dimension", "$value": {"value": 8, "unit": "px"}}},
+  "$extensions": {"com.figma": {"modeName": "Light"}}
+}

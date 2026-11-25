@@ -12,6 +12,9 @@ Live updates from the server: WebSocket, Server-Sent Events, polling. A tag's fi
 | Server → client only (notifications, list changes) | SSE |
 | Both directions, presence, collaborative editing | WebSocket |
 
+- <a id="polling"></a>Polling runs only while the tab is visible and the page is active (a page in a page cache — paused when hidden); a top-of-list feed — only while scrolled to the top (`subscription-leak`).
+- At most one poll request in flight: the next tick waits for the answer (`response-race`). The screen shows the data age («updated 20 s ago»).
+
 ## <a id="connection"></a>Connection
 
 - One connection per tab, owned by one module (`shared/realtime`), not one per component.

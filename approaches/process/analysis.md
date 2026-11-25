@@ -28,6 +28,7 @@ A technical task ("add an index", "rename a file") — two lines: what, and the 
 # Requirements — <key>
 
 **Goal:** 1–2 sentences: why the business needs it.
+**Subject:** system | other — only in a chain without `code` when slot `chain.system-step` is filled (`role-chain.md#system-step`): `system` — the task describes a future system (own storage, contracts or events with other systems, integrations).
 
 ## Participants
 | Participant | Can do | Limited by |

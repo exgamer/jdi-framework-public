@@ -39,6 +39,7 @@ watch(() => props.filter.partnerId, (partnerId) => {
 
 const forbidden = computed(() => error.value?.statusCode === 403)
 const filtered = computed(() => props.filter.partnerId !== undefined)
+const empty = computed(() => data.value?.items.length === 0)
 
 function applyPartner(): void {
   emit('changeFilter', { ...props.filter, partnerId: positiveIntParam(partnerInput.value, undefined), page: 1 })
@@ -92,21 +93,23 @@ function resetFilter(): void {
     v-else-if="!data"
     label="Loading tariffs"
   />
-  <UiStateMessage
-    v-else-if="data.items.length === 0 && filtered"
-    kind="empty"
-    title="Nothing found"
-    text="No tariffs of this partner."
-  >
-    <UiButton @click="resetFilter">
-      Reset filter
-    </UiButton>
-  </UiStateMessage>
-  <UiStateMessage
-    v-else-if="data.items.length === 0"
-    kind="empty"
-    title="No tariffs yet"
-  />
+  <template v-else-if="empty">
+    <UiStateMessage
+      v-if="filtered"
+      kind="empty"
+      title="Nothing found"
+      text="No tariffs of this partner."
+    >
+      <UiButton @click="resetFilter">
+        Reset filter
+      </UiButton>
+    </UiStateMessage>
+    <UiStateMessage
+      v-else
+      kind="empty"
+      title="No tariffs yet"
+    />
+  </template>
   <template v-else>
     <UiTable
       caption="Tariffs"

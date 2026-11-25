@@ -9,6 +9,7 @@ Core Web Vitals and runtime cost of a web client. A tag's finding level — `rev
 - **LCP** ≤ 2.5 s, **INP** ≤ 200 ms, **CLS** ≤ 0.1 (75th percentile, field data when the project has it); a change does not make them worse (`web-performance-budget`).
 - Bundle: the size of the entry chunk and of a route chunk is watched (a bundle analyzer of the build); a jump — explained in the result.
 - A measurement beats a guess: Lighthouse / the browser performance panel / the framework's devtools before and after a performance change.
+- A page audit in CI (Lighthouse CI and similar, against the running app): first record a baseline of the current pages, then set thresholds from it. Why: a threshold guessed before the baseline fails every run or catches nothing.
 
 ## <a id="loading"></a>Loading
 

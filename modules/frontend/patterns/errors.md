@@ -33,6 +33,10 @@ Missing states — `missing-ui-states`.
 ## <a id="report"></a>Reporting
 
 - Tracker with context, no secrets or personal data, a localized message by error kind — slot `patterns` (`code-client`), `#screen-states` (`error-not-reported`).
+- API errors go to the tracker from one place — the API client. Expected answers (401, 403, 404, 422) and a cancelled request (`AbortError`) are not sent. Why: they are flow, not faults, and drown real errors.
+- The request path is sent with ids replaced (`/orders/12` → `/orders/:id`), so one error groups as one issue; no request or response body.
+- The tracker user — only the id and roles; set to `null` on logout (`architecture/state.md#reset`).
+- A 200 answer that leaves the app without a required context (the user has no available tenant or object) — an event to the tracker and the no-permission state, not an empty screen.
 - `console.log` is not left in committed code (`debug-output-left`).
 
 ## <a id="network"></a>Network

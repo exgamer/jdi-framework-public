@@ -1,7 +1,9 @@
-"""Playwright UI tests engine for `tools/lint/lint.py playwright <tests root> [--base REV]` (slot `lint.engine`): Python AST,
-standard library only — no ruff or pytest needed. Rules — `RULES.md` next to this file; finding —
-`file:line: message (tag) 🪪 pw:<id>` (a candidate — `file:line: candidate — verify: …`, does not fail), summary `pwcheck: files: N; findings: M`. With `--base` — changed and new `.py`
-files (`tools/lint/greps.py`, `changed`); task scripts under `docs/tasks/` — never.
+"""Playwright UI tests engine for `tools/lint/lint.py playwright <tests root> [--base REV]` (slot `lint.engine`): standard
+library only — no ruff, pytest or node needed. Python tests — AST; TS/JS tests (`@playwright/test`, `conventions-ts.md`) —
+line rules on `playwright.config.*`, files importing Playwright and files under an `e2e/` folder. Rules — `RULES.md` next
+to this file; finding — `file:line: message (tag) 🪪 pw:<id>` (a candidate — `file:line: candidate — verify: …`, does not
+fail), summary `pwcheck: files: N; findings: M`. With `--base` — changed and new files (`tools/lint/greps.py`, `changed`);
+task scripts under `docs/tasks/` — never.
 """
 from __future__ import annotations
 
@@ -11,7 +13,9 @@ import tokenize
 import re
 from pathlib import Path
 
-SKIP = {".venv", "venv", "node_modules", ".git", "site-packages", "__pycache__", ".jdi", ".pytest_cache"}
+SKIP = {".venv", "venv", "node_modules", ".git", "site-packages", "__pycache__", ".jdi", ".pytest_cache", ".nuxt", ".output",
+        "dist", "test-results", "playwright-report"}
+TS = (".ts", ".mts", ".cts", ".js", ".mjs", ".cjs")
 PAGE_OBJECT = {"pages", "components"}  # page objects: actions and waits only
 NO_RETRY = {"is_visible", "is_hidden", "is_enabled", "is_disabled", "is_checked", "is_editable", "text_content",
             "inner_text", "inner_html", "input_value", "get_attribute", "count", "title"}
@@ -31,8 +35,15 @@ RULES = {  # id: (tag, message)
     "test-package": ("ui-test-package-missing", "test folder without `__init__.py`"),
     "force-action": ("ui-force-action", "`force=True` / `dispatch_event(\"click\")` skips actionability checks — a real click, "
                      "or a reason comment on the line"),
+    "ts-hard-wait": ("ui-hard-wait", "`waitForTimeout` — wait for a state (`expect(...)`, `expect.poll`, `toPass`)"),
+    "ts-secret": ("hardcoded-secret", "a credential as a literal in an e2e helper or config — from env, no literal fallback"),
+    "ts-serial": ("ui-tests-dependent", "serial tests — each test sets up its own data; serial only for steps of one scenario "
+                  "with no state shared between tests"),
+    "ts-unit": ("ui-unit-in-e2e", "unit tests collected by Playwright — unit tests run by the unit runner next to "
+                       "the file; `testDir` — the e2e folder only"),
+    "ts-trace-lost": ("ui-trace-lost", "`trace` on a retry with no retries — no trace is written; `retain-on-failure`"),
 }
-CANDIDATES = {"force-action"}  # «candidate — verify»: the reviewer decides, the run does not fail
+CANDIDATES = {"force-action", "ts-serial"}  # «candidate — verify»: the reviewer decides, the run does not fail
 
 
 def _task_script(rel: str) -> bool:
@@ -41,11 +52,20 @@ def _task_script(rel: str) -> bool:
 
 
 def _files(project: Path, base) -> list[str]:
+    """Python files and TS/JS Playwright files (`ts_scope`) of the run."""
     if base:
         import greps
-        return [f for f in greps.changed(project, ".", base) if f.endswith(".py")]
-    return sorted(p.relative_to(project).as_posix() for p in project.rglob("*.py")
-                  if not SKIP & set(p.relative_to(project).parts) and not _task_script(p.relative_to(project).as_posix()))
+        names = [f for f in greps.changed(project, ".", base) if not SKIP & set(Path(f).parts) and not _task_script(f)]
+    else:
+        names = [p.relative_to(project).as_posix() for p in project.rglob("*") if p.suffix in (".py", *TS) and p.is_file()
+                 and not SKIP & set(p.relative_to(project).parts) and not _task_script(p.relative_to(project).as_posix())]
+    out = []
+    for f in sorted(names):
+        if f.endswith(".py"):
+            out.append(f)
+        elif f.endswith(TS) and (project / f).is_file() and ts_scope(f, (project / f).read_text(encoding="utf-8", errors="replace")):
+            out.append(f)
+    return out
 
 
 def _attr(node) -> str:
@@ -168,6 +188,59 @@ def check_file(rel: str, text: str) -> list[tuple[int, str]]:
     return sorted({x for x in out if x})
 
 
+TS_COMMENT = re.compile(r"^\s*(?://|/\*|\*)")
+TS_PW_IMPORT = re.compile(r"""from\s+['"](?:@playwright/test|playwright(?:-core)?)['"]|require\(\s*['"]@playwright/test['"]""")
+TS_WAIT = re.compile(r"\.waitForTimeout\s*\(")
+TS_SERIAL = re.compile(r"\bdescribe\.serial\b|\bmode\s*:\s*['\"]serial['\"]")
+# a credential literal: a password/secret key or variable, a fill of a password field, a literal fallback of a secret env variable
+TS_SECRET = [re.compile(r"\b(?:password|passwd|pwd|secret|api_?key|client_?secret)(?!\w*(?:Input|Field|Selector|Label|Locator)\b)\w*['\"]?"
+                        r"\s*[:=]\s*(['\"`])(?![#.\[])(?![^'\"`\n]*(?:\[[^\]\n]*=|\s>\s))[^'\"`$\n]+\1", re.I),  # not a selector
+             re.compile(r"(?i:password|passwd|пароль).*\.fill\(\s*(['\"`])[^'\"`$\n]+\1"),
+             re.compile(r"process\.env\.\w*(?:PASS|SECRET|TOKEN|KEY)\w*\s*(?:\?\?|\|\|)\s*(['\"`])[^'\"`\n]+\1")]
+TS_HELPER = {"helpers", "helper", "fixtures", "support", "utils"}  # e2e helper folders: credentials come from env
+TS_UNIT = re.compile(r"\bname\s*:\s*['\"]unit['\"]|\b(?:testMatch|testDir)\s*:.*\bunit\b")
+TS_TRACE = re.compile(r"\btrace\s*:\s*['\"]on-(?:first|all)-retr(?:y|ies)['\"]")
+TS_RETRIES = re.compile(r"\bretries\s*:\s*([^,\n}]+)")
+
+
+def _pw_config(rel: str) -> bool:
+    return Path(rel).name.startswith("playwright.config.")
+
+
+def ts_scope(rel: str, text: str) -> bool:
+    """A TS/JS Playwright file: the config, a file importing Playwright, a file under an `e2e/` folder."""
+    return _pw_config(rel) or "e2e" in Path(rel).parts[:-1] or bool(TS_PW_IMPORT.search(text))
+
+
+def check_ts(rel: str, text: str, project: Path) -> list[tuple[int, str]]:
+    """[(line, rule id)] of one TS/JS Playwright file (`conventions-ts.md`)."""
+    name = Path(rel).name
+    helper = (bool(TS_HELPER & set(Path(rel).parts[:-1])) or _pw_config(rel) or ".setup." in name
+              or name.startswith(("global-setup.", "global-teardown.")))
+    out = []
+    lines = text.splitlines()
+    for no, ln in enumerate(lines, 1):
+        if TS_COMMENT.match(ln):
+            continue
+        if TS_WAIT.search(ln):
+            out.append((no, "ts-hard-wait"))
+        if TS_SERIAL.search(ln):
+            out.append((no, "ts-serial"))
+        if helper and any(r.search(ln) for r in TS_SECRET):
+            out.append((no, "ts-secret"))
+        if _pw_config(rel) and TS_UNIT.search(ln) and not any(r == "ts-unit" for _, r in out):
+            out.append((no, "ts-unit"))  # one per config: the `unit` project name and its `testMatch` — one fault
+    if not _pw_config(rel):
+        return out
+    code = "\n".join("" if TS_COMMENT.match(ln) else ln for ln in lines)
+    if "testDir" not in code and "testMatch" not in code and (project / Path(rel).parent / "package.json").is_file():
+        out.append((1, "ts-unit"))  # the default testDir — the config folder: every *.test.* file, unit tests too
+    trace = TS_TRACE.search(code)
+    if trace and not any(re.search(r"[1-9]", v) for v in TS_RETRIES.findall(code)):
+        out.append((code.count("\n", 0, trace.start()) + 1, "ts-trace-lost"))
+    return out
+
+
 def missing_init(project: Path, files: list[str]) -> list[str]:
     """Test folders (a `test_*.py` inside `tests/`) without `__init__.py`: pytest confuses same-named files."""
     dirs = {Path(f).parent for f in files if Path(f).name.startswith("test_") and "tests" in Path(f).parts}
@@ -188,7 +261,8 @@ def run(a, project: Path) -> int:
         p = project / rel
         if not p.is_file():
             continue
-        for line, rule in check_file(rel, p.read_text(encoding="utf-8", errors="replace")):
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for line, rule in (check_ts(rel, text, project) if rel.endswith(TS) else check_file(rel, text)):
             tag, msg = RULES.get(rule, ("syntax", "does not parse — rules did not run on the file"))
             if rule in CANDIDATES:
                 print(f"{rel}:{line}: candidate — verify: {msg} ({tag}) 🪪 pw:{rule}")

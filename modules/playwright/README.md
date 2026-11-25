@@ -1,3 +1,3 @@
 # playwright
 
-UI autotests: Python + Playwright + pytest (POM). Slot — `test.ui` (`core/modules.md`), file — `conventions.md`.
+UI autotests with Playwright: Python + pytest (POM) — `conventions.md`; TypeScript `@playwright/test` — `conventions-ts.md` (the runner is chosen in `conventions.md#other-runner`). Slot — `test.ui` (`core/modules.md`); lint of both — `lint/RULES.md`.

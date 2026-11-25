@@ -1,0 +1,5 @@
+# token names the design tool shows on the «Tariff list» frame
+Colors/Text/Primary
+Colors/Surface/Muted
+Spacing/Medium
+Radius/Medium

@@ -39,7 +39,7 @@ How a role reads Jira (and, only on the user's «yes», writes to it) from any d
 <a id="search"></a>
 ## Search (JQL)
 
-- `GET /rest/api/2/search?jql=<JQL>&fields=...&startAt=0&maxResults=100` (Data Center, also Cloud v2 while it lasts); Cloud — `GET|POST /rest/api/3/search/jql` with `nextPageToken`, and `POST /rest/api/3/search/approximate-count` for a count.
+- `GET /rest/api/2/search?jql=<JQL>&fields=...&startAt=0&maxResults=100` (Data Center; removed in Cloud — `410`); Cloud — `GET|POST /rest/api/{2|3}/search/jql` with `nextPageToken`, and `POST /rest/api/3/search/approximate-count` for a count.
 - JQL basics: `project = ABC AND status category != Done AND assignee = currentUser() ORDER BY updated DESC`; `issuekey in (ABC-1, ABC-2)`; `parent = ABC-10` (children of an epic or a parent); `sprint in openSprints()`; `updated >= -7d`, `created >= "2026-01-01"`; text — `text ~ "payment"` (full-text, stemmed; not exact); `labels = backend`; `"Story Points" > 3` or `cf[10016] > 3`; history — `status changed to "In Progress" during ("2026-01-01", "2026-01-31")`, `assignee was alice`.
 - Quote values with spaces and reserved words; values from user input — escaped (`"` → `\"`), never concatenated raw into a JQL that another user's permissions run.
 - Prefer `status category` (`To Do`, `In Progress`, `Done`) over status names: names differ per workflow and language.

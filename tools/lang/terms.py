@@ -472,6 +472,12 @@ term("prd.goal", "Goal:", "Цель:", where=_PRD + ": story line `Goal: G1[, G2
 term("prd.priority", "Priority:", "Приоритет:", where=_PRD + ": story line `Priority: Must|Should|Could|Won't`")
 term("result.section.criteria", "Acceptance criteria", "Критерии приёмки",
      where="tools/guard/result.py: mandatory section of requirements.md (approaches/process/analysis.md, format)")
+term("req.subject", "Subject", "Предмет", where="line `Subject: system | other` in requirements.md of a chain without `code` when "
+     "slot `chain.system-step` is filled (approaches/process/analysis.md, format; role-chain.md#system-step); tools/guard/result.py")
+term("req.subject.system", "system", "система", where="value of `Subject:` — the task describes a future system (role-chain.md#system-step)")
+term("req.subject.other", "other", "другое", where="value of `Subject:` — anything else (role-chain.md#system-step)")
+term("design.mode", "Mode", "Режим", where="design.md line `Mode: concept` of the architect's concept mode (planning.md#concept); "
+     "tools/guard/result.py: design.md only, concept sections")
 term("result.not-checked", "Not checked", "Не проверено", where="line `Not checked: <what and the risk>` ending a role result and "
      "result.md (core/principles.md#not-checked); tools/guard/result.py: missing in the answer's last lines — cut off")
 term("result.spend-none", "spend not measured", "расход не измерен", where="result.md usage line without `usage.md` "
@@ -626,7 +632,11 @@ for _k, _en, _ru in (("what", "What and why", "Что и зачем"), ("impact"
                      ("sensitive", "Sensitive areas", "Чувствительные зоны"), ("sdk", "SDK", "SDK"), ("list", "List", "Список"),
                      ("service", "New service", "Новый сервис"), ("contracts", "Contracts", "Контракты"),
                      ("layer-contracts", "Layer contracts", "Контракты слоёв"), ("questions", "Open questions", "Открытые вопросы"),
-                     ("stages", "Stages", "Этапы"), ("parts", "Parts", "Части")):
+                     ("stages", "Stages", "Этапы"), ("parts", "Parts", "Части"),
+                     ("boundaries", "Boundaries and modules", "Границы и модули"),
+                     ("entities", "Entities and ownership", "Сущности и владение"),
+                     ("constraints", "Constraints", "Ограничения"), ("adr", "ADR candidates", "Кандидаты в ADR"),
+                     ("c4", "C4 diagrams", "Диаграммы C4")):
     term(f"design.section.{_k}", _en, *([_ru] if _ru != _en else []), where=_DES)
 term("plan.ctx.design", "design", "дизайн", where="plan.md «context» mark `design: <Section>, …` (tools/plan/plan.py)")
 term("plan.ctx.like", "like", "по образцу", where="plan.md «context» mark `like: <path>` — the task repeats the form of an existing "

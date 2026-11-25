@@ -1,7 +1,7 @@
 {
   "name": "software",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "direction",
   "title": "Software development",
   "description": "Software direction: common to any development — modules and boundaries, inward dependencies, interfaces at boundaries, shared vocabulary; errors, config, logs, external calls, refactoring, tests, performance, concurrency, dependencies, cache, design patterns, client apps",
@@ -73,12 +73,15 @@
      "install": {"macos": "brew install semgrep", "linux": "python3 -m pip install semgrep", "url": "https://semgrep.dev/docs/getting-started/"}}
   ],
   "slots": {
+    "task.context": "task-context.md",
+    "chain.system-step": ["architect:concept"],
     "scanners": "scanners.json",
     "checklist": "checklist.md",
     "review.tags": "review-tags.md",
     "architecture": {
       "modularity": "architecture/modularity.md",
-      "contracts": "architecture/contracts.md"
+      "contracts": "architecture/contracts.md",
+      "concept": "architecture/concept.md"
     },
     "patterns": {
       "code-errors": "patterns/errors.md",

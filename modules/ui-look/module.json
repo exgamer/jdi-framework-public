@@ -1,7 +1,7 @@
 {
   "name": "ui-look",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "test",
   "title": "Visual check of screens",
   "description": "Visual check of screens: starts the app, opens pages or a step scenario at 375/768/1280 in a clean headless Chromium, screenshots for the roles to read, mechanical findings (console, requests, overflow, broken images, clipped text)",

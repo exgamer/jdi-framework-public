@@ -194,10 +194,12 @@ modules/         modules (core/modules.md): each has a module.json manifest with
   claude-code/, opencode/  runtimes: separate context, background, restart, usage, stops
   idea/          code navigation via the IntelliJ IDEA index (MCP); playwright/ — UI autotests (code directions only);
                  ui-look/ — visual check of screens: screenshots at 3 widths and mechanical findings (look.py)
-  design/        UI/UX design (kind design): roles jdi-ux, jdi-ui, practices, result forms, verify.py, assessment of a built
-                 product; design-web/, design-mobile/ — one surface's practices on it (slot design.surface)
-  jira/          task tracker (kind tracker, any direction): a task by key issue.py (slot tracker.issue), API and objects
-                 of Jira, read-only board snapshot fetch.py (slot tracker.api); writes — only on the user's «yes»
+  design/        UI/UX design (kind design): roles jdi-ux, jdi-ui, practices, result forms, verify.py, tokens.py (tokens
+                 from a design tool), assessment of a built product; design-web/, design-mobile/ — one surface's practices
+                 on it (slot design.surface)
+  jira/          task tracker (kind tracker, any direction): a task by key issue.py (slot tracker.issue), a result
+                 file → issues publish.py create|update|link (slot tracker.publish), API and objects of Jira, read-only
+                 board snapshot fetch.py (slot tracker.api); writes — only on the user's «yes»
   jira-reports/  team reports stack (data → jira-reports, with jira): report layout, checklist, tags, training example
   gitlab/        hosting (kind host): MR, threads and replies via glab (slots host.*)
   audit/         system audit direction (on software, with report and pdf): /jdi-audit, audit.py and its scripts, the

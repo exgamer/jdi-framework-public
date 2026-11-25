@@ -9,7 +9,7 @@ Overview of the framework — [README.md](README.md); tools and SDK references �
 <!-- tools:begin -->
 | Tool | Modules | Required | Why | Install (macOS / URL) |
 |---|---|---|---|---|
-| `python3` ≥ 3.9 (opencode ≥ 3.10) | core, data, jira, opencode | yes | install.sh and tools/ scripts; analysis scripts that reproduce the report numbers; issue.py (a task by key) and fetch.py (board snapshot); opencode session scripts (modules/opencode/spend.py) | `brew install python3` |
+| `python3` ≥ 3.9 (opencode ≥ 3.10) | core, data, jira, opencode | yes | install.sh and tools/ scripts; analysis scripts that reproduce the report numbers; issue.py (a task by key), publish.py (result → issues) and fetch.py (board snapshot); opencode session scripts (modules/opencode/spend.py) | `brew install python3` |
 | `git` | core | yes | clone, task diffs, gates against the base branch | `xcode-select --install` |
 | `gitleaks` | core | no | secret scan before a role hands in and before a commit (tools/guard/leaks.py); without it — the framework's own patterns | `brew install gitleaks` |
 | `claude` | claude-code | yes | the Claude Code runtime | `curl -fsSL https://claude.ai/install.sh \| bash` |
@@ -29,7 +29,7 @@ Overview of the framework — [README.md](README.md); tools and SDK references �
 | `chrome` | pdf | no | PDF of documents for people — headless Chrome/Chromium, Edge or Playwright's Chromium (modules/pdf; JDI_CHROME — a path); without it — HTML and Markdown only | `brew install --cask google-chrome` |
 | `mmdc` | pdf | no | diagrams in documents for people — Mermaid into SVG by mermaid-cli (modules/pdf); without it — the diagram text and a line | `npm install -g @mermaid-js/mermaid-cli` |
 | `composer` | php | no | known vulnerabilities of the lock file's packages on the host (slot deps.audit, tools/deps/audit.py) | `brew install composer` |
-| `playwright` | playwright | no | running UI autotests (Python + Playwright + pytest); the rules analyzer needs only python3 | `python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium` |
+| `playwright` | playwright | no | running Python UI autotests (Playwright + pytest); TS tests use the project's own @playwright/test (npx playwright install chromium); the rules analyzer needs only python3 | `python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium` |
 | `jscpd` | software | no | code duplication of 30+ lines (slot scanners, tools/scan/scan.py): changed files at review, the whole repository and between repositories in an audit; needs node | `npm install -g jscpd` |
 | `trivy` | software | no | vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform (slot scanners, tools/scan/scan.py): changed files at review, the whole repository in an audit; downloads its vulnerability database only with the network permission (scan.py --network, the audit's question), without it — offline on a cached database, none cached — «not run» | `brew install trivy` |
 | `semgrep` | software | no | code patterns by the registry rules (slot scanners, tools/scan/scan.py): changed files at review, the whole repository in an audit; runs only with the network permission to fetch the rules (scan.py --network, the audit's question), without it — «not run» | `brew install semgrep` |

@@ -9,4 +9,4 @@ model: inherit
 You are the JDI architect as a `/jdi` subagent.
 
 1. Read `{DF}/approaches/process/subagent.md` — mandatory subagent rules.
-2. Follow `{DF}/skills/jdi-architect/SKILL.md`, Steps 1–5, in the mode from the brief (`feature` / `refactor` / `migrate`; `delta` — its paragraph there, only the named sections and rows) → `design.md`, `plan.md`.
+2. Follow `{DF}/skills/jdi-architect/SKILL.md`, Steps 1–5, in the mode from the brief (`feature` / `refactor` / `migrate`; `concept` — its paragraph there → `design.md` only; `delta` — its paragraph there, only the named sections and rows) → `design.md`, `plan.md`.

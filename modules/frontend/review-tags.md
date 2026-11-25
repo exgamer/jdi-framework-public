@@ -19,6 +19,7 @@ Tags of any web client. Layer — after catalog `software`, before the stack; le
 | `stale-after-mutation` | [WARNING] | After a change the screen shows old data (no invalidation), reloads the page, or an optimistic change has no rollback | `checklist.md#after-change` |
 | `mutation-awaits-refetch` | [INFO] | A mutation awaits the refetch of invalidated queries before it settles: the control stays locked and the error shows later than the response; not when the wait keeps the data from flashing (TanStack Query advises `return invalidateQueries` in `onSettled`) | `patterns/optimistic.md#flow` |
 | `route-param-unparsed` | [WARNING] | A route or query param used as a number or enum without parsing and validation; shareable view state not in the URL | `checklist.md#url-state` |
+| `route-guard-fail-open` | [WARNING] | A route without a permission rule opens by default; the guard checks before permissions load; a denial is a silent redirect instead of the 403 screen | `checklist.md#route-guard` |
 | `unstable-list-key` | [WARNING] | A list item key is the array index or unstable for a list that reorders, filters or deletes | `checklist.md#list-key` |
 | `type-safety-off` | [WARNING] | `any`, suppressed type checks, API data without a type or schema | `checklist.md#web-types` |
 | `design-token-bypassed` | [WARNING] | A raw color, size or breakpoint instead of a design token; a class, token or icon that does not exist; `window.innerWidth` in a component | `checklist.md#design-tokens` |

@@ -38,7 +38,7 @@ The stack is the project's modules: `python3 {DF}/tools/modules/slots.py --proje
 
 **Project doc** — `AGENTS.md` (`{DF}/approaches/process/project-doc.md`): `python3 {DF}/tools/project/doc.py check <project root>` says the file, a framework section or a bridge file is missing — `python3 {DF}/tools/project/doc.py draft <project root>` (appends, never rewrites), and the first performer's brief (analyst; short path — developer; a `chain` without `analyst` — its first performer step) gets «replace the `<!-- fill` markers of AGENTS.md from your exploration»; into every brief — the template's "Project doc" line.
 
-**Task chain** — slot `chain` of the table: present — the task's steps follow it instead of steps 1–4 of Phase 1 and Phases 4–6 (`role-chain.md`, "Direction chain"), absent — the phases below. After a performer step of a chain without `code` — the `factcheck` step when `result.py check` notes facts (`role-chain.md`, `#facts-step`; short path — the same).
+**Task chain** — slot `chain` of the table: present — the task's steps follow it instead of steps 1–4 of Phase 1 and Phases 4–6 (`role-chain.md`, "Direction chain"), absent — the phases below. After a performer step of a chain without `code` — the `factcheck` step when `result.py check` notes facts (`role-chain.md`, `#facts-step`; short path — the same). After `analyst` of such a chain — the step of slot `chain.system-step` when `result.py check` notes `Subject: system` (`role-chain.md#system-step`).
 
 Type (full path): feature · legacy refactor (`{DF}/approaches/process/legacy-refactor.md`) · stack migration (`stack-migration.md`) — for the last two the contract question is always asked (`{DF}/approaches/process/before-start.md`, row 12); audit and bug — the "Request route" table.
 

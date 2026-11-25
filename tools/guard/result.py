@@ -79,6 +79,7 @@ SECTIONS = {  # file → heading terms that must be present
     "design.md": ["design.section.concurrency"],
     "bug.md": [f"bug.section.{k}" for k in ("symptom", "test", "cause", "fix", "data", "out")],
 }
+CONCEPT_SECTIONS = [f"design.section.{k}" for k in ("boundaries", "entities", "contracts", "adr")]  # planning.md#concept
 HEADINGS = {"design.md": [k for k in TERMS if k.startswith("design.section.")]}  # `## ` headings only from these
 COLUMNS = {"threats.md": [k for k in TERMS if k.startswith("threats.col.")]}  # a table header with these columns
 SHOW = 5
@@ -434,10 +435,10 @@ def coverage_problems(text: str, folder: Path) -> list[str]:
     return [f"qa.md: no case for {', '.join(lost[:8])}{' …' if len(lost) > 8 else ''} (jdi-qa, Step 2)"] if lost else []
 
 
-def template_problems(name: str, text: str, folder: Path) -> list[str]:
+def template_problems(name: str, text: str, folder: Path, sections: list[str] | None = None) -> list[str]:
     out = []
     heads = [h.strip() for h in re.findall(r"^#{1,6}\s+(.*)$", text, re.M)]
-    for key in SECTIONS.get(name, []):
+    for key in SECTIONS.get(name, []) if sections is None else sections:
         if not any(h.startswith(f) for h in heads for f in forms(key)):
             out.append(f"{name}: no section «{forms(key)[0]}»")
     if name in HEADINGS:
@@ -547,7 +548,7 @@ def role_chain(project: Path, role: str) -> list[str]:
         for c in dict.fromkeys(c for n in names if n in allm for c in chain(n, allm)):
             steps = [st.partition(":")[0] for st in allm[c].get("slots", {}).get("chain", [])]
             steps = [s if s in core else jdi(s) for s in steps]
-            if jdi(role) in steps:
+            if (role if role in core else jdi(role)) in steps:
                 return steps
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -577,6 +578,55 @@ def facts_note(role: str, folder: Path) -> str | None:
             f"{where}, a line in state.md (role-chain.md#facts-step)")
 
 
+def system_step(folder: Path) -> str | None:
+    """The step of slot `chain.system-step` when the task runs a direction chain without `code` (role-chain.md#system-step):
+    the analyst then writes `Subject:`; no slot, a chain with `code` or not this task's route — None. The route is the
+    task's, not the project's (`stats.route_of`): a direction chain has `state.md` from its first step, the full path does
+    not, the short path's `state.md` has the kind line `short` (it stays when the task goes up to the full path)."""
+    project = folder.parents[2] if len(folder.parents) > 2 else None
+    if not project:
+        return None
+    sys.path.insert(0, str(DF / "tools" / "metrics"))
+    from stats import route_of  # noqa: PLC0415 — one reader of the task route
+    if route_of(project, folder) != "chain":
+        return None
+    steps = role_chain(project, "analyst")
+    if not steps or "code" in steps:
+        return None
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    from manifest import project_slot  # noqa: PLC0415
+    vals = project_slot(project, "chain.system-step")
+    return vals[0] if vals else None
+
+
+SUBJECT = re.compile(rf"^\W*{rx('req.subject')}\W*:\W*(\w+)", re.I | re.M)
+
+
+def subject(folder: Path) -> str | None:
+    """`Subject:` of requirements.md: «system», «other», another word as is; no line — None."""
+    m = SUBJECT.search(read(folder / "requirements.md"))
+    if not m:
+        return None
+    word = m.group(1).casefold()
+    return next((k.rsplit(".", 1)[1] for k in ("req.subject.system", "req.subject.other")
+                 if word in {f.casefold() for f in forms(k)}), word)
+
+
+def is_concept(folder: Path) -> bool:
+    """design.md of the architect's concept mode: a line `Mode: concept` and no plan.md — a later `feature` with its plan is
+    checked in full (planning.md#concept)."""
+    return not (folder / "plan.md").is_file() and bool(re.search(rf"^\W*{rx('design.mode')}\W*:\W*concept\b", read(folder / "design.md"), re.I | re.M))
+
+
+def system_note(folder: Path) -> str | None:
+    """Analyst accepted, `Subject: system`, the slot's step not yet in state.md — add it before the questions."""
+    step = system_step(folder)
+    if not step or subject(folder) != "system" or re.search(rf"\b{re.escape(step.partition(':')[0])}\b", read(folder / "state.md")):
+        return None
+    return (f"Subject: system — add «{step}» right after the analyst, before the questions (Phase 1); a line in state.md "
+            f"(role-chain.md#system-step)")
+
+
 def chain_spec_roles() -> list[str]:
     sys.path.insert(0, str(DF / "tools" / "modules"))
     from manifest import chain_spec  # noqa: PLC0415
@@ -587,6 +637,12 @@ def role_notes(role: str, folder: Path, accepted: bool = True) -> list[str]:
     """Notes for the orchestrator, not the role's fail (no attempt outcome, exit code unchanged): architect — a delta run
     inside a stage without a `contract` line (`plan.py delta_early`; planning.md#delta); a direction performer — the
     `factcheck` step needed (`facts_note`; only for an accepted result, not a dry run)."""
+    if role == "analyst":
+        try:
+            note = system_note(folder) if accepted else None
+        except Exception as e:  # noqa: BLE001 — a note must not break acceptance
+            note = f"system step check not run ({type(e).__name__}) — see role-chain.md#system-step yourself"
+        return [f"note (orchestrator, not the role's fail): {note}"] if note else []
     if role != "architect":
         if not accepted:
             return []
@@ -645,7 +701,8 @@ def fix_review_problems(folder: Path, review: str) -> list[str]:
 
 def artifact_problems(role: str, folder: Path) -> list[str]:
     out = []
-    for name in ARTIFACTS.get(role, []) + OPTIONAL:
+    concept = role == "architect" and is_concept(folder)
+    for name in (["design.md"] if concept else ARTIFACTS.get(role, [])) + OPTIONAL:
         optional, name = name.startswith("?"), name.lstrip("?")
         p = folder / name
         text = p.read_text(encoding="utf-8", errors="ignore") if p.is_file() else None
@@ -655,9 +712,14 @@ def artifact_problems(role: str, folder: Path) -> list[str]:
         if not text.strip():
             out += [] if optional else [f"artifact {name} is empty"]
             continue
-        out += template_problems(name, text, folder)
-    if role == "architect":
+        out += template_problems(name, text, folder, CONCEPT_SECTIONS if concept and name == "design.md" else None)
+    if role == "architect" and not concept:
         out += plan_problems(folder)
+    if role == "analyst" and (folder / "requirements.md").is_file() and subject(folder) not in ("system", "other"):
+        step = system_step(folder)
+        if step:
+            out.append(f"requirements.md: no line «{en('req.subject')}: {en('req.subject.system')} | {en('req.subject.other')}» — "
+                       f"a chain without code with slot chain.system-step ({step}) (approaches/process/analysis.md, format)")
     if role == "review":
         out += fix_review_problems(folder, read(folder / "review.md"))
     return out

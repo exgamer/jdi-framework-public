@@ -1,7 +1,7 @@
 {
   "name": "design",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "design",
   "title": "UI/UX design",
   "description": "UI design step of tasks with screens and the assessment of a built product (by code or running): UX designer (jobs, flows, screen states, IA, content, accessibility, walkthrough) and UI designer (visual system on design tokens, components and states, contrast, mockups as HTML) before the architect; mockups approved by the user before code",
@@ -44,6 +44,12 @@
       "about": "assessing a built product (modes code and live): the project's priorities, roles and jobs, scenarios, heuristics, accessibility, consistency, opinion, research plan → ux-review.md",
       "missing": "skip: built screens assessed by the checklist #built only"
     },
+    "design.import": {
+      "kind": "commands",
+      "assembly": "replace",
+      "about": "a design tool's token export (W3C DTCG: Figma Variables, Tokens Studio) → the project's CSS variables by a name map; unmapped names listed for the user",
+      "missing": "skip: tokens from a design tool written by hand"
+    },
     "design.checklist": {
       "kind": "file",
       "assembly": "replace",
@@ -70,6 +76,10 @@
     "design.assess": "assess.md",
     "design.verify": [
       "python3 {DF}/modules/design/verify.py <project root> <key>"
+    ],
+    "design.import": [
+      "python3 {DF}/modules/design/tokens.py css <export.json> --map <token-map.json> [--theme dark=<export.json>] [--out <file>]",
+      "python3 {DF}/modules/design/tokens.py names <names file> --map <token-map.json> --tokens <project token file>"
     ],
     "design.checklist": "checklist.md",
     "design.tags": "review-tags.md",

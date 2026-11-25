@@ -1,7 +1,7 @@
 {
   "name": "runtime-name",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "runtime",
   "title": "<Name>",
   "description": "Role runtime — <Name>: <how roles run in it>",

@@ -1,7 +1,7 @@
 {
   "name": "nuxt",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "stack",
   "title": "Nuxt",
   "description": "Nuxt — Vue meta-framework: SSR, server routes, layers",
@@ -30,13 +30,18 @@
     "structure.rebuildable": [".nuxt", ".output"],
     "review.tags": "review-tags.md",
     "security": "security.md",
+    "map.build": [
+      "python3 {DF}/modules/nuxt/map.py <project root>  # file routes, server routes, middleware, plugins, layouts, domain folders, auto-import links"
+    ],
     "example": [
       "examples/tariff/",
       "examples/tariff/README.md"
     ],
     "lint": [
       "python3 {DF}/tools/lint/lint.py vue <project root> --base <base>",
-      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>"
+      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/locales.py <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/ts_silence.py <project root> --base <base>"
     ],
     "lint.engine": {
       "nuxt": "lint/profile.py"

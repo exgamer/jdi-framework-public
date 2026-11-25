@@ -55,6 +55,37 @@
   "regex": "(?:localStorage|sessionStorage)\\.setItem\\(\\s*[\"'`][^\"'`]*(?i:token|jwt|session|auth)"
  },
  {
+  "id": "cookie-raw-write",
+  "tag": "token-in-web-storage",
+  "candidate": true,
+  "message": "a cookie written past the project's cookie helper — the helper sets `secure` and `sameSite`, auth data never in a script cookie (frontend security.md#session)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.min.*",
+   "*/public/*",
+   "*cookie*",
+   "*Cookie*"
+  ],
+  "regex": "\\bdocument\\.cookie\\s*=(?!=)",
+  "skip": "^\\s*(?://|/\\*|\\*|<!--)"
+ },
+ {
   "id": "llm-browser-mode",
   "tag": "secret-in-client-bundle",
   "message": "an LLM SDK in browser mode — the provider key ships to every user; call through own server (frontend security.md#secrets)",
@@ -483,5 +514,51 @@
   ],
   "regex": "\\bwaitForTimeout\\(|\\bcy\\.wait\\(\\s*\\d|new\\s+Promise\\(\\s*\\(?\\s*[\\w$]+\\s*\\)?\\s*=>\\s*setTimeout\\(|\\bawait\\s+(?:sleep|delay|wait|pause)\\(\\s*\\d",
   "skip": "^\\s*(?://|/\\*|\\*|<!--)"
+ },
+ {
+  "id": "env-url-default",
+  "tag": "config-missing-validation",
+  "message": "an env variable with a remote address as its default — a lost variable sends the app to that host; required and checked at startup (software patterns/config.md#defaults)",
+  "include": [
+   "*.js",
+   "*.jsx",
+   "*.ts",
+   "*.tsx",
+   "*.vue",
+   "*.svelte",
+   "*.mjs",
+   "*.cjs"
+  ],
+  "exclude": [
+   "*.test.*",
+   "*.spec.*",
+   "*/dist/*",
+   "*/build/*",
+   "*/__mocks__/*",
+   "*/test/*",
+   "*/tests/*",
+   "*/e2e/*",
+   "*.stories.*",
+   "*/docs/*",
+   "*.min.*",
+   "*/public/*",
+   "*playwright.config.*",
+   "*cypress.config.*"
+  ],
+  "regex": "(?:process\\.env|import\\.meta\\.env)(?:\\.[A-Za-z_$][\\w$]*|\\[[^\\]\\n]+\\])\\s*(?:\\|\\||\\?\\?)\\s*[\"'`]https?://(?!(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])(?:[:/\"'`]|$))",
+  "skip": "^\\s*(?://|/\\*|\\*|<!--)"
+ },
+ {
+  "id": "test-runner-duplicated",
+  "tag": "dependency-duplicated",
+  "candidate": true,
+  "message": "two test runners of one level in package.json — one for unit, one for end-to-end; a migration between them — finished in its own task (software patterns/dependencies.md#need)",
+  "include": [
+   "*/package.json"
+  ],
+  "exclude": [
+   "*/node_modules/*"
+  ],
+  "regex": "\"(jest|vitest|mocha|jasmine|ava)\"\\s*:[\\s\\S]*?\"(?!\\1\")(?:jest|vitest|mocha|jasmine|ava)\"\\s*:|\"(cypress|@playwright/test|testcafe|nightwatch|@wdio/cli)\"\\s*:[\\s\\S]*?\"(?!\\2\")(?:cypress|@playwright/test|testcafe|nightwatch|@wdio/cli)\"\\s*:"
  }
 ]

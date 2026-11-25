@@ -18,6 +18,13 @@ What the UI designer (`jdi-ui`) works by and the reviewer checks: a visual syste
 - Colors — scales built in OKLCH (even perceived steps, predictable contrast), stored as hex or `oklch()`; brand colors keep their exact values.
 - A value without a token in a mockup is a defect, not a shortcut.
 
+## <a id="import"></a>Import from a design tool
+
+- A mockup made in a design tool brings its tokens by an export, not retyped: a W3C design tokens JSON (a Figma Variables export, Tokens Studio, Style Dictionary).
+- The bridge — a map «design-tool name → project token» (`token-map.json` next to the project's token file, committed). Slot `design.import`: `tokens.py css <export> --map <map>` prints the CSS variables with the project's names (`--theme dark=<export>` — a mode, `--out` — a file; lines of an existing token file are merged, not overwritten); a project without its own tokens — no map, the export's names.
+- Names a mockup frame uses — `tokens.py names <names file> --map <map> --tokens <project token file>`.
+- A listed name (no map row, no project token, a composite value) — a question to the user: an existing token or a new one. Never a made-up token or a raw value.
+
 ## <a id="color"></a>Color and contrast
 
 - Contrast (WCAG 2.2 AA): body text ≥ 4.5:1, large text (≥ 24 px, or ≥ 18.66 px bold) ≥ 3:1, UI component boundaries, icons and focus indicators ≥ 3:1 against adjacent colors. Every text/background pair used is in the contrast table of `ui.md` — the program recounts it (`verify.py`).

@@ -40,7 +40,7 @@ python3 tools/lint/lint.py php <project> --sub <subproject> [--container <name>]
 
 ## Playwright (UI tests)
 
-`python3 tools/lint/lint.py playwright <UI tests root> [--base <rev>]` — engine `lint/engine.py` of module `playwright` (slot `test.ui`): Python AST, standard library only, nothing to install; rules — its `lint/RULES.md`.
+`python3 tools/lint/lint.py playwright <UI tests root> [--base <rev>]` — engine `lint/engine.py` of module `playwright` (slot `test.ui`): Python tests — AST, TS/JS tests (`@playwright/test`) — line rules; standard library only, nothing to install; rules — its `lint/RULES.md`.
 
 ## Vue (Vue and Nuxt apps)
 

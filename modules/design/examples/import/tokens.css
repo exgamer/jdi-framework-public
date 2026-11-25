@@ -1,0 +1,12 @@
+:root {
+  --color-gray-50: #f7f7f8;
+  --color-gray-600: #5c5f66;
+  --color-gray-900: #1a1b1e;
+  --color-white: #ffffff;
+  --color-text-primary: var(--color-gray-900);
+  --color-text-secondary: var(--color-gray-600);
+  --color-surface-muted: var(--color-gray-50);
+  --space-2: 8px;
+  --space-4: 16px;
+  --radius-md: 8px;
+}

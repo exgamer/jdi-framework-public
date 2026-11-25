@@ -131,9 +131,11 @@ Not needed: implementation within the existing architecture without changes to s
 
 What to show: the problem, the proposed solution, alternatives, risks, expected changes.
 
+<a id="adr"></a>**ADR.** The architect proposes an architecture decision record in «Needs approval» when the item is: a new dependency or framework, a contract between modules or services, a data model or migration strategy, a security mechanism, a reversal of an earlier project decision. Not for a choice inside one task that the code shows. On «yes» — a plan task writes it with the code: the project's ADR folder and form; none — `docs/adr/NNNN-<short-title>.md` with status and date, context, two or more options, decision, consequences (the `doc-adr` topic of slot `docs.guides`, when filled). A reversal — a new ADR; the old one gets «superseded by ADR-NNNN». Why: the next developer sees why it is so, not only what.
+
 ## `design.md` format
 
-Section content — `skills/jdi-architect/SKILL.md`, Step 3. Headings — **verbatim** as below, also in `plan.md` "context" (`design: Transaction boundaries`); a section added after the template (a cleanup, a delta of a later wave) — a `### ` subsection under the fitting template section, «context» may name it (`design: Cleanup of technical mechanics`); unneeded — omitted; "Concurrency" — always (at least "no concurrent spots"). Checked by `result.py` and `plan.py check`.
+Section content — `skills/jdi-architect/SKILL.md`, Step 3. Headings — **verbatim** as below, also in `plan.md` "context" (`design: Transaction boundaries`); a section added after the template (a cleanup, a delta of a later wave) — a `### ` subsection under the fitting template section, «context» may name it (`design: Cleanup of technical mechanics`); unneeded — omitted; "Concurrency" — always (at least "no concurrent spots"; except [`#concept`](#concept)). Checked by `result.py` and `plan.py check`.
 
 ```markdown
 # Design — <key>
@@ -159,6 +161,8 @@ Section content — `skills/jdi-architect/SKILL.md`, Step 3. Headings — **verb
 ## Layer contracts         — the plan is cut by layers
 ## Open questions
 ```
+
+<a id="concept"></a>Mode `concept` (a chain without `code`, `role-chain.md#system-step`): `design.md` only, no `plan.md`; the line `Mode: concept`, headings and content — slot `architecture` (topic `concept`); "Concurrency" is not required there.
 
 ## `plan.md` example
 

@@ -10,7 +10,7 @@ trigger: /jdi-ui
 
 ## Step 1 — Rules, task, the existing look
 
-Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UI practices (slot `design.visual`) and the surface ones (slot `design.surface`), the result forms (slot `design.results`), the UI direction's design-system rule when the table has one (slot `patterns`); from the task — `requirements.md` and `ux.md`. The project's look: token files (CSS variables, a Tailwind theme, a tokens JSON), the UI kit, two or three screens close to the task — extend them (`#existing`).
+Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UI practices (slot `design.visual`) and the surface ones (slot `design.surface`), the result forms (slot `design.results`), the UI direction's design-system rule when the table has one (slot `patterns`); from the task — `requirements.md` and `ux.md`. The project's look: token files (CSS variables, a Tailwind theme, a tokens JSON), the UI kit, two or three screens close to the task — extend them (`#existing`); a mockup from a design tool — its tokens through slot `design.import` (`#import`), listed names — open questions.
 
 ## Step 2 — System
 

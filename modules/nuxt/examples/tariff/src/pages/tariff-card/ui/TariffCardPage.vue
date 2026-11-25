@@ -3,7 +3,7 @@
 // Author: First Last <name@example.com>
 import { DeleteTariffButton } from '@features/delete-tariff'
 import { Permission, useSession } from '@entities/session'
-import { TariffStatus, formatPrice, useTariff } from '@entities/tariff'
+import { TariffStatus, formatGrace, formatPrice, useTariff } from '@entities/tariff'
 import UiButton from '@shared/ui/UiButton.vue'
 import UiLoading from '@shared/ui/UiLoading.vue'
 import UiStateMessage from '@shared/ui/UiStateMessage.vue'
@@ -53,7 +53,7 @@ watch(error, (failure) => {
       <dt>Price per hour</dt>
       <dd>{{ formatPrice(tariff.price, tariff.currency) }}</dd>
       <dt>Grace time</dt>
-      <dd>{{ tariff.graceMinutes ? `${tariff.graceMinutes} min` : 'None' }}</dd>
+      <dd>{{ formatGrace(tariff.graceMinutes) }}</dd>
       <dt>Status</dt>
       <dd><TariffStatus :tariff="tariff" /></dd>
     </dl>

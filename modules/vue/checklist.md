@@ -26,3 +26,4 @@ Hard Vue 3 + TypeScript rules, one line each, for any Vue app with or without a 
 14. **E** <a id="no-raw-text"></a>App with i18n — no raw text in templates (`i18n-missing-locale`). — frontend [#web-i18n](../frontend/checklist.md#web-i18n); `conventions.md` item 20
 15. **W** <a id="tokens"></a>`<style scoped>` on design tokens; no hex, `rgb()` or raw `px` in components (`design-token-bypassed`). — frontend [#design-tokens](../frontend/checklist.md#design-tokens); `conventions.md` item 21
 16. **E** <a id="v-html"></a>`v-html` — only through the project's sanitizing directive or a sanitized `computed` (`unsafe-html-render`). — frontend [#client-security](../frontend/checklist.md#client-security); `security.md`
+17. **W** <a id="template-simple"></a>The template only binds: formatting, filters, compound conditions — `computed` or a `lib/` function with a unit test; a handler longer than one call — a named function (`vue-template-logic`). — `conventions.md` item 23

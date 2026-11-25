@@ -7,13 +7,15 @@ const props = withDefaults(defineProps<{
   busy?: boolean
   disabled?: boolean
 }>(), { variant: 'secondary', type: 'button', busy: false, disabled: false })
+
+const blocked = computed(() => props.disabled || props.busy)
 </script>
 
 <template>
   <button
     :type="props.type"
     :class="['ui-button', `ui-button--${props.variant}`]"
-    :disabled="props.disabled || props.busy"
+    :disabled="blocked"
     :aria-busy="props.busy || undefined"
   >
     <span

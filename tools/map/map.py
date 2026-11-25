@@ -378,7 +378,7 @@ def type_label(t: dict, methods=0) -> str:
 def main_types(data: dict, m: dict) -> list[str]:
     """Main types of a module: the main layer (`main_layer` of parts) first, then by `rank`."""
     main = data.get("main_layer", "")
-    order = ([main] if main else []) + [k for k in m["layers"] if k != main]
+    order = ([main] if main else []) + [k for k in m["layers"] if not main or k != main]  # no main layer — every layer, "" too
     found = []
     for li, layer in enumerate(order):
         for f in m["layers"].get(layer, []):

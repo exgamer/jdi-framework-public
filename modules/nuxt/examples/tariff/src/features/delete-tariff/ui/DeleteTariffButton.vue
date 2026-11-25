@@ -29,8 +29,9 @@ async function remove(): Promise<void> {
   failure.value = null
   try {
     await api.remove(props.id)
-    await refreshTariffs(props.id)
+    // emitted first: dropping the tariff unmounts a card showing it, and an unmounted component's emit is lost
     emit('deleted', props.id)
+    await refreshTariffs(props.id, 'removed')
   } catch (error) {
     failure.value = error instanceof ApiError && error.statusCode === 403
       ? 'No permission to delete'

@@ -1,7 +1,7 @@
 {
   "name": "idea",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "nav",
   "description": "Code navigation via the IntelliJ IDEA index (idea MCP server)",
   "requires": [],

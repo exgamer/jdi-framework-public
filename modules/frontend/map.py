@@ -13,15 +13,30 @@ for a client without a stack module of its own (a JS/TS app: Nuxt, Vue, React, p
                      `process.env.X`; a path prefix of `baseURL` (`` `${base}/admin` ``) joins the path; `cred` — a bearer
                      `Authorization` set in the wrapper or the call (names only), else no field (not determined);
                      `env` — the variable names read; `inputs` — the script file endings
+                     units — a code file's purpose (its header comment; a slice's public `index` — its README first
+                     line or the names it exports), exported types (interfaces, type aliases, classes, enums; a `.vue`
+                     file — a component named by the file), functions, project files it imports (relative, tsconfig
+                     `paths` with `extends`/`references`); layout — Feature-Sliced Design slices as modules
+                     (`<root>/entities|features|widgets|pages/<slice>/`, its segments as the module's layers, `index` —
+                     «public api»; `shared/<segment>`, `app/<segment>`; FSD roots — as `lint/layers.py` finds them);
+                     entries — Pinia stores (`defineStore('id'`), routes of a vue-router config (`path` with nested
+                     `children` → the component file: its name or lazy `import()`); a framework's own file routes — in
+                     its stack part
 A path with no literal start (a variable), a relative `$fetch('/p')` without a base (the app's own server), files under
-`node_modules`, build output, tests — not read. Parsing — regular expressions, one pass per file, no node.
+`node_modules`, build output, tests, `*.config.*` — not read. Parsing — regular expressions, one pass per file, no node.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 import re
 import sys
 from pathlib import Path
+
+_lspec = importlib.util.spec_from_file_location("fsd_layers", Path(__file__).resolve().parent / "lint" / "layers.py")
+fsd = importlib.util.module_from_spec(_lspec)  # FSD roots, tsconfig aliases, import resolution — one source with the check
+_lspec.loader.exec_module(fsd)
 
 EXT = (".ts", ".js", ".mjs", ".cjs", ".tsx", ".jsx", ".vue")
 SKIP = {"node_modules", "dist", "build", ".nuxt", ".output", ".next", "coverage", "public", "tests", "test", "e2e",
@@ -224,9 +239,9 @@ def url_fns(text: str, names: dict, renv: dict) -> dict:
     return out
 
 
-def calls(root: Path) -> tuple[list[dict], list[dict]]:
+def calls(root: Path, all_files: list | None = None) -> tuple[list[dict], list[dict]]:
     renv = runtime_envs(root)
-    all_files = list(files(root))
+    all_files = list(files(root)) if all_files is None else all_files
     wrap = wrappers(all_files, renv)
     out, env_seen = [], {}
     for rel, text in all_files:
@@ -289,10 +304,202 @@ def calls(root: Path) -> tuple[list[dict], list[dict]]:
     return out, [{"name": k, "file": v} for k, v in sorted(env_seen.items())]
 
 
+# — modules: units, FSD layout, stores, vue-router routes —
+
+CONFIG = re.compile(r"\.config\.\w+$")
+TOOL_FILE = re.compile(r"(?:vitest|jest|playwright|cypress|vite)\.")  # test runner setup files — not app code
+SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)</script>", re.S | re.I)
+EXPORT_TYPE = re.compile(r"^export\s+(?:declare\s+)?(?:abstract\s+)?(?:const\s+)?(class|interface|type|enum)\s+(\w+)", re.M)
+EXPORT_FN = re.compile(r"^export\s+(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)", re.M)
+EXPORT_CONST = re.compile(r"^export\s+const\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\b\s*)?(\(|\w+\s*=>|function\b|\w+\()", re.M)
+BARREL = re.compile(r"^export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]", re.M)
+STORE = re.compile(r"\b(?:export\s+)?const\s+(\w+)\s*=\s*defineStore\(\s*(?:['\"`]([^'\"`]+)['\"`]|\{\s*id\s*:\s*['\"]([^'\"]+))")
+COMMENT = re.compile(r"^[ \t]*(?:/\*\*?([\s\S]*?)\*/|//([^\n]*))", re.M)
+NOT_DOC = re.compile(r"^(?:eslint|@ts-|@vitest|prettier|author\b|@\w+|#|<reference|copyright\b|todo\b)", re.I)
+ROUTE_PATH = re.compile(r"\bpath\s*:\s*(['\"`])([^'\"`]*)\1")
+RANK = ["kind:component", "*"]
+
+
+def app_files(all_files: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """App code of the files read: without `*.config.*` and test runner setup files."""
+    return [(r, t) for r, t in all_files if not CONFIG.search(Path(r).name) and not TOOL_FILE.match(Path(r).name)]
+
+
+def script(rel: str, text: str) -> str:
+    """Code of a file: a `.vue` file — its `<script>` blocks, the rest blanked (line numbers kept)."""
+    if rel.endswith(".vue"):
+        out, last = [], 0
+        for m in SCRIPT.finditer(text):
+            out.append("\n" * text.count("\n", last, m.start(2)))
+            out.append(m.group(2))
+            last = m.end(2)
+        text = "".join(out)
+    return text
+
+
+def doc_of(text: str, names: set) -> str:
+    """Purpose in one line: the first comment before the first export (none — anywhere in the code), without tool
+    directives and authorship; a leading word that is the file's own name (`useX Does…`) dropped."""
+    first = re.search(r"^export\b", text, re.M)
+    for m in COMMENT.finditer(text):
+        if first and m.start() > first.start():
+            break
+        for line in (m.group(1) if m.group(1) is not None else m.group(2)).split("\n"):
+            line = line.strip().lstrip("*").strip()
+            if not line or NOT_DOC.match(line):
+                continue
+            word = line.split(" ", 1)
+            if len(word) == 2 and word[0] in names:
+                line = word[1]
+            return line[:120]
+    return ""
+
+
+def barrel_names(text: str) -> list[str]:
+    """Names a public `index` re-exports: `export { a, b as c, default as D } from './x'`."""
+    out = []
+    for m in BARREL.finditer(text):
+        for n in m.group(1).split(","):
+            n = re.sub(r"^\s*type\s+", "", n).strip()
+            if n:
+                out.append(n.split(" as ")[-1].strip())
+    return out
+
+
+class Resolver:
+    """Import specifier → a project file: relative path, tsconfig `paths` (with `extends`/`references` — generated
+    configs included), FSD layer aliases (`lint/layers.py`), `~/`/`@/` — tsconfig `paths`, else the source folder a
+    framework part passes (`src`; none — not resolved, never guessed), `~~/`/`@@/` — the package."""
+
+    def __init__(self, root: Path, rels: set, src: str | None = None):
+        self.root, self.rels, self.pkgs, self.fsd_roots, self.src = root, rels, {}, fsd.roots(root), src
+
+    def pkg(self, d: Path):
+        if d not in self.pkgs:
+            pkg = fsd.package_root(d, self.root)
+            src = pkg / self.src if self.src is not None else None
+            self.pkgs[d] = (pkg, fsd.aliases(pkg), src)
+        return self.pkgs[d]
+
+    def file(self, p: Path) -> str | None:
+        try:
+            rel = Path(os.path.normpath(p)).relative_to(self.root).as_posix()
+        except ValueError:
+            return None
+        for c in [rel] + [rel + e for e in EXT] + [f"{rel}/index{e}" for e in EXT]:
+            if c in self.rels:
+                return c
+        return None
+
+    def __call__(self, spec: str, importer: str) -> str | None:
+        f = self.root / importer
+        pkg, paths, src = self.pkg(f.parent)
+        m = re.match(r"^(~~|@@|~|@)/(.*)$", spec)
+        if m and not any(p and spec.startswith(p) for p, _, _ in paths):
+            base = pkg if m.group(1) in ("~~", "@@") else src
+            return self.file(base / m.group(2)) if base else None
+        for r in self.fsd_roots:
+            p = fsd.resolve(spec, f, r, paths)
+            if p:
+                return self.file(p)
+        p = fsd.resolve(spec, f, pkg, paths)
+        return self.file(p) if p else None
+
+
+def fsd_layout(root: Path, rels: list[str]) -> list[dict]:
+    """Layout rules of each FSD root: a slice of `entities|features|widgets|pages` — a module (id — its path), its
+    segment folders — the module's layers, `index` — «public api»; `shared/<segment>`, `app/<segment>` — a module each."""
+    out = []
+    for r in fsd.roots(root):
+        pre = r.relative_to(root).as_posix()
+        pre = "" if pre == "." else pre + "/"
+        inner = [x[len(pre):].split("/") for x in rels if x.startswith(pre)]
+        segs = sorted({p[2] for p in inner if p[0] in fsd.SLICED | {"pages"} and len(p) >= 4})
+        sliced = rf"^(?P<domain>{re.escape(pre)}(?:entities|features|widgets|pages))/(?P<module>[^/]+)/"
+        out += [{"match": sliced + re.escape(s) + "/", "layer": s} for s in segs]
+        out += [{"match": sliced + r"index\.\w+$", "layer": "public api"}, {"match": sliced + r"[^/]+$", "layer": ""},
+                {"match": rf"^(?P<domain>{re.escape(pre)}(?:shared|app))/(?P<module>[^/]+)/", "layer": ""}]
+    return out
+
+
+def vue_routes(rel: str, code: str, resolve) -> list[dict]:
+    """Routes of a vue-router config: `path` literals by object nesting (`children` — relative to the parent), the
+    component — a name, or a lazy `import('…')` → its file; the entry goes to the component's file when it is found."""
+    out, stack, depth, last = [], [], 0, 0
+    for m in ROUTE_PATH.finditer(code):
+        depth += code.count("{", last, m.start()) - code.count("}", last, m.start())
+        last = m.start()
+        while stack and stack[-1][0] >= depth:
+            stack.pop()
+        p = m.group(2)
+        full = p if p.startswith("/") else (stack[-1][1].rstrip("/") + "/" + p if stack else "/" + p)
+        stack.append((depth, full))
+        tail = code[m.end():m.end() + 600]
+        tail = tail[:next((k for k in range(len(tail)) if tail.count("}", 0, k) > tail.count("{", 0, k)), len(tail))]
+        tail = tail.split("path:", 1)[0]
+        comp = re.search(r"\bcomponents?\s*:\s*(?:\{\s*\w+\s*:\s*)?(?:\(\)\s*=>\s*import\(\s*['\"]([^'\"]+)['\"]|(\w+))", tail)
+        target, file = None, rel
+        if comp and comp.group(1):
+            file = resolve(comp.group(1), rel) or rel
+            target = Path(comp.group(1)).stem
+        elif comp:
+            target = comp.group(2)
+            imp = re.search(rf"\bimport\s+{target}\s+from\s*['\"]([^'\"]+)['\"]", code)
+            file = (resolve(imp.group(1), rel) if imp else None) or rel
+        elif re.search(r"\bredirect\s*:", tail):
+            target = "redirect"
+        out.append({"kind": "page", "name": full or "/", **({"target": target} if target else {}), "file": file})
+    return out
+
+
+def structure(root: Path, all_files: list[tuple[str, str]]) -> dict:
+    """Part fields of the modules: units, FSD layout, store and vue-router entries."""
+    code_files = app_files(all_files)
+    rels = {r for r, _ in code_files}
+    resolve = Resolver(root, rels)
+    units, entries = [], []
+    for rel, text in code_files:
+        code = fsd.strip_comments(script(rel, text))
+        types = [{"name": m.group(2), "kind": m.group(1), "line": code.count("\n", 0, m.start()) + 1}
+                 for m in EXPORT_TYPE.finditer(code)]
+        if rel.endswith(".vue") and Path(rel).stem[:1].isupper():  # a route or layout file (`edit.vue`) — not a component name
+            types.insert(0, {"name": Path(rel).stem, "kind": "component", "line": 1})
+        funcs = list(dict.fromkeys([m.group(1) for m in EXPORT_FN.finditer(code)] + [m.group(1) for m in EXPORT_CONST.finditer(code)]))
+        imports = []
+        for m in fsd.IMPORTS.finditer(code):
+            f = resolve(m.group(1), rel)
+            if f and f != rel and f not in imports:
+                imports.append(f)
+        names = {t["name"] for t in types} | set(funcs) | {Path(rel).stem}
+        u = {"file": rel, "doc": doc_of(script(rel, text), names)}
+        if Path(rel).stem == "index" and not rel.endswith(".vue"):
+            readme = Path(root / rel).parent / "README.md"
+            line = ""
+            try:
+                line = next((x.strip("# ").strip() for x in readme.read_text(encoding="utf-8").split("\n")
+                             if x.strip() and not x.startswith("<")), "") if readme.is_file() else ""
+            except OSError:
+                pass
+            exported = barrel_names(code) + funcs + [t["name"] for t in types]
+            if line or exported:
+                u.update(doc=line[:120] or "exports: " + ", ".join(exported[:6]) + (f" +{len(exported) - 6}" if len(exported) > 6 else ""),
+                         doc_kind="package")
+        for k, v in (("types", types), ("funcs", funcs), ("imports", imports)):
+            if v:
+                u[k] = v
+        units.append(u)
+        for m in STORE.finditer(code):
+            entries.append({"kind": "store", "name": m.group(2) or m.group(3), "target": m.group(1), "file": rel})
+        if "createRouter(" in code or re.search(r"\bRouteRecordRaw\b", code):
+            entries += vue_routes(rel, code, resolve)
+    return {"units": units, "entries": entries, "layout": fsd_layout(root, sorted(rels)), "rank": RANK}
+
+
 def main():
     root = Path(sys.argv[1]).resolve()
-    found, env = calls(root)
-    print(json.dumps({"calls": found, "env": env, "inputs": list(EXT)},
+    all_files = list(files(root))
+    found, env = calls(root, all_files)
+    print(json.dumps({**structure(root, all_files), "calls": found, "env": env, "inputs": list(EXT) + ["README.md"]},
                      ensure_ascii=False))
 
 

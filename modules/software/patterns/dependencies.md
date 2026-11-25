@@ -8,7 +8,7 @@ Libraries, packages, SDKs and modules of any development — server, client, mob
 
 - First the standard library, then a dependency the project already has, then own code of a few lines. A new dependency — only when these do not fit.
 - A new dependency is the user's decision before code (`approaches/process/planning.md`, «Approval before code», «New technology»); the add command is a stop that asks for "yes".
-- One library per job: no second HTTP client, date library, logger or test framework next to the one the project uses.
+- One library per job: no second HTTP client, date library, logger or test framework next to the one the project uses; a test runner — one per level (one for unit, one for end-to-end) (`dependency-duplicated`).
 - A direct dependency nothing uses any more — removed with the lockfile update (`dependency-unused`).
 
 ## <a id="check"></a>Check before adding

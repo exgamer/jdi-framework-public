@@ -10,10 +10,11 @@ Dockerfile, `.dockerignore`, compose — any language; the language's build comm
 - **Layer order** — rarely changing first: the lockfile copy and dependency install before `COPY . .`, so a code change does not reinstall dependencies.
 - **`.dockerignore`** next to every build context: `.git`, `node_modules`, build output, `.env*`, local secrets, test data, `docs/tasks` (core `secret-in-build-artifact`).
 - **Base image** — a fixed version (`node:22.11-alpine3.20`, `golang:1.23.4-bookworm`), not `latest` (`image-not-pinned`).
-- **User**: `USER 10001` (numeric) in the runtime stage; files the process writes — owned by that user (`COPY --chown`) (`container-runs-as-root`).
+- **User**: a numeric non-root user in the runtime stage (`USER 10001`; a distroless `:nonroot` image — its `65532`); files the process writes — owned by that user (`COPY --chown`) (`container-runs-as-root`).
 - **One process** per container; the process is PID 1 or under a tiny init (`tini`, `--init`), so signals reach it and the service drains on `SIGTERM`. `CMD` / `ENTRYPOINT` in exec form (`["app"]`), not shell form — shell form swallows signals.
 - Package installs: one `RUN` with the cache cleanup (`apt-get install -y --no-install-recommends … && rm -rf /var/lib/apt/lists/*`); BuildKit cache mounts (`--mount=type=cache`) for package managers.
 - Secrets at build — `RUN --mount=type=secret,id=…`, never `ARG`/`ENV` (`secret-in-build-arg`).
+- A private registry token — a BuildKit secret too; the committed `.npmrc` (or the package manager's auth file) holds only a reference `${NPM_TOKEN}`, never the token (`hardcoded-secret`).
 - Labels: OCI `org.opencontainers.image.source`, `.revision`, `.version` from CI build args.
 - No cron, supervisor or sshd inside a service image: scheduled work — a platform `CronJob` or a scheduler service; health — the platform probes.
 - `HEALTHCHECK` in the Dockerfile — for compose and plain Docker; Kubernetes ignores it and uses probes.

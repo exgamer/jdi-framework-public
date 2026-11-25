@@ -23,6 +23,13 @@
       "reason": "git push — only on the user's «yes», each time (core/principles.md, «Git»)."
     },
     {
+      "id": "git-no-verify",
+      "tool": "Bash",
+      "command": "(?:^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(?:commit(?!-)\\b(?:[ \\t]+(?:(?:(?-i:-[a-zA-Z]*[mFCct])|--(?:message|file|author|date|template|reuse-message|reedit-message|fixup|squash|cleanup|trailer))[ \\t]+(?!['\"]?<<)(?:[^\\s'\"]|'[^']*'|\"[^\"]*\")+|(?!(?:(?-i:-[a-zA-Z]*[mFCct])|--(?:message|file|author|date|template|reuse-message|reedit-message|fixup|squash|cleanup|trailer)|--)(?:\\s|$))(?!['\"]?<<)(?:[^\\s'\"]|'[^']*'|\"[^\"]*\")+))*?[ \\t]+(?:--no-veri(?:fy?)?|(?-i:-[aeiopqsvzS]*n[a-zA-Z]*))|push\\b(?:[ \\t]+(?!--(?:\\s|$))(?!['\"]?<<)(?:[^\\s'\"]|'[^']*'|\"[^\"]*\")+)*?[ \\t]+--no-veri(?:fy?)?)(?=\\s|$))|(?:^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|\"[^\"]*\"|(?!-)\\S+)|--config-env(?:=|\\s+)\\S+|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*?\\s+(?:-c\\s+['\"]?|--config-env(?:=|\\s+)['\"]?)core\\.hookspath=\\S*(?:\\s+(?:-[cC]\\s+(?:'[^']*'|\"[^\"]*\"|(?!-)\\S+)|--config-env(?:=|\\s+)\\S+|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(?:commit(?!-)\\b|push\\b))",
+      "decision": "deny",
+      "reason": "`git commit`/`git push` with `--no-verify` (commit `-n`) or with `core.hooksPath` overridden (`-c`, `--config-env`) skips the project's hooks — its checks. Fix what the hook reports and commit again; a hook that is wrong — a question to the user (core/principles.md, «Honest result»)."
+    },
+    {
       "id": "git-add-wide",
       "tool": "Bash",
       "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s(?:(?:-A|--all|-u|--update)(?=\\s*$)|['\\\"]?\\.['\\\"]?|:/|\\*|['\\\"]?(?:\\./)?docs/tasks(?:/\\S*)?['\\\"]?)(?:\\s|$))",

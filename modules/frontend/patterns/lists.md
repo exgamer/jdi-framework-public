@@ -10,6 +10,7 @@ Filters, search text, sorting, page, page size, selected tab — in the query st
 
 - Parameters from the URL are strings: each is parsed and validated (number, enum, date, list) with a default for a wrong value (`route-param-unparsed`).
 - A filter change resets the page to the first.
+- A change of the global scope (tenant, site) resets filters — `architecture/state.md#scope`.
 - The URL is updated with `replace` while typing in search, `push` for a deliberate navigation (a page click).
 
 ## <a id="fetch"></a>Loading
@@ -17,7 +18,14 @@ Filters, search text, sorting, page, page size, selected tab — in the query st
 - The query key contains every filter, sort and page parameter (`architecture/data.md#query-keys`).
 - Search — debounce + cancellation of the previous request (`response-race`).
 - While the next page or filter loads, the previous data stays visible with a loading indicator (keep previous data), not an empty flash.
+- A label of the applied period (dates, time zone) — from the value the server returns as applied, not from the client's input. Why: the server may clamp the range or shift it to its time zone.
 - States: first load (skeleton), empty without filters ("no issues yet" + action), empty with filters ("nothing found" + reset filters), error with retry, no permission (`missing-ui-states`).
+
+## <a id="return"></a>Back from a record
+
+- Back from a record to its list keeps filters, scroll position and loaded rows. The data refreshes silently; the filters are checked against the URL. Why: a list rebuilt from zero loses the user's place.
+- A create form is not kept in a page cache: each open starts empty (`stale-form-state`, `forms.md#reset`).
+- The mechanism (a page cache, keep-alive) — the stack's slot `conventions`.
 
 ## <a id="pagination"></a>Pagination
 

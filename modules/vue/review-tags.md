@@ -13,3 +13,4 @@ Tags whose mechanism is in Vue 3 or Pinia, in any Vue app. Levels, chain catalog
 | `store-reactivity-lost` | [ERROR] | Store state or getters destructured without `storeToRefs`: the component stops updating | `conventions.md` item 13 |
 | `keepalive-misconfigured` | [WARNING] | A component named in `<KeepAlive>` `include`/`exclude` has no `defineOptions({ name })`, or the cache is set in a way that does not keep it | `conventions.md` item 16 |
 | `form-schema-scattered` | [WARNING] | A form schema inline in a component, a rule repeated in two schemas, a hand-written submit type next to the schema, a schema without a unit test | `conventions.md` item 17 |
+| `vue-template-logic` | [WARNING] | Formatting, filtering or a compound condition in a template expression, a handler of several statements inline | `conventions.md` item 23 |

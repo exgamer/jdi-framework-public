@@ -22,6 +22,7 @@ Direction checklist (slot `checklist`), tags (slot `review.tags`), result forms 
 - PRD: problem with evidence and why now; goals (`G<n>`) with metric, baseline, target, window; guardrails, analytics events per goal metric, UX states, non-functional, risks, open questions; «Out of scope»; stories — "who wants what, to what end", goal reference, priority, acceptance criteria — testable conditions (a number, a state, a system response), not "convenient" or "fast".
 - Priority — MoSCoW by value for the goal and cost; disputed — a question in the result, not silently.
 - A threshold or number not in the requirements, answers or spec — `(proposed)` and an open question, never silently. Task for development — one story; research — a separate task in Dependencies.
+- Task for development — «Tech notes» by slot `task.context` of the development chain table (another table of the same `slots.py` output); no table fills it — no such section.
 - Estimate — a model proposal, the team estimates; what the source lacks (owner, due date, dependency status) — "not ready" or a question, not an invention.
 
 ## Step 4 — Check

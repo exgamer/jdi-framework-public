@@ -49,7 +49,7 @@ Vue 3 + TypeScript rules for writing and review, any Vue app with or without a m
 
 ## Lifecycle and cache
 
-15. <a id="keepalive-cleanup"></a>**A component under `<KeepAlive>` stops its timers, listeners and subscriptions in `onDeactivated` too** and restarts them in `onActivated` (tag `subscription-leak`): `onBeforeUnmount` is not called while the component is cached.
+15. <a id="keepalive-cleanup"></a>**A component under `<KeepAlive>` stops its timers, listeners and subscriptions in `onDeactivated` too** and restarts them in `onActivated` (tag `subscription-leak`): `onBeforeUnmount` is not called while the component is cached; polling — `../frontend/patterns/realtime.md#polling`.
 16. <a id="keepalive-name"></a>**A component listed in `<KeepAlive>` `include`/`exclude` sets `defineOptions({ name })`** (tag `keepalive-misconfigured`): the match is by component name; without it the list silently does nothing.
 
 ## Forms
@@ -64,3 +64,14 @@ Form of `../frontend/patterns/forms.md` with zod (VeeValidate or the project's f
 20. <a id="no-raw-text"></a>An app with i18n has no raw text in templates: `t('key')` / `$t('key')` (tag `i18n-missing-locale`) — frontend [#web-i18n](../frontend/checklist.md#web-i18n).
 21. <a id="tokens"></a>**Styles — `<style scoped>` on design tokens** (tag `design-token-bypassed`): `var(--color-…)`, `var(--space-…)` or the project's utility classes; no hex, `rgb()`, raw `px` sizes in components; `v-bind()` in CSS — only for runtime values, not to pass raw colors — form of `../frontend/patterns/design-system.md#tokens`. Kit components (`shared/ui`) take variants by props, themed by tokens.
 22. <a id="mockup"></a>A screen with an approved mockup is built from it (`docs/tasks/<key>/design/`) — `../frontend/patterns/design-system.md#mockup`; the mockup's tokens go into the project's token file before the components (tag `mockup-deviation`).
+23. <a id="template-simple"></a>**The template only binds** (tag `vue-template-logic`): a field, a call, one condition (a comparison or a named flag) choosing between two values, a string with one value (class, id, link); formatting, filtering, a compound condition — a `computed` or a function in the slice `lib/` with a unit test; an event handler longer than one call — a named function in `<script>`; `flag || undefined` (the attribute only when set, `aria-*`) — binding. A rule in markup is not tested and is repeated in the next template that needs it. A subject-area rule (who may act, what a state means) — not here but in the feature model (frontend [#dumb-components](../frontend/checklist.md#dumb-components), `business-logic-in-component`); this item — display logic.
+
+   ```vue
+   <!-- bad -->
+   <dd>{{ tariff.graceMinutes ? `${tariff.graceMinutes} min` : 'None' }}</dd>
+   <button @click="busy = true; save(form); emit('saved')">Save</button>
+
+   <!-- good -->
+   <dd>{{ formatGrace(tariff.graceMinutes) }}</dd>
+   <button @click="submit">Save</button>
+   ```

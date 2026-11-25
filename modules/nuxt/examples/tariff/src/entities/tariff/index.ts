@@ -3,6 +3,7 @@ export { PER_PAGE_OPTIONS, parseTariffFilter, tariffFilterToQuery } from './mode
 export { useTariff } from './model/useTariff'
 export { useTariffList } from './model/useTariffList'
 export { useTariffRefresh } from './model/useTariffRefresh'
+export { formatGrace } from './lib/formatGrace'
 export { formatPrice } from './lib/formatPrice'
 export { CURRENCIES } from './types/tariff'
 export type { Currency, Tariff, TariffCreate, TariffFilter, TariffPage, TariffPatch } from './types/tariff'

@@ -261,7 +261,7 @@ def route_of(project: Path, tdir: Path):
     state = tdir / "state.md"
     if not state.is_file():
         return None
-    if re.search(r"(?mi)^[^:\n]{1,20}:\s*short\s*$", state.read_text(encoding="utf-8", errors="replace")):
+    if re.search(r"(?mi)^[^:\n]{1,20}:\s*short\b", state.read_text(encoding="utf-8", errors="replace")):
         return "short"
     return "chain" if chained(project) else "short"
 

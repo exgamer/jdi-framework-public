@@ -2,6 +2,7 @@
 // TariffStatus Tariff state as text: active or off, and the default mark.
 // Author: First Last <name@example.com>
 import type { Tariff } from '../types/tariff'
+import { tariffStatusLabel } from '../lib/tariffStatusLabel'
 
 const props = defineProps<{
   tariff: Pick<Tariff, 'isActive' | 'isDefault'>
@@ -10,7 +11,7 @@ const props = defineProps<{
 
 <template>
   <span :class="['tariff-status', { 'tariff-status--off': !props.tariff.isActive }]">
-    {{ props.tariff.isActive ? 'Active' : 'Off' }}<template v-if="props.tariff.isDefault">, default</template>
+    {{ tariffStatusLabel(props.tariff) }}
   </span>
 </template>
 

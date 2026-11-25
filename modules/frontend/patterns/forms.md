@@ -20,6 +20,7 @@ submit:
   catch → validation error (422/400 with fields) → fieldErrors = response.fields
           other → formError = localized message; report to the tracker
   finally → busy = false
+// bad: catch → toast(e.response.data.message) — field errors lost, raw server text shown
 ```
 
 - <a id="lock"></a>The submit button is **disabled while busy and shows progress**; Enter and a second click do not send a second request (`response-race`). Delete in a row — a per-row busy flag (`busyIds.has(id)`), not one global flag.

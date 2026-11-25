@@ -20,8 +20,19 @@ Routes, params, guards, redirects, deep links. Client security — `security.md`
 
 - Auth guard: no session → login with a return path; the return path is a relative path checked as such (starts with `/`, not `//`) or from an allowlist (`client-open-redirect`).
 - Role guard: before render, to avoid flashing forbidden content; the server decides access anyway (`client-only-authorization`).
-- Permissions in the UI come from one place (a permissions model from the session or the API), not `role === 'admin'` checks scattered across components.
+- Saved scope (tenant, object) — checked against the loaded permissions before use: [`state.md#scope`](../architecture/state.md#scope).
+- Permissions in the UI come from one place (a permissions model from the session or the API), not `role === 'admin'` checks scattered across components. Menu, guard and buttons read one catalog (`<resource>.<action>`) and one map «route → permission».
+- A route without a rule is closed: denied, unless it is in an explicit list of public routes (`route-guard-fail-open`). Why: a new page added without a rule must not open to every role.
+- The guard waits for the permissions to load before its first check. A denial shows the 403 screen, not a silent redirect; a redirect — only from the entry point (`/`), with `replace` (`route-guard-fail-open`).
 - Hidden actions: a button the user cannot use is hidden or disabled with a reason, consistently across screens.
+
+```
+// bad: a route without a rule is open
+const rule = routeRules[path]; if (!rule) return allow()
+// good: closed unless public
+if (publicRoutes.has(path)) return allow()
+const rule = routeRules[path]; if (!rule || !can(rule)) return deny(403)
+```
 
 ## <a id="token-url"></a>Tokens in the URL
 

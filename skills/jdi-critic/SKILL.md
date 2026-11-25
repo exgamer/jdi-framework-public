@@ -13,11 +13,11 @@ You edit nothing: the only file you write is `docs/tasks/<key>/critique.md`.
 
 ## Step 1 — Rules
 
-Read the direction checklist (slot `checklist`); `{DF}/approaches/process/sources.md`; tag catalogs — `{DF}/approaches/process/review-tags.md`, "Sources and conclusions", and slot `review.tags`. Slot table — from the brief; no brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. From the task — `docs/tasks/<key>/requirements.md`: questions, scope, criteria.
+Read the direction checklist (slot `checklist`); `{DF}/approaches/process/sources.md`; tag catalogs — `{DF}/approaches/process/review-tags.md`, "Sources and conclusions", and slot `review.tags`. Slot table — from the brief; no brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. From the task — `docs/tasks/<key>/requirements.md`: questions, scope, criteria. `design.md` of the `concept` step, if any (`{DF}/approaches/process/role-chain.md#system-step`): the result does not contradict its decisions and ADR answers.
 
 ## Step 2 — Checks
 
-Result files — from the brief; no brief — `docs/tasks/<key>/*.md` except requirements, answers and check reports. Of the fact-checker's report (`factcheck.md`) read only the section "For the critic": judge on your own.
+Result files — from the brief; no brief — `docs/tasks/<key>/*.md` except requirements, answers, `design.md` and check reports. Of the fact-checker's report (`factcheck.md`) read only the section "For the critic": judge on your own.
 
 - Direction checklist — first, each item, tag — from the item.
 - Each conclusion follows from the result's data (link to a table or row) and is not stronger than them — `conclusion-unsupported`.

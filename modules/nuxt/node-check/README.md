@@ -10,6 +10,7 @@ modules/nuxt/node-check/run.sh --build    # + nuxt build (server/, nuxt.config.t
 modules/nuxt/node-check/run.sh --lock     # after a package.json edit: resolve and write pnpm-lock.yaml back
 modules/nuxt/node-check/run.sh --serve    # dev server with the mock API on http://localhost:3000 (foreground)
 DF_CPUS=4 modules/nuxt/node-check/run.sh  # CPUs of the container and vitest workers (default a quarter of the cores)
+DF_NUXT_PROJECT=<folder> modules/nuxt/node-check/run.sh  # the same checks on another Nuxt project (A/B copies), own volume df-nuxt-check-<folder name>
 ```
 
 - Sources are copied into the docker volume `df-nuxt-check` on every run; `node_modules`, the pnpm store and pnpm stay there. Install runs only when `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed (`--frozen-lockfile`, install scripts off).

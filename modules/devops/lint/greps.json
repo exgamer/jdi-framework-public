@@ -415,5 +415,30 @@
   ],
   "exclude": [],
   "regex": "output\\s+\\\"\\w*(?i:password|passwd|secret|token|private_key|api_key|access_key)\\w*\\\"\\s*\\{(?![^{}]*\\bsensitive\\s*=\\s*true)"
+ },
+ {
+  "id": "registry-token-literal",
+  "tag": "hardcoded-secret",
+  "message": "a registry token as a literal in a package manager config — only `${NPM_TOKEN}`, the value from a BuildKit or CI secret (devops patterns/containers.md#build)",
+  "include": [
+   "*/.npmrc",
+   "*/.yarnrc",
+   "*/.yarnrc.yml"
+  ],
+  "exclude": [],
+  "regex": "(?:_authToken|_auth|_password)\\s*=\\s*(?![\"']?\\$)[^\\s#]+|^\\s*npmAuth(?:Token|Ident)\\s*:\\s*[\"']?(?!\\$)[^\\s\"'#]+",
+  "skip": "^\\s*[#;]"
+ },
+ {
+  "id": "ci-no-lint",
+  "tag": "pipeline-gate-missing",
+  "candidate": true,
+  "message": "a GitLab CI config without a lint job — lint runs on every merge request; failing on old code — on changed files or against a baseline, not off (devops patterns/ci.md#gates)",
+  "include": [
+   "*/.gitlab-ci.yml"
+  ],
+  "exclude": [],
+  "missing": "(?mi)^[^#\\n]*(?:lint|phpstan|psalm)",
+  "unless": "^include:"
  }
 ]

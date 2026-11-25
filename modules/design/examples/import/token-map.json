@@ -1,0 +1,12 @@
+{
+  "Colors/Gray/50": "color.gray.50",
+  "Colors/Gray/600": "color.gray.600",
+  "Colors/Gray/900": "color.gray.900",
+  "Colors/White": "color.white",
+  "Colors/Text/Primary": "color.text.primary",
+  "Colors/Text/Secondary": "color.text.secondary",
+  "Colors/Surface/Muted": "color.surface.muted",
+  "Spacing/Small": "space.2",
+  "Spacing/Medium": "space.4",
+  "Radius/Medium": "radius.md"
+}

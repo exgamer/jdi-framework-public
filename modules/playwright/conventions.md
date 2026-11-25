@@ -2,7 +2,7 @@
 
 UI autotests on Python + Playwright + pytest (Page Object Model). Read by `/jdi-qa` in mode `tests` (`skills/jdi-qa/SKILL.md`, Step 3); general code form rules — `core/style.md`.
 
-<a id="other-runner"></a>The project has UI tests in another language or runner (`@playwright/test` in a JS/TS client) — follow their form. The selector, wait and assertion rules below apply in that language; the lint below is Python only. No UI tests yet and the client is JS/TS — ask the user in the task questions: Python by this file or the client's runner.
+<a id="other-runner"></a>Runner — by the project: `@playwright/test` in `package.json` of the UI tests folder or a parent — `conventions-ts.md` (the sections below it names apply in TS); `pytest.ini` or Python `playwright` — this file. Another runner — follow its form with the selector, wait and assertion rules below. No UI tests yet and the client is JS/TS — ask the user in the task questions: TS by `conventions-ts.md` or Python by this file.
 
 Check before handing in: `python3 {DF}/tools/lint/lint.py playwright <UI tests root> [--base <base>]` — rules marked «(lint)» below and early exit; findings are fixed, the printed remainder — by eye.
 

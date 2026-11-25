@@ -207,8 +207,9 @@ def main():
             comments = sorted(body.get("comments") or [], key=lambda c: c.get("created", ""))[-a.comments:]
         children = []
         if a.children:
-            body = jira.get("/rest/api/2/search", {"jql": f"parent = {key} ORDER BY rank", "fields": "summary,status",
-                                                   "maxResults": 100})
+            q = {"jql": f"parent = {key} ORDER BY rank", "fields": "summary,status", "maxResults": 100}
+            # Cloud — /search/jql (the old /search is removed there); Data Center — /search
+            body = jira.get("/rest/api/2/search/jql", q, missing_ok=True) or jira.get("/rest/api/2/search", q)
             children = body.get("issues") or []
     except JiraError as e:
         print(f"jira: {e}", file=sys.stderr)

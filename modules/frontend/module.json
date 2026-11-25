@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "version": "0.3.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "direction",
   "title": "Frontend development",
   "description": "Frontend direction: web client — layers, data and state, forms, lists, routing, design system, accessibility, locales, performance, real time, tests, client-side security",
@@ -62,7 +62,7 @@
     },
     "ui.done": "done.md",
     "map.build": [
-      "python3 {DF}/modules/frontend/map.py <project root>  # calls of a web client (JS/TS) with their address variables"
+      "python3 {DF}/modules/frontend/map.py <project root>  # web client modules: FSD slices, imports, stores, vue-router routes; calls with their address variables"
     ],
     "ui.app": [
       "python3 {DF}/modules/frontend/app.py <project root>"
@@ -82,7 +82,9 @@
     ],
     "lint": [
       "python3 {DF}/tools/lint/greps.py <project root> frontend --base <base>",
-      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>"
+      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/locales.py <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/ts_silence.py <project root> --base <base>"
     ]
   },
   "overrides": {},

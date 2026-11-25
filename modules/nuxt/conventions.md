@@ -47,9 +47,9 @@ Nuxt 4 rules for writing and review. Vue rules — `../vue/conventions.md`; rule
 ## Routing
 
 14. <a id="middleware"></a>**Middleware**: `*.global.ts` run in alphabetical order — the order is set by the name (`01.auth.global.ts`); a named one — via `definePageMeta({ middleware })` (tag `nuxt-error-flow`).
-15. <a id="deny"></a>**Denial and fatal errors** (tag `nuxt-error-flow`): access denied — `return abortNavigation(createError({ statusCode: 403, fatal: true }))`; a missing record — `createError({ statusCode: 404, fatal: true })`; `app/error.vue` renders 403, 404 and other — `../frontend/patterns/errors.md#where`.
+15. <a id="deny"></a>**Denial and fatal errors** (tag `nuxt-error-flow`): access denied — `return abortNavigation(createError({ statusCode: 403, fatal: true }))`; a missing record — `createError({ statusCode: 404, fatal: true })`; `app/error.vue` renders 403, 404 and other — `../frontend/patterns/errors.md#where`; which routes are denied — `../frontend/patterns/routing.md#guards`.
 16. <a id="plugins"></a>**Plugins** (tag `nuxt-plugin-mode`): browser-only code — `*.client.ts`, server-only — `*.server.ts`, no suffix — runs on both; a plugin others depend on — `enforce: 'pre'` or `dependsOn`.
-17. <a id="page-cache"></a>**Page cache** — global `app.keepalive` in `nuxt.config.ts` with `exclude` by component name (`../vue/conventions.md#keepalive-name`), not `definePageMeta({ keepalive })`: per-page cache is dropped on leaving (tag `keepalive-misconfigured`).
+17. <a id="page-cache"></a>**Page cache** — global `app.keepalive` in `nuxt.config.ts` with `exclude` by component name (`../vue/conventions.md#keepalive-name`), not `definePageMeta({ keepalive })`: per-page cache is dropped on leaving (tag `keepalive-misconfigured`); what a list keeps — `../frontend/patterns/lists.md#return`.
 18. <a id="transitions"></a>A page whose root is a fragment — `viewTransition`, not `pageTransition` (`<Transition>` needs one element); `vite.optimizeDeps.include` for a CommonJS dependency — with a comment why (tag `nuxt-config-form`).
 
 ## SEO

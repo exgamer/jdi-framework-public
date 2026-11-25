@@ -1,7 +1,7 @@
 {
   "name": "opencode",
   "version": "0.1.0",
-  "contract": "0.21",
+  "contract": "0.23",
   "kind": "runtime",
   "title": "opencode",
   "description": "Role runtime — opencode (connected by the project list)",

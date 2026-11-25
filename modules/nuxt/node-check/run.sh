@@ -11,6 +11,8 @@
 # Variables:
 #   DF_CPUS — CPUs of the container and vitest workers (default — a quarter of host cores); the checks run under nice
 #   PORT    — host port of --serve (default 3000)
+#   DF_NUXT_PROJECT — another Nuxt project folder instead of the example (A/B copies, maintain/tools/ab/ab.py); its own
+#             volume df-nuxt-check-<folder name>, removed by `ab.py cleanup`
 #
 # The example is copied into the docker volume df-nuxt-check (sources replaced on every run; node_modules, the pnpm
 # store and pnpm itself stay there). Network — only for installing; the checks run with --network none.
@@ -18,11 +20,12 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-EXAMPLE="$HERE/../examples/tariff"
+EXAMPLE="${DF_NUXT_PROJECT:-$HERE/../examples/tariff}"
 IMAGE=node:24.22.3-slim
 PNPM_VERSION=12.19.0
 VOLUME=df-nuxt-check
 CPUS="${DF_CPUS:-$(python3 -c 'import os; print(max(1, (os.cpu_count() or 4) // 4))')}"
+[ -n "${DF_NUXT_PROJECT:-}" ] && VOLUME="$VOLUME-$(basename "$DF_NUXT_PROJECT")"
 MODE=check
 BUILD=
 case "${1:-}" in

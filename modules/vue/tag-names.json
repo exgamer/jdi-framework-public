@@ -9,6 +9,7 @@
     "pinia-store-form": "Хранилище Pinia не в setup-форме",
     "store-reactivity-lost": "Потеряна реактивность хранилища",
     "keepalive-misconfigured": "Кэш KeepAlive не работает",
-    "form-schema-scattered": "Схема формы разбросана"
+    "form-schema-scattered": "Схема формы разбросана",
+    "vue-template-logic": "Логика в шаблоне"
   }
 }

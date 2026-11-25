@@ -7,6 +7,13 @@
       "command": "\\b(?:curl|wget|https?|http)\\b(?=.*?/rest/(?:api|agile)/)(?!.*?/search(?:/jql|/approximate-count)?\\b)(?=.*?(?:(?:-X|--request)[\\s=]*['\"]?(?:POST|PUT|PATCH|DELETE)\\b|\\s(?:-d|--data|--data-raw|--data-binary|--data-urlencode|-F|--form|--json|--post-data|--post-file)\\b|--method=(?:POST|PUT|PATCH|DELETE)\\b|\\s(?:POST|PUT|PATCH|DELETE)\\s))",
       "decision": "ask",
       "reason": "A write to Jira (comment, field edit, transition, assignment, issue creation) is visible to the team and notifies people — only on the user's «yes» for this action (modules/jira/api.md, «Writes»)."
+    },
+    {
+      "id": "jira-publish",
+      "tool": "Bash",
+      "command": "\\bpublish\\.py[ \\t]+(?:create|update|link)\\b(?=[^\\n]*[ \\t]--apply\\b)",
+      "decision": "ask",
+      "reason": "`publish.py … --apply` creates or changes Jira issues: visible to the team, notifies people — only on the user's «yes» after the plan (modules/jira/publish.md)."
     }
   ]
 }

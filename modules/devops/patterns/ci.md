@@ -16,6 +16,7 @@ Order: **lint and static checks → build → unit tests → image build and sca
 
 - A deploy job **needs** the test jobs of the same pipeline (`needs:` in both GitHub Actions and GitLab CI) (`pipeline-gate-missing`).
 - `allow_failure: true` / `continue-on-error: true` — only for an informational job, with a comment why; never on tests, lint, scan or migrations.
+- Lint fails on existing code — run it on changed files or against a saved baseline of current findings; never switch it off (`pipeline-gate-missing`).
 - A merge request runs the build, lint and test jobs; the main branch is protected: merge only with that pipeline green and a review (`pipeline-gate-missing`).
 - A flaky test — slot `patterns` (`code-testing`), `#flaky`; a job is not retried until green by default (`retry:` only for infrastructure failures: `runner_system_failure`, `stuck_or_timeout_failure`).
 
