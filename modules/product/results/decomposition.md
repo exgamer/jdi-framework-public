@@ -15,4 +15,4 @@ Max size: 2d
 
 - `Max size` — optional, default `2d`; size per `README.md#form-size`, dependencies per `README.md#form-deps`.
 - `kind` — `user`, or `tech|research|refactor: <reason>`.
-- Into the tracker — slot `tracker.publish`: an epic and an issue per row, «depends on» → links; a plan first, the write on the user's «yes».
+- Into the project backlog — at the end of the task (`backlog.py import`, slot `backlog.source` — `backlog_source.py`): the epic and a row per task, «depends on» kept. Into the tracker — slot `tracker.publish`: an epic and an issue per row, «depends on» → links; a plan first, the write on the user's «yes».

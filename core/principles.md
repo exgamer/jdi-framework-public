@@ -46,7 +46,7 @@ What several parts of the work rely on — a shared component, contract, shared 
 
 - In the task plan — wave 0; a shared component found during planning — its own wave 0 task, not inside the first task that uses it (`approaches/process/planning.md`, «Waves»).
 - Between project tasks — the task with the shared part before the tasks using it.
-- A new task in any queue (project task journal, the plan's «Deferred», backlog) gets its place in the order by this rule right away, not at the end.
+- A new task in any queue (the project backlog `docs/backlog.md`, the plan's «Deferred») gets its place in the order by this rule right away, not at the end (`approaches/process/role-chain.md#backlog`).
 - Not only code: a book's characters, world and author voice — before chapters; a market analysis's sources and definitions — before sections.
 
 ## Scope
@@ -68,7 +68,7 @@ Any check-and-fix loop — review rounds in `/jdi` and `/jdi-fix`, checking a fr
 - **Repeat round — on the delta:** check that findings are closed and what the change touched, not everything again.
 - **Depth by risk** <a id="review-depth"></a>(`/jdi`, `/jdi-fix`): `python3 {DF}/tools/route/route.py <project root> --base <task base> --review --task <key>` before the first fix. `review: light` (the task diff and the task's texts — `requirements.md`, `bug.md`, `state.md` — pass every short-path sign: up to 3 code files, one module, no migration, contract, dependency, sensitive area; no `threats.md`) — one round: before the fix `route.py <project root> --base <task base> --save-state docs/tasks/<key>/review-state.json`; [ERROR] fixes are accepted by the gates (`selfcheck.py gate … --accept --fix-review`), no repeat round, if after the fix the same `--review` call with `--fix-base docs/tasks/<key>/review-state.json --findings <the findings' files>` is still `light` (the fix stayed in the findings' files and broke no sign); otherwise, and for any [SECURITY] finding, — a round on the delta. `review: full` — rounds as below.
 - **Limit — 3 rounds** (as in `/jdi`, Phase 6); not converged — stop and show the user what remains and why.
-- **Found outside the change** (was there before, not touched by the change) — not a reason for a round: to the report; then per the loop rule (task `rules-log.md`, framework backlog — only [SECURITY] and [ERROR], [WARNING] — as a list in the report to the user). Security — level per the catalog always, inherited too (`approaches/process/review.md` item 3a).
+- **Found outside the change** (was there before, not touched by the change) — not a reason for a round: to the report; then per the loop rule (the project backlog `docs/backlog.md` — [SECURITY] and [ERROR] always, [WARNING] — as a list in the report, into the backlog on the user's «yes», `approaches/process/role-chain.md#backlog`; a rule gap — task `rules-log.md`). Security — level per the catalog always, inherited too (`approaches/process/review.md` item 3a).
 - **The measure is the result, not zero comments:** the result (build, tests, acceptance criteria, A/B) is not worse, no [SECURITY] and [ERROR] — the loop is done.
 
 ## Fixed end

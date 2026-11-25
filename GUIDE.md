@@ -60,6 +60,8 @@ The steps below are the development chain (directions Backend, Frontend, Mobile)
 6. **Result:** what was done, how it was verified and what was not, rollout and rollback, commit messages. Commit — on "yes".
 7. **Deviation log review:** everything disputable in the task — one table: to the framework / to project rules / leave.
 
+Between tasks — the project backlog `docs/backlog.md` (any direction): a task starts with its rows on the topic, ends by adding what was deferred, found outside the change or accepted as a risk; `/jdi` without a task shows the project summary — backlog, recent results, tasks and where they stopped (`approaches/process/role-chain.md#backlog`).
+
 When the user is needed (questions, the log, the commit, a session restart, a DB action) — `approaches/process/role-chain.md`, "Auto mode". Role order and what each reads — `approaches/process/role-chain.md`.
 
 The project doc for any AI — `AGENTS.md` (the agents.md standard; `approaches/process/project-doc.md`): drafted by `tools/project/doc.py` on the first task, holds the project rules too, each role reads its sections, checked before each result, committed with the code. Task artifacts live in the project, `docs/tasks/<key>/`; task statuses are in `plan.md`, so after a session restart or in a new window "continue" is enough — the hook installed by `install.sh` reminds the session of the unfinished command (`tools/resume/resume.py`). `usage.md` — agent and token usage (`tools/usage/session.py spend`: from the runtime's sessions, slot `runtime.usage`).

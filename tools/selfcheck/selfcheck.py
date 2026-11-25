@@ -803,24 +803,34 @@ def journal(project: Path, task: str) -> Path:
     return checks.check_path(project / "docs" / "tasks" / task)
 
 
+def root_mark(project: Path) -> str:
+    """The project root a row was run in — a hash, not the path (no home folder in the journal): a copy of the project
+    folder carries the journal, but its runs are not this root's."""
+    return hashlib.sha256(str(project.resolve()).encode()).hexdigest()[:12]
+
+
 def write_row(project: Path, task: str, row: dict) -> None:
     """A row into the task's check journal through its owner; the task folder is made if missing."""
     d = project / "docs" / "tasks" / task
     d.mkdir(parents=True, exist_ok=True)
-    if not checks.append_check(d, row):
+    if not checks.append_check(d, {**row, "root": root_mark(project)}):
         print(f"check journal not written: {journal(project, task)}", file=sys.stderr)
 
 
 def rows(project: Path, task: str) -> list[dict]:
+    """This root's rows of the task journal: a row with another `root` — a run in a copy of the folder (an A/B copy,
+    a moved clone) — is not counted as this project's; a row without `root` (written before the field) — counted."""
     path = journal(project, task)
     if not path.is_file():
         return []
-    out = []
+    out, mark = [], root_mark(project)
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
-            out.append(json.loads(line))
+            r = json.loads(line)
         except ValueError:
             continue
+        if isinstance(r, dict) and r.get("root", mark) == mark:
+            out.append(r)
     return out
 
 

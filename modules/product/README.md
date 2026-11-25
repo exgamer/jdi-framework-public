@@ -5,6 +5,7 @@ Product documents by form: PRD, task for development, decomposition, estimate, p
 - Connecting: `{"name": "product", "source": "{DF}/modules/product"}` in the `modules` list of the project's `.jdi/modules.json`, then `install.sh <project>` — installs `jdi-product-writer`.
 - Chain (slot `chain`): `analyst` → `jdi-product-writer:program` → `critic:critic` → `review`.
 - Forms — slot `product.results`, `results/README.md` (file → template); task readiness form for the core analyst — slot `task.ready` (`results/task.md`). Checklist — `checklist.md`, tags — `review-tags.md`.
+- Project backlog — `backlog_source.py` (slot `backlog.source`): `task.md` and `decomposition.md` become backlog rows at the end of the task (`approaches/process/role-chain.md#backlog`).
 - Program check — `verify.py <root> <key>`: form — by file name in `docs/tasks/<key>/`; examples — one per form: `examples/prd.md`, `examples/task.md`, `examples/decomposition.md`, `examples/estimate.md`, `examples/prioritization.md`, `examples/release-notes.md`, `examples/status.md`, `examples/meeting.md`, `examples/roadmap.md`; `examples/prd-requirements.md` — task requirements for the threshold check.
 
 | Form | What `verify.py` checks |

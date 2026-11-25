@@ -11,6 +11,8 @@ repos:
   - ../web
 ```
 
+The task list of a run (`tasks.json`) goes into a project's backlog by `backlog_source.py` (slot `backlog.source`): `python3 .jdi/framework/tools/backlog/backlog.py import <project> <run>/tasks.json` — a `debt` row per task with its level; the reader is found through the project's modules, so that project connects `audit` (else exit 1 «no reader»).
+
 Everything else is detected and shown to confirm (`manifest.py show`, `confirm`): stack, role, trust zone, `front` (what stands in
 front: `ingress`, `gateway`, `waf`, `mesh`, `network-policy`, `rate-limit`, `tls` or `none`; asked, `confirm --all` skips it), links between
 repositories, tracker. Optional `recipients` — who receives the report. A repository on another branch — a mapping with `repo` and `ref`:

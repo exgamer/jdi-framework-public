@@ -14,7 +14,7 @@ The architect lays out the task: independent parts — simultaneously by several
 - A new migration whose file name carries a timestamp unknown before code — the migrations directory in «files» (`selfcheck.py --files` takes a directory as its files) and the migration's name part in «what to do».
 - An acceptance criterion closed outside this task (frontend, an external system, another repository) — not a stub row: a line `AC outside the task: AC7, AC9 — <where it is closed>` under the plan table; `plan.py check` does not require a row for them.
 - <a id="test-owner"></a>Tests in a task — the developer's level only (`testing.md`, table, column "who"): unit and integration of its module; e2e/feature (HTTP scenario from request to DB) — QA's, not a developer task.
-- First — a minimal working slice with extension points; the rest — explicitly into the "Deferred" section.
+- First — a minimal working slice with extension points; the rest — explicitly into the "Deferred" section (at the end it goes to the project backlog, `role-chain.md#backlog`).
 
 ## Parts
 <a id="parts"></a>

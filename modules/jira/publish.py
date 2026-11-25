@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
 """A result file → Jira issues (slot `tracker.publish`, `publish.md` of module jira).
 
-  publish.py create <task.md | decomposition.md> --project ABC [--type Task] [--epic-type Epic] [--parent KEY]
+  publish.py create <task.md | decomposition.md | docs/backlog.md --rows B1,B2> --project ABC [--type Task] [--epic-type Epic] [--parent KEY]
                   [--epic-field customfield_N] [--field NAME=VALUE]… [--epic-set NAME=VALUE]… [--apply]
                   [--env-file <path>]
-  publish.py update <task.md | decomposition.md> [--apply] [--env-file <path>]
+  publish.py update <task.md | decomposition.md | docs/backlog.md [--rows …]> [--apply] [--env-file <path>]
   publish.py link <KEY> <KEY> [--type Blocks] [--apply] [--env-file <path>]
 
-Without `--apply` — the plan only: what would be created, updated or linked; nothing is written (searches are GET).
+Without `--apply` — the plan only: what would be created, updated or linked; nothing is written — neither the tracker
+(searches are GET) nor the backlog.
 `--apply` — the writes, one by one, each result printed; a failed one does not stop the rest (exit 1).
 `task.md` — one issue: summary from «# Task: <title>», the rest of the file — the description. `decomposition.md` —
 an epic from «# Decomposition: <epic>» (not with `--parent`: the rows go under that issue) and an issue per table row
 (task, result, criterion, size, kind), the row's «depends on» — a «Blocks» link from the dependency.
-No duplicates: every issue gets the labels `jdi-<task key>` and `jdi-<task key>-<id>` (id — `task`, `epic`, `T1`…);
-before a create — a search by the second label; found — taken, not created. Keys are written to `tracker.json` next to
-the file; `update` sends the current summary and description to the issues listed there (not to the `--parent` issue).
+`docs/backlog.md --rows B1,B2` — those backlog rows (`tools/backlog/backlog.py`): a row with children (`Part of`) — the
+epic, «Depends on» — links. A result file of `docs/tasks/<key>/` is published as its project backlog rows: with
+`--apply` it is first imported (slot `backlog.source` — a module of the project reads its form, `product` for these
+two; a renamed item — the same row, the new title), the plan shows the rows the import would give (`new T1` — not in
+the backlog yet). The issue key of each row — in its «Tracker» column, the one place (no `tracker.json`). No duplicates: a row with a key is not created again; every issue gets the labels `jdi-<task key>`
+and `jdi-<task key>-<id>` (id — `task`, `epic`, `T1`…; a backlog row — `jdi-<project folder>-backlog-B<n>`); before a
+create — a search by the second label; found — its key is written to the row, not created. `update` sends the current
+summary and description to the rows that have a key (not to the `--parent` issue).
 A required field of the site — `--field NAME=VALUE` (every issue; a JSON object or list is parsed, else a string), `--epic-set` (the epic only).
-A failed duplicate search or create does not stop the rest; `tracker.json` keeps what was created. The epic not
-created — its rows are skipped, not created without a parent.
+A failed duplicate search or create does not stop the rest; the backlog keeps the keys of what was created. The epic
+not created — its rows are skipped, not created without a parent.
 The parent: `fields.parent` (Cloud, Data Center 10+ for subtasks); a Data Center epic — `--epic-field` (the «Epic Link»
 custom field id). `link A B --type Blocks` — «A blocks B».
 Access — as `fetch.py` (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` or `--env-file`); the token is never printed.
@@ -148,120 +154,211 @@ def extra_labels(v):
     return list(v) if isinstance(v, list) else ([v] if v else [])
 
 
+def backlog_mod():
+    """The project backlog module (`tools/backlog/backlog.py`) — the one place issue keys are kept."""
+    for d in Path(__file__).resolve().parents:
+        f = d / "tools" / "backlog" / "backlog.py"
+        if f.is_file():
+            sys.path.insert(0, str(f.parent))
+            import backlog  # noqa: PLC0415
+            return backlog
+    raise SystemExit("tools/backlog/backlog.py not found next to the framework")
+
+
+def selected(a, bl):
+    """(project, rows to publish, descriptions by row id) — a result file is imported into the backlog first
+    (slot `backlog.source`), `docs/backlog.md` — the rows of `--rows`."""
+    path = Path(a.file).resolve()
+    if path.name == "backlog.md" and path.parent.name == "docs":
+        project = path.parents[1]
+        want = re.findall(r"B\d+", getattr(a, "rows", "") or "")
+        rows = {r["id"]: r for r in bl.load(project)}
+        if not want:
+            want = [i for i, r in rows.items() if r["tracker"]] if a.cmd == "update" else []
+        if not want or any(w not in rows for w in want):
+            raise LookupError(f"--rows: ids of {path} ({', '.join(w for w in want if w not in rows) or 'none given'})")
+        picked = [rows[w] for w in want]
+    else:
+        form, _ = items_of(path)
+        if not form:
+            return None
+        project = path.parents[3] if len(path.parents) > 3 and path.parents[1].name == "tasks" else None
+        if project is None:
+            raise LookupError(f"{path}: a result file of docs/tasks/<key>/")
+        if a.apply:
+            mapped = bl.import_file(project, path)
+            if mapped is None:
+                raise LookupError(f"{path}: no reader of slot backlog.source for this form (module product not connected?)")
+            rows = {r["id"]: r for r in bl.load(project)}
+            picked = [rows[rid] for _, rid, _ in mapped]
+        else:
+            picked = planned(project, path, bl)
+    desc = {}
+    for r in picked:
+        key, _, item = r["source"].partition("/")
+        for name in ("task.md", "decomposition.md"):
+            f = project / "docs" / "tasks" / key / name
+            if item and f.is_file():
+                desc.update({r["id"]: it["description"] for it in items_of(f)[1] if it["id"] == item})
+        desc.setdefault(r["id"], wiki(f"*Type:* {r['type']}" + (f"\n*Level:* {r['level']}" if r["level"] else "")
+                                      + (f"\n*Source:* {r['source']}" if r["source"] else "")))
+    return project, picked, desc
+
+
+def planned(project, path, bl):
+    """The rows an import of the file would give, without writing the backlog: a known source — its row with the file's
+    title, a new item — `new <file id>`."""
+    items = bl.parse_source(project, path)
+    if items is None:
+        raise LookupError(f"{path}: no reader of slot backlog.source for this form (module product not connected?)")
+    key = path.parent.name
+    known = {r["source"]: r for r in bl.load(project) if r["source"]}
+    ids = {it["id"]: known[f"{key}/{it['id']}"]["id"] if f"{key}/{it['id']}" in known else f"new {it['id']}" for it in items}
+    out = []
+    for it in items:
+        src = f"{key}/{it['id']}"
+        r = dict(known.get(src) or {"id": ids[it["id"]], "type": it.get("type", "task"), "source": src, "tracker": "",
+                                    "status": "open", "date": ""})
+        r.update(title=" ".join(it["title"].split()), level=bl.level_of(it.get("level", "")),
+                 part_of=ids.get(it.get("part_of") or "", ""), depends=[ids[d] for d in it.get("depends", []) if d in ids])
+        out.append(r)
+    return out
+
+
+def row_label(project, r) -> str:
+    """Duplicate guard: a row of a result file keeps the label of its task and item, a backlog row — of the project."""
+    key, _, item = r["source"].partition("/")
+    return label(key, item) if item else label(f"{project.name}-backlog", r["id"])
+
+
 def cmd_create(a, jira):
-    path = Path(a.file)
-    form, items = items_of(path)
-    if not form:
-        print(f"{path}: not a task.md («# Task:») or decomposition.md («# Decomposition:») form; other forms — not yet",
-              file=sys.stderr)
+    bl = backlog_mod()
+    try:
+        got = selected(a, bl)
+    except LookupError as e:
+        print(e.args[0], file=sys.stderr)
         return 2
-    key = path.resolve().parent.name
-    state_file = path.parent / "tracker.json"
-    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
-    if a.parent and form == "decomposition":
-        if state.get("epic"):
-            print(f"--parent {a.parent}: tracker.json already has the epic {state['epic']} — the rows go under it; "
-                  "drop --parent", file=sys.stderr)
+    if got is None:
+        print(f"{a.file}: not a task.md («# Task:») or decomposition.md («# Decomposition:») form or docs/backlog.md; "
+              "other forms — not yet", file=sys.stderr)
+        return 2
+    project, rows, desc = got
+    ids = {r["id"] for r in rows}
+    parents = {r["part_of"] for r in rows if r["part_of"] in ids}
+    if a.parent:
+        done = [r for r in rows if r["id"] in parents and r["tracker"]]
+        if done:
+            print(f"--parent {a.parent}: the backlog already has the epic {done[0]['id']} → {done[0]['tracker']} — the rows go "
+                  "under it; drop --parent", file=sys.stderr)
             return 2
-        items = [i for i in items if i["id"] != "epic"]
-        state["parent"] = a.parent  # an existing issue: `update` does not touch it
+        rows = [r for r in rows if r["id"] not in parents]  # the rows go under an existing issue: the epic row stays unpublished
+        ids = {r["id"] for r in rows}
+    keys = {r["id"]: r["tracker"] for r in bl.load(project) if r["tracker"]}
     extra = extra_fields(a.field)
     epic_extra = {**extra, **extra_fields(a.epic_set)}
     failed = 0
     made = set()  # created in this run: links only for them, a repeat does not send old links again
-    try:
-        for it in items:
-            if it["id"] in state:
-                print(f"exists {it['id']} → {state[it['id']]} (tracker.json)")
+    for r in rows:
+        rid = r["id"]
+        if rid in keys:
+            print(f"exists {rid} → {keys[rid]} (backlog)")
+            continue
+        lab = row_label(project, r)
+        try:
+            found = jira.find(lab)
+        except JiraError as e:
+            failed += 1
+            print(f"failed {rid}: the duplicate search — {e}", file=sys.stderr)
+            continue
+        if found:
+            keys[rid] = found
+            if a.apply:
+                bl.update(project, rid, tracker=found)
+            print(f"exists {rid} → {found} (label {lab})")
+            continue
+        epic = rid in parents
+        typ = a.epic_type if epic else a.type
+        under = r["part_of"] if r["part_of"] in ids else ""
+        parent = keys.get(under) if under else (a.parent or keys.get(r["part_of"]) if not epic else None)
+        if under and not parent and a.apply:
+            failed += 1
+            print(f"skipped {rid}: the epic was not created", file=sys.stderr)
+            continue
+        more = epic_extra if epic else extra
+        key, _, item = r["source"].partition("/")
+        tag = label(key) if item else label(f"{project.name}-backlog")
+        fields = {"project": {"key": a.project}, "issuetype": {"name": typ}, "summary": r["title"],
+                  "description": desc[rid], **more,
+                  "labels": [tag, lab] + extra_labels(more.get("labels"))}  # duplicate guard kept
+        if parent:
+            if a.epic_field:
+                fields[a.epic_field] = parent
+            else:
+                fields["parent"] = {"key": parent}
+        where = f" under {parent}" if parent else (f" under {under}" if under else "")
+        if not a.apply:
+            print(f"create {rid} {typ} «{r['title']}»{where}")
+            continue
+        try:
+            keys[rid] = jira.send("POST", "/rest/api/2/issue", {"fields": fields})["key"]
+            bl.update(project, rid, tracker=keys[rid])
+            made.add(rid)
+            print(f"created {rid} → {keys[rid]}{where}")
+        except JiraError as e:
+            failed += 1
+            print(f"failed {rid}: {e}", file=sys.stderr)
+    for r in rows:
+        for dep in r["depends"]:
+            if dep not in ids:
                 continue
-            try:
-                found = jira.find(label(key, it["id"]))
-            except JiraError as e:
-                failed += 1
-                print(f"failed {it['id']}: the duplicate search — {e}", file=sys.stderr)
-                continue
-            if found:
-                state[it["id"]] = found
-                print(f"exists {it['id']} → {found} (label {label(key, it['id'])})")
-                continue
-            epic = it["id"] == "epic"
-            typ = a.epic_type if epic else a.type
-            parent = a.parent if form == "task" or a.parent else (None if epic else state.get("epic"))
-            if form == "decomposition" and not epic and not parent and a.apply:
-                failed += 1
-                print(f"skipped {it['id']}: the epic was not created", file=sys.stderr)
-                continue
-            more = epic_extra if epic else extra
-            fields = {"project": {"key": a.project}, "issuetype": {"name": typ}, "summary": it["summary"],
-                      "description": it["description"], **more,
-                      "labels": [label(key), label(key, it["id"])] + extra_labels(more.get("labels"))}  # duplicate guard kept
-            if parent:
-                if a.epic_field:
-                    fields[a.epic_field] = parent
-                else:
-                    fields["parent"] = {"key": parent}
-            where = f" under {parent}" if parent else (" under the epic" if form == "decomposition" and not epic else "")
+            src, dst = keys.get(dep), keys.get(r["id"])
             if not a.apply:
-                print(f"create {it['id']} {typ} «{it['summary']}»{where}")
+                print(f"link {dep} blocks {r['id']}")
                 continue
+            if not (src and dst):
+                print(f"skipped link {dep} blocks {r['id']}: an issue was not created", file=sys.stderr)
+                continue
+            if not made & {dep, r["id"]}:
+                continue  # both existed before this run: the link was sent then
             try:
-                state[it["id"]] = jira.send("POST", "/rest/api/2/issue", {"fields": fields})["key"]
-                made.add(it["id"])
-                print(f"created {it['id']} → {state[it['id']]}{where}")
+                jira.send("POST", "/rest/api/2/issueLink", link_body(src, dst))
+                print(f"linked {src} blocks {dst}")
             except JiraError as e:
                 failed += 1
-                print(f"failed {it['id']}: {e}", file=sys.stderr)
-        for it in items:
-            for dep in it["depends"]:
-                src, dst = state.get(dep), state.get(it["id"])
-                if not a.apply:
-                    print(f"link {dep} blocks {it['id']}")
-                    continue
-                if not (src and dst):
-                    print(f"skipped link {dep} blocks {it['id']}: an issue was not created", file=sys.stderr)
-                    continue
-                if not made & {dep, it["id"]}:
-                    continue  # both existed before this run: the link was sent then
-                try:
-                    jira.send("POST", "/rest/api/2/issueLink", link_body(src, dst))
-                    print(f"linked {src} blocks {dst}")
-                except JiraError as e:
-                    failed += 1
-                    print(f"failed link {dep} → {it['id']}: {e}", file=sys.stderr)
-    finally:
-        if a.apply:
-            state_file.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-            print(f"{state_file}: {len([k for k in state if k != 'parent'])} issue(s)")
-    if not a.apply:
-        print("plan only — nothing written; to write: the same command with --apply after the user's «yes»")
+                print(f"failed link {dep} → {r['id']}: {e}", file=sys.stderr)
+    if a.apply:
+        print(f"{bl.path_of(project)}: {len([r for r in rows if keys.get(r['id'])])} row(s) with an issue key")
+    else:
+        print("plan only — nothing written to the tracker; to write: the same command with --apply after the user's «yes»")
     return 1 if failed else 0
 
 
 def cmd_update(a, jira):
-    path = Path(a.file)
-    form, items = items_of(path)
-    state_file = path.parent / "tracker.json"
-    if not form or not state_file.is_file():
-        print(f"{path}: no known form or no tracker.json next to it (run create first)", file=sys.stderr)
+    bl = backlog_mod()
+    try:
+        got = selected(a, bl)
+    except LookupError as e:
+        print(e.args[0], file=sys.stderr)
         return 2
-    state = json.loads(state_file.read_text(encoding="utf-8"))
+    if got is None:
+        print(f"{a.file}: not a known form", file=sys.stderr)
+        return 2
+    project, rows, desc = got
     failed = 0
-    for it in items:
-        k = state.get(it["id"])
-        if it["id"] == "epic" and "parent" in state:
-            continue  # the rows went under an existing issue (`create --parent`): not ours to edit
+    for r in rows:
+        k = r["tracker"]
         if not k:
-            print(f"not created {it['id']} «{it['summary']}» — run create")
+            print(f"not created {r['id']} «{r['title']}» — run create")
             continue
         if not a.apply:
-            print(f"update {it['id']} → {k} «{it['summary']}»")
+            print(f"update {r['id']} → {k} «{r['title']}»")
             continue
         try:
-            jira.send("PUT", f"/rest/api/2/issue/{k}", {"fields": {"summary": it["summary"], "description": it["description"]}})
-            print(f"updated {it['id']} → {k}")
+            jira.send("PUT", f"/rest/api/2/issue/{k}", {"fields": {"summary": r["title"], "description": desc[r["id"]]}})
+            print(f"updated {r['id']} → {k}")
         except JiraError as e:
             failed += 1
-            print(f"failed {it['id']} → {k}: {e}", file=sys.stderr)
+            print(f"failed {r['id']} → {k}: {e}", file=sys.stderr)
     if not a.apply:
         print("plan only — nothing written; to write: the same command with --apply after the user's «yes»")
     return 1 if failed else 0
@@ -290,6 +387,8 @@ def main(argv=None):
     c.add_argument("--epic-set", action="append", default=[], help="NAME=VALUE for the epic only (Epic Name)")
     u = sub.add_parser("update", allow_abbrev=False)
     u.add_argument("file")
+    for p in (c, u):
+        p.add_argument("--rows", help="B1,B2 — rows of docs/backlog.md (the file is the backlog)")
     ln = sub.add_parser("link", allow_abbrev=False)
     ln.add_argument("a")
     ln.add_argument("b")

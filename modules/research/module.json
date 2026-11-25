@@ -1,7 +1,7 @@
 {
   "name": "research",
   "version": "0.1.0",
-  "contract": "0.23",
+  "contract": "0.24",
   "kind": "direction",
   "title": "Research",
   "description": "Direction «review and comparison»: topic overview and comparison of solutions — every fact has a source and a date",

@@ -4,9 +4,10 @@ requirements, design, threats, answers, rules-log, result — by the words of th
 the analyst and the architect read the sections they need instead of exploring the code again. Read-only, no external
 services, nothing kept outside the repository.
 
-  history.py <project> --text TEXT | --text -  [--task KEY] [--limit N]
+  history.py <project> --text TEXT | --text -  [--task KEY] [--limit N] [--file answers.md]…
 
-`--task` — the current task, left out; `--limit` — sections printed (default 8). A section — a `## `/`### ` heading of an
+`--task` — the current task, left out; `--limit` — sections printed (default 8); `--file` — only these artifacts
+(`answers.md` — past answers to the questions of a new list, `skills/jdi/SKILL.md`, Phase 2). A section — a `## `/`### ` heading of an
 artifact with its text, a long one — in pieces of 30 lines; score — distinct query words found in it (a word — 4+ letters, matched by its first 5 letters, a
 4-letter word with a Russian ending vowel by 3: «тариф» ≈ «тарифы», «цена» ≈ «цены»; generic words of any task do not count), a heading match counts
 twice; one task — at most 3 sections. Output, best first:
@@ -82,7 +83,7 @@ def file_date(project: Path, path: Path) -> str:
     return datetime.date.fromtimestamp(path.stat().st_mtime).isoformat()
 
 
-def search(project: Path, text: str, task: str | None, limit: int) -> list[str]:
+def search(project: Path, text: str, task: str | None, limit: int, files=FILES) -> list[str]:
     query = stems(text)
     if not query:
         return []
@@ -90,7 +91,7 @@ def search(project: Path, text: str, task: str | None, limit: int) -> list[str]:
     for task_dir in sorted((project / "docs" / "tasks").glob("*/")):
         if task_dir.name == task:
             continue
-        for name in FILES:
+        for name in files:
             path = task_dir / name
             if not path.is_file():
                 continue
@@ -118,13 +119,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--text", required=True)
     ap.add_argument("--task")
     ap.add_argument("--limit", type=int, default=LIMIT)
+    ap.add_argument("--file", action="append", choices=FILES, help="only these artifacts (answers.md — past answers)")
     a = ap.parse_args(argv)
     project = Path(a.project).resolve()
     if not project.is_dir() or a.limit < 1:
         print(f"history.py: no directory {project}" if not project.is_dir() else "history.py: --limit must be 1+")
         return 2
     text = sys.stdin.read() if a.text == "-" else a.text
-    rows = search(project, text, a.task.strip("/") if a.task else None, a.limit)
+    rows = search(project, text, a.task.strip("/") if a.task else None, a.limit, tuple(a.file or FILES))
     print("\n".join(rows) if rows else "history: no similar past tasks (docs/tasks/*)")
     return 0
 

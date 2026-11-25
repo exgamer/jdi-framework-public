@@ -2,7 +2,8 @@
 """Project task journal between tasks: the status of each `docs/tasks/<key>/` is derived from its artifacts, nobody keeps
 the journal by hand. Decisions between tasks are not stored here — they go to «Project rules» of `AGENTS.md` through Phase 8.
 
-  journal.py status <project>   — task table: status, where it stopped, red base, date (`/jdi` without a task)
+  journal.py status <project>   — project summary (`/jdi` without a task): the backlog (open rows by level, top 5), tasks
+                                  done in 14 days, the task table — status, where it stopped, red base, date
   journal.py brief <project>    — up to 8 lines: unfinished tasks (SessionStart hook — `tools/resume/resume.py hook`)
 
 Task status:
@@ -57,6 +58,7 @@ LOG_STATUS_MARK = re.compile(
     rf"\*\*\s*(?:{'|'.join(re.escape(f) for k in ('rlog.framework_proposed', 'rlog.framework', 'rlog.project', 'rlog.leave') for f in forms(k))})(?:\s*[—–:,-][^*]*)?\s*\*\*")  # «**L — a separate task**» too
 BRIEF_MAX = 8
 STATUS_MAX = 20
+BACKLOG_TOP = 5  # backlog rows in the status summary
 TEXT_MAX = 90
 DONE = "Done"
 IN_WORK = "In progress"
@@ -356,8 +358,25 @@ def brief_lines(project: Path) -> list[str]:
     return lines
 
 
+def backlog_lines(project: Path, top: int = BACKLOG_TOP) -> list[str]:
+    """The project backlog in two lines and its top open rows — its owner `tools/backlog/backlog.py`."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backlog"))
+    import backlog  # noqa: PLC0415
+    rows = [r for r in backlog.load(project) if (r["status"] or "open") == "open"]
+    if not rows:
+        return ["backlog: no open rows" + ("" if backlog.path_of(project).is_file() else " (no docs/backlog.md)")]
+    counts = ", ".join(f"{lv} {n}" for lv in backlog.LEVELS if (n := sum((r["level"] or "—") == lv for r in rows)))
+    return [f"backlog: {len(rows)} open ({counts}); top:"] + [f"- {backlog.brief(r)}" for r in rows[:top]] + \
+        ([f"- … {len(rows) - top} more — `backlog.py list`"] if len(rows) > top else [])
+
+
 def cmd_status(args):
-    tasks = collect(Path(args.project).resolve())
+    project = Path(args.project).resolve()
+    tasks = collect(project)
+    week = time.time() - 14 * 86400
+    done = [t["key"] for t in tasks if t["status"] == DONE and t["mtime"] >= week]
+    print("\n".join(backlog_lines(project)))
+    print(f"done in 14 days: {', '.join(done[:10]) + (f' … +{len(done) - 10}' if len(done) > 10 else '') if done else 'none'}\n")
     if not tasks:
         print("no tasks in docs/tasks/")
         return

@@ -1,7 +1,7 @@
 {
   "name": "product",
   "version": "0.1.0",
-  "contract": "0.23",
+  "contract": "0.24",
   "kind": "direction",
   "title": "Product (requirements)",
   "description": "Direction «product»: PRD, development task, decomposition, estimate, prioritization, release, status, meeting, roadmap",
@@ -23,6 +23,7 @@
   },
   "tools": [],
   "slots": {
+    "backlog.source": "backlog_source.py",
     "checklist": "checklist.md",
     "review.tags": "review-tags.md",
     "product.results": [
