@@ -1,6 +1,6 @@
 # design
 
-UI/UX design module (`kind: "design"`, `core/modules.md`): for a task with new or changed screens `/jdi` runs a design step after the analyst — the UX designer, then the UI designer — and the user approves the mockups before code. Works next to any direction with a user interface (frontend, mobile).
+UI/UX design module (`kind: "design"`, `core/modules.md`): for a task with new or changed screens `/jdi` runs a design step after the analyst — the UX designer, then the UI designer — and the user approves the mockups before code. Works next to any direction with a user interface (frontend, mobile). What holds for any surface is here; one surface's practices — in a module on this one: `design-web`, `design-mobile` (own slot `design.surface`).
 
 ## What it does
 
@@ -20,6 +20,6 @@ UI/UX design module (`kind: "design"`, `core/modules.md`): for a task with new o
 
 ## How to connect
 
-1. In `.jdi/modules.json` next to the UI direction: `{"name": "design", "source": "{DF}/modules/design"}` (or the «Extras» step of `install.sh --ui`).
+1. In `.jdi/modules.json` next to the UI direction: `{"name": "design-web", "source": "{DF}/modules/design-web"}` or `design-mobile` — `design` comes by `requires`; `design` alone — no surface practices (or the «Extras» step of `install.sh --ui`: preselected: `design-web` — by `recommends` of the `frontend` direction or the `vue` stack, also on a repeat run with `design` and no surface module, not for a Node backend without `frontend`; `design-mobile` — by a mobile project file).
 2. `install.sh <project>` — installs the two roles.
 3. A task with screens: `/jdi tariff list for the admin panel with search and creation` — the design step runs by itself when the analyst's «Screens» has a new or changed screen.

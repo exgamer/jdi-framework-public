@@ -8,7 +8,7 @@ Tokens, UI kit, building a screen from a mockup, responsive layout, theming. A t
 
 Colors, spacing, typography, radii, shadows, z-index, breakpoints, durations — **project design tokens** (CSS variables, Tailwind theme, SCSS tokens), not raw values in components (`design-token-bypassed`).
 
-- Two levels: primitives (`--blue-500`) and semantic tokens (`--color-text-danger`, `--surface-raised`). Components use **semantic** tokens: only they follow a theme switch (dark mode, brand theme).
+- Two levels: primitives (`--blue-500`) and semantic tokens (`--color-text-danger`, `--surface-raised`); a component tier (`--button-primary-bg`) — only where the design defines it (`design` `ui.md`, tiers), and it refers to semantic tokens. Components use **semantic** tokens: only they follow a theme switch (dark mode, brand theme).
 - A value from a mockup maps to an existing token; a value with no token — a question to the user or designer, not a new arbitrary value.
 - A token map (mockup names → project tokens) is kept in project rules and grows with each mockup.
 
@@ -31,7 +31,7 @@ A task's approved mockups — `docs/tasks/<key>/design/` (`ux.md`, `ui.md` besid
 
 - Breakpoints — from tokens; mobile/desktop logic — via one project mechanism (a viewport composable/hook, CSS media queries), not `window.innerWidth` or ad-hoc `matchMedia` in components (SSR-unsafe, inconsistent).
 - Layout by CSS (grid, flex, container queries) first; different component trees per device — only when the UX really differs (a modal on desktop, a drawer on mobile — one wrapper component).
-- Touch targets ≥ 24×24 px, primary touch actions ≥ 44×44 px (as in the `design` module, WCAG 2.5.8); hover-only actions have a touch alternative.
+- Touch targets ≥ 24×24 px, primary touch actions ≥ 44×44 px (as in the `design-web` module, WCAG 2.5.8); hover-only actions have a touch alternative.
 
 ## <a id="kit"></a>UI kit
 

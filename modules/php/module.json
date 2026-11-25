@@ -13,10 +13,11 @@
     }
   ],
   "tools": [
-    {"name": "docker", "check": "docker --version", "required": true, "why": "the project's PHP container: tests, phpstan, framework rules (tools/lint/lint.py php; the container — picked by lint.py php --setup); test coverage in a container in an audit (slot test.coverage.docker, modules/php/container/coverage.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}},
+    {"name": "docker", "check": "docker --version", "required": true, "why": "the project's PHP container: tests, phpstan, framework rules (tools/lint/lint.py php; the container — picked by lint.py php --setup); test coverage in a container in an audit (slot test.coverage.docker, modules/php/container/coverage.py); unused dependencies in an audit (slot scanners, composer-unused — modules/php/lint/composer_unused_scan.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}},
     {"name": "composer", "check": "composer --version", "required": false, "why": "known vulnerabilities of the lock file's packages on the host (slot deps.audit, tools/deps/audit.py)", "install": {"macos": "brew install composer", "linux": "sudo apt-get install -y composer", "url": "https://getcomposer.org/download/"}}
   ],
   "slots": {
+    "scanners": "scanners.json",
     "test.coverage.docker": [
       "python3 {DF}/modules/php/container/coverage.py .  # phpunit + pcov, no network for the tests"
     ],

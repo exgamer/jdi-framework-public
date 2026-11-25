@@ -1,0 +1,14 @@
+{
+  "about": "Report names of this module's own tags (`tools/findings/tag-names.json`, «about»): 2–5 words, what is wrong.",
+  "ru": {
+    "vue-sfc-form": "Нарушена форма компонента Vue",
+    "vue-prop-mutated": "Изменение входного свойства",
+    "vue-if-with-for": "v-if вместе с v-for",
+    "vue-naming": "Имя не по правилу Vue",
+    "vue-reactivity-misuse": "Неверная работа с реактивностью",
+    "pinia-store-form": "Хранилище Pinia не в setup-форме",
+    "store-reactivity-lost": "Потеряна реактивность хранилища",
+    "keepalive-misconfigured": "Кэш KeepAlive не работает",
+    "form-schema-scattered": "Схема формы разбросана"
+  }
+}

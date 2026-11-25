@@ -138,7 +138,8 @@ term("review.round2", "Round 2", "Круг 2", where="review.md repeat-round sec
 term("prompt.task", "Task:", "Задача:", where="role assignment line `Task: <key>; artifacts: …` (approaches/process/role-chain.md, "
      "skills/jdi-fix); read by tools/usage/usage.py, modules/claude-code/hooks.py, modules/opencode/plugin/guard.js")
 # .jdi/metrics.jsonl values (tools/usage/usage.py writes, tools/metrics/metrics.py and tools/journal/journal.py read)
-term("metrics.cut", "cut", "оборвано", where="metrics.jsonl field outcome: agent cut off by max_tokens")
+term("metrics.cut", "cut", "оборвано", where="metrics.jsonl field outcome: agent cut off by max_tokens or "
+     "stopped before a result (launch `stopped`)")
 term("metrics.result", "result", "итог", where="metrics.jsonl field outcome: agent returned a result")
 term("metrics.none", "n/a", "нет", where="metrics.jsonl value: no metric (not 0); tools/models/metrics.py too")
 term("metrics.worse", "WORSE", "ХУЖЕ", where="tools/metrics/metrics.py summary mark: worse than the median by more than the threshold")
@@ -668,8 +669,8 @@ term("report.v.verified", "VERIFIED", "СВЕРЕНО", where="factcheck.md verd
 term("report.round", "Round", "Круг", where=_REP + ": repeat round section heading «Round N» (also critique.md)")
 term("report.state-ref", "State ref", "Ref состояния", where=_REP + ": line `State ref: <sha>` of round 2+ — the reviewed state "
      "before the fix from the brief (review.md, «Repeat round»; result.py checks it resolves to a commit)")
-term("answers.review-round", "Review round", "Круг ревью", where="answers.md line approving a review round past 3: "
-     "`Review round 4: yes` (review.md, «Repeat round»; tools/guard/result.py)")
+term("answers.review-round", "Review round", "Круг ревью", where="answers.md line approving a round past 3 of a "
+     "report (review, critique, factcheck): `Review round 4: yes` (review.md, «Repeat round»; tools/guard/result.py)")
 term("report.col.confirmation", "Confirmation", "Подтверждение", where=_REP + ": [SECURITY] table column (security-audit.md#confirm-by-test)")
 term("report.conf.reading", "by reading", "по чтению", where=_REP + ": «Confirmation» status — the trace is in the description")
 term("report.conf.test", "confirmed by a test", "подтверждено тестом", where=_REP + ": «Confirmation» status, then `<test file>::<test name>`")

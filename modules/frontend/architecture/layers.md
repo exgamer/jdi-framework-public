@@ -30,7 +30,7 @@ Imports go **only down**. A wrong direction, a cross-import between slices and a
 
 A small project (a few screens) may stop at `pages` + `entities` + `shared`; layers are added when a second case appears, not "for growth".
 
-<a id="framework-folders"></a>**Folders the framework fixes** (Nuxt `pages/`, `components/`, `composables/`, `layouts/` with auto-imports; Next `app/`) stay where the framework wants them — not a violation; features are grouped inside them (`components/<feature>/`, `composables/<feature>/`) or as Nuxt layers (`layers/<feature>/`), and the import direction above holds between those groups.
+<a id="framework-folders"></a>**Folders the framework fixes** (e.g. Nuxt `pages/`, `components/`, `composables/`, `layouts/` with auto-imports; Next `app/`) stay where the framework wants them — not a violation; features are grouped inside them (`components/<feature>/`, `composables/<feature>/`) or as the framework's layer packages (e.g. Nuxt `layers/<feature>/`), and the import direction above holds between those groups.
 
 ## Slice
 

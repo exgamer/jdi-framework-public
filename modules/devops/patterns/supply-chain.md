@@ -18,6 +18,12 @@ What goes into the build and the image from outside: base images, CI actions and
 
 - A bot (for example Renovate, Dependabot) opens update MRs, grouped (one MR for patch updates of a kind, one per major) and on a schedule, for images, actions, charts, providers, packages; digests and SHAs are updated with the version comment.
 - Updates pass the same pipeline; patch updates may auto-merge on green when the project decided so.
+- <a id="release-age"></a>**Release age**: install a package version only some days after its release. A hijacked release is usually found and pulled within hours.
+  - pnpm — `minimumReleaseAge: 1440` (minutes) in `pnpm-workspace.yaml`, exceptions in `minimumReleaseAgeExclude`;
+  - npm 11.10+ — `min-release-age=1` (days) in the project `.npmrc`;
+  - Yarn 4.10+ — `npmMinimalAgeGate: 1d` in `.yarnrc.yml`;
+  - the update bot — the same wait (Renovate `minimumReleaseAge`, Dependabot `cooldown`).
+  - A security fix needed at once — a one-time exception with a reason in the change.
 - A base image on a supported release line; an end-of-life line — a task to move (core `approaches/process/review.md`, «Beyond the diff» — runtime and base image versions).
 
 ## <a id="scanning"></a>Scanning and SBOM

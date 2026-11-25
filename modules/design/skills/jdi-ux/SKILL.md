@@ -12,7 +12,7 @@ Modes: design (default, Steps 1–5) — a task's screens before code; `assess c
 
 ## Step 1 — Rules and task
 
-Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UX practices (slot `design.ux`) and the result forms (slot `design.results`, section `ux.md`); from the task — `docs/tasks/<key>/requirements.md`: participants, scenarios, rules, terms, «Screens». The project's existing screens the task touches — read them (routes, components, texts), so flows extend what users already know.
+Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UX practices (slot `design.ux`), the surface ones (slot `design.surface`) and the result forms (slot `design.results`, section `ux.md`); from the task — `docs/tasks/<key>/requirements.md`: participants, scenarios, rules, terms, «Screens». The project's existing screens the task touches — read them (routes, components, texts), so flows extend what users already know.
 
 ## Step 2 — Jobs and flows
 

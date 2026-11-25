@@ -64,7 +64,13 @@
     }
   },
   "tools": [
-    {"name": "jscpd", "check": "jscpd --version", "required": false, "why": "code duplication of 30+ lines (slot scanners, tools/scan/scan.py): changed files at review, the whole repository and between repositories in an audit; needs node", "install": {"macos": "npm install -g jscpd", "linux": "npm install -g jscpd", "url": "https://github.com/kucherenko/jscpd"}}
+    {"name": "jscpd", "check": "jscpd --version", "required": false, "why": "code duplication of 30+ lines (slot scanners, tools/scan/scan.py): changed files at review, the whole repository and between repositories in an audit; needs node", "install": {"macos": "npm install -g jscpd", "linux": "npm install -g jscpd", "url": "https://github.com/kucherenko/jscpd"}},
+    {"name": "trivy", "check": "trivy --version", "required": false,
+     "why": "vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform (slot scanners, tools/scan/scan.py): changed files at review, the whole repository in an audit; downloads its vulnerability database only with the network permission (scan.py --network, the audit's question), without it — offline on a cached database, none cached — «not run»",
+     "install": {"macos": "brew install trivy", "linux": "curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin", "url": "https://trivy.dev/latest/getting-started/installation/"}},
+    {"name": "semgrep", "check": "semgrep --version", "required": false,
+     "why": "code patterns by the registry rules (slot scanners, tools/scan/scan.py): changed files at review, the whole repository in an audit; runs only with the network permission to fetch the rules (scan.py --network, the audit's question), without it — «not run»",
+     "install": {"macos": "brew install semgrep", "linux": "python3 -m pip install semgrep", "url": "https://semgrep.dev/docs/getting-started/"}}
   ],
   "slots": {
     "scanners": "scanners.json",

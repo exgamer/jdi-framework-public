@@ -74,7 +74,7 @@ A tagged finding's level is **only here** (O-24): rule files and checklists carr
 | `task-artifact-ref-in-code` | [WARNING] | A reference to a task artifact in code or tests (`design §4.2`, `QA-405`, `R15`, `T3`): `docs/tasks/` is not in the repository | `core/style.md`, "Comments" |
 | `ai-attribution` | [ERROR] | Claude/AI as author or co-author, a generation mark in code, comments, README, commit, MR (`@author Claude`, «Generated with Claude Code», `Co-Authored-By: Claude`) | `core/principles.md`, "Git"; `core/style.md`, "Any text for people" |
 | `function-too-long` | [INFO] | Function/method longer than ~50 lines — extract steps into private methods; not for a repository method (a query is not split) | `core/style.md`, "Code form" |
-| `class-too-long` | [WARNING] | Class/file longer than ~500 lines without a shown split of responsibilities or a 1–2 line justification | `core/style.md`, "Code form" |
+| `class-too-long` | [WARNING] | Class/file longer than ~500 lines (or the stack's limit, slot `conventions`, `#file-size`) without a shown split of responsibilities or a 1–2 line justification | `core/style.md`, "Code form" |
 | `complexity-too-high` | [INFO] | Function/method cyclomatic complexity over 10 — steps or early exits; a flat `switch`/`match` over values is not a finding | `core/style.md`, "Code form" |
 | `too-many-returns` | [INFO] | More than 4 `return` in a method — whether it mixes cases | `core/style.md`, "Code form" |
 | `class-too-wide` | [INFO] | Class with more than 10 public methods (not a DTO) or more than 7 constructor dependencies — whether responsibilities got mixed | `core/style.md`, "Code form" |

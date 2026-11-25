@@ -19,7 +19,9 @@ Writes `.jdi/modules.json` (other keys kept), `.jdi/settings.json` (`language`),
 Lists come from manifests: directions — `kind: direction` not required by another direction, label `title`,
 preselect — `suggest` globs and chains of detected stacks; stacks — `kind: stack` with the direction in the chain;
 extras — `host`/`nav`/`test`/`tracker`/`design`/`tool` (`default` ones — only with a code direction or stack; a direction with its own role
-chain — not code even with a stack), organization — `org`.
+chain — not code even with a stack; a design module — preselected by its `suggest` globs; on a first setup — also the
+`recommends` of the chains of the chosen directions and stacks; a repeat run with `design` listed without a surface
+module — the recommended design surface module), organization — `org`.
 Repeated run: current values are the defaults, the user picks what to change.
 UI: arrows/space/enter in a terminal; numbered input when stdin or stdout is not a TTY, `TERM=dumb` or Windows;
 end of input — defaults for the rest. `--yes` (or flags only) — no questions: flags, else current, else detect.
@@ -56,7 +58,7 @@ SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / "tools" / "modules"))
 sys.path.insert(0, str(SRC / "tools" / "models"))
 sys.path.insert(0, str(SRC / "tools" / "install"))
-from manifest import EXTRA_KINDS, chain, detected, manifests  # noqa: E402
+from manifest import EXTRA_KINDS, chain, detected, manifests, suggested  # noqa: E402
 import doctor  # noqa: E402
 from models import COMPACT_WINDOW, HUMAN, SLOT as CARDS_SLOT, card_problems, env_name, known_roles, runtime_default  # noqa: E402
 
@@ -484,12 +486,20 @@ class Wizard:
     def detect(self):
         p = self.project
         stacks = [s for s in self.stacks if detected(self.allm[s], p)]
-        dirs = [d for d in self.dirs if any(d in self.chains[s] for s in stacks)
-                or any(any(p.glob(r.get("file", ""))) for r in self.allm[d].get("suggest", [])
-                       if isinstance(r, dict) and r.get("file"))]
-        extras = [n for n in self.extras if self.allm[n].get("default") or detected(self.allm[n], p)]
+        dirs = [d for d in self.dirs if any(d in self.chains[s] for s in stacks) or suggested(self.allm[d], p)]
+        extras = [n for n in self.extras if self.allm[n].get("default") or self.found(n)]
         runtimes = [n for n in self.runtimes if self.allm[n].get("default")][:1] or self.runtimes[:1]
         return {"dirs": dirs, "stacks": stacks, "extras": extras, "runtimes": runtimes, "org": None, "other": []}
+
+    def recommended(self, dirs, stacks):
+        """Extras the chosen directions and stacks recommend: `recommends` of every module in their chains."""
+        out = [r for n in [*dirs, *stacks] for m in self.chains.get(n, [n]) for r in self.allm[m].get("recommends", [])]
+        return [r for r in dict.fromkeys(out) if r in self.extras]
+
+    def found(self, n):
+        """An extras module the project shows: its `detect`, or a design module's `suggest` (`design-mobile` by pubspec.yaml)."""
+        m = self.allm[n]
+        return detected(m, self.project) or m.get("kind") == "design" and suggested(m, self.project)
 
     def models_mode(self):
         c = self.models_doc
@@ -882,7 +892,14 @@ class Wizard:
             if self.cur is None and flag_extras is None \
                     and not (set(state["stacks"]) & self.code_stacks or set(state["dirs"]) & self.code_dirs):
                 # no code: IDE / UI-test modules only when detected, not by `default`
-                state["extras"] = [n for n in state["extras"] if detected(self.allm[n], self.project)]
+                state["extras"] = [n for n in state["extras"] if self.found(n)]
+            if self.cur is None and flag_extras is None:  # first setup: what the chosen directions and stacks recommend
+                state["extras"] = list(dict.fromkeys(state["extras"] + self.recommended(state["dirs"], state["stacks"])))
+            elif flag_extras is None and "design" in state["extras"] and not any(
+                    "design.surface" in self.allm[n].get("slots", {}) for n in state["extras"]):
+                # a list from before the design split: `design` without a surface — the recommended surface comes back
+                state["extras"] += [r for r in self.recommended(state["dirs"], state["stacks"])
+                                    if self.allm[r].get("kind") == "design" and r not in state["extras"]]
             if "Hosting / IDE / organization" in ask_steps:
                 state["extras"], state["org"] = self.step_extras(state["extras"], state["org"])
             names = self.module_list(state["dirs"], state["stacks"], state["runtimes"], state["extras"], state["org"],

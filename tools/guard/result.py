@@ -33,7 +33,7 @@ leave (`core/rules-evolution.md`); reports (REPORTS):
 (`review.md`, «Report»), each finding row — an id `R<n>` in the `#` column, unique through the file, a tag kebab-case 2–5 words, its section = its catalog level (catalogs of the framework copy:
 `review-tags.md`, security catalogs) or [WARNING] for an «inherited» finding or a security tag, a tag in no catalog —
 a `rules-log.md` line naming it; `critique.md`/`factcheck.md` — `tag [LEVEL]` cells by the catalog, verdict from them;
-any report — rounds ≤ 3 (`core/principles.md`, «Limit — 3 rounds»; `review.md` — more with «Review round N: yes» in
+any report — rounds ≤ 3 (`core/principles.md`, «Limit — 3 rounds»; more with «Review round N: yes» in
 `answers.md`; a preamble before «Round 1» without findings or a verdict is part of round 1); a code review's last round 2+ —
 a «State ref: <sha>» line, a commit of the project or a nested repository (review.md, «Repeat round»); a [SECURITY] row — «Confirmation» by reading / not
 confirmed — <reason> / confirmed by a test <file>::<name> (the file — at the project root or in a nested repository — holds the test; security-audit.md#confirm-by-test) / confirmed by a run on the stand — <command>, <YYYY-MM-DD>;
@@ -107,7 +107,8 @@ STATE_REF = re.compile(rf"^\W*{rx('report.state-ref')}\W*:\s*`?([0-9a-f]{{7,40}}
 
 
 def extra_round(answers: str) -> int:
-    """The last review round the user approved past the limit: `Review round 4: yes` in answers.md; none — MAX_ROUNDS."""
+    """The last round of a report (review, critique, factcheck) the user approved past the limit: `Review round 4: yes` in
+    answers.md; none — MAX_ROUNDS."""
     return max([MAX_ROUNDS] + [int(m.group(1)) for m in EXTRA_ROUND.finditer(answers)])
 
 
@@ -491,7 +492,7 @@ def template_problems(name: str, text: str, folder: Path) -> list[str]:
         cat, log = catalog(), (folder / "rules-log.md")
         log = log.read_text(encoding="utf-8", errors="ignore") if log.is_file() else ""
         n = max(r for r, _ in rounds(text))
-        if n > MAX_ROUNDS and not (name == "review.md" and n <= extra_round(read(folder / "answers.md"))):
+        if n > extra_round(read(folder / "answers.md")):
             out.append(f"{name}: round {n} > {MAX_ROUNDS} — stop, show the user what remains (core/principles.md, "
                        f"«Limit — 3 rounds»); a round the user approved — «{en('answers.review-round')} {n}: "
                        f"{en('answers.yes')}» in answers.md")

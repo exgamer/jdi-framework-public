@@ -5,7 +5,7 @@ charts): no network.
 
   pdf.py build <spec.json> --out <dir> [--name N] [--md <file>] [--html-only] [--root <dir>]
                                     — <dir>/<N>.html and <N>.pdf (N — default «document»), the layout checked after the
-                                      print; --md — Markdown of the same spec; --root — where image blocks take files
+                                      print; --md — Markdown of the same spec (anchors — `<a id>`); --root — where image blocks take files
                                       (default — the spec's folder)
   pdf.py check <spec.json>          — the spec checked: errors with the block path
   pdf.py schema                     — the spec schema, short
@@ -100,7 +100,7 @@ Cross-references: "anchor": id (letters, digits, _ and -; starts with a letter; 
   any inline Markdown; a link to a missing anchor — a warning at build, the text stays without a link
 Blocks ("type" required; any block may have "anchor"):
   text      {"md": str} — headings #…### (and «{#id}» after one), paragraphs, lists -/1., **bold**, *italic*, `code`,
-            ```code```, tables |a|b|, links [t](https://…) or [t](#id), > quote; HTML is escaped
+            ```code```, tables |a|b|, links [t](https://…) or [t](#id) (a file path [t](../a.md) — printed as «t (path)»), > quote; HTML is escaped
   table     {"columns": [str | {"title", "align": left|right|center, "digits": int, "width": 1…100 (% of the
             table), "badge": "level" | <a name of "badges">}], "rows": [[…] | {"anchor": id, "cells": […]}, …], "caption": str, "note": str} — full width; no
             "width" given — by the text (a column gets its longest word, long text the rest); a numeric column
@@ -340,8 +340,10 @@ def inline(text: str) -> str:
         kept.append(rendered)
         return f"\x00{len(kept) - 1}\x00"
     text = INLINE_CODE.sub(lambda m: keep(f"<code>{html.escape(m.group(1), quote=False)}</code>"), text)
-    text = LINK.sub(lambda m: keep(f'<a href="{html.escape(m.group(2))}">{html.escape(m.group(1), quote=False)}</a>')
-                    if SAFE_URL.match(m.group(2)) else m.group(0), text)
+    text = LINK.sub(lambda m: keep(f'<a href="{html.escape(m.group(2))}">{html.escape(m.group(1), quote=False)}</a>'
+                                   if SAFE_URL.match(m.group(2)) else  # a file path: no link in a PDF — the text and the path
+                                   f'{html.escape(m.group(1), quote=False)} (<code>{html.escape(m.group(2), quote=False)}</code>)'),
+                    text)
     text = html.escape(text, quote=False)
     text = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", text)
     text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])",
@@ -1108,15 +1110,22 @@ def md_table(head: list[str], rows: list[list[str]], right: list[bool] | None = 
 
 
 def md_text(md: str) -> list[str]:
-    """A text block: headings one level down (`#` → `###`: `#` is the title, `##` — a section), «{#id}» dropped."""
+    """A text block: headings one level down (`#` → `###`: `#` is the title, `##` — a section), «{#id}» → `<a id>`."""
     out, fence = [], False
     for line in md.split("\n"):
         if line.lstrip().startswith("```"):
             fence = not fence
         elif not fence and re.match(r"^#{1,3}\s", line):
-            line = "##" + HEADING_ID.sub("", line).rstrip()
+            hid = HEADING_ID.search(line)
+            line = "##" + HEADING_ID.sub("", line).rstrip() + (f' <a id="{hid.group(1)}"></a>' if hid else "")
         out.append(line)
     return out
+
+
+def md_anchor(obj) -> str:
+    """` <a id="…"></a>` of a section, block, table row or finding with an «anchor» — «[t](#id)» works in the Markdown too."""
+    a = obj.get("anchor") if isinstance(obj, dict) else None
+    return f' <a id="{a}"></a>' if isinstance(a, str) and ANCHOR.fullmatch(a) else ""  # a finding from a file is unchecked
 
 
 def to_markdown(spec: dict, base: Path) -> tuple[str, int]:
@@ -1134,9 +1143,11 @@ def to_markdown(spec: dict, base: Path) -> tuple[str, int]:
     out += [f"- **{k}:** {v}" for k, v in meta if v] + ([""] if any(v for _, v in meta) else [])
     for s in spec["sections"]:
         if s.get("title"):
-            out += [f"## {s['title']}", ""]
+            out += [f"## {s['title']}" + md_anchor(s), ""]
+        elif s.get("anchor"):
+            out += [md_anchor(s).strip(), ""]
         for b in s["blocks"]:
-            t, lines = b["type"], []
+            t, lines = b["type"], ([md_anchor(b).strip(), ""] if b.get("anchor") else [])
             if b.get("caption"):
                 lines += [f"**{b['caption']}**", ""]
             if t == "text":
@@ -1147,7 +1158,8 @@ def to_markdown(spec: dict, base: Path) -> tuple[str, int]:
                 right = [c.get("align") == "right" or (c.get("align") is None and any(num(r[k]) for r in rows)
                          and all(num(r[k]) or r[k] in (None, "") for r in rows)) for k, c in enumerate(cols)]
                 lines += md_table([c["title"] for c in cols],
-                                  [[md_cell(v, cols[k], badges) for k, v in enumerate(r)] for r in rows], right)
+                                  [[(md_anchor(raw).strip() + " " if k == 0 and md_anchor(raw) else "") + md_cell(v, cols[k], badges)
+                                    for k, v in enumerate(r)] for raw, r in zip(b.get("rows") or [], rows)], right)
             elif t == "chart":
                 if b.get("title"):
                     lines += [f"**{b['title']}**", ""]
@@ -1164,7 +1176,7 @@ def to_markdown(spec: dict, base: Path) -> tuple[str, int]:
                     from findings import read  # noqa: PLC0415
                     items = mask_all(read(base / b["file"]), counter)
                 lines += md_table([lab["level"], lab["tag"], lab["what"], lab["where"]], [
-                    [md_cell(f.get("level")), md_cell(f.get("tag")), md_cell(f.get("what")),
+                    [(md_anchor(f).strip() + " " if md_anchor(f) else "") + md_cell(f.get("level")), md_cell(f.get("tag")), md_cell(f.get("what")),
                      md_cell((f.get("file") or f.get("key") or "") + (f":{f['line']}" if f.get("file") and f.get("line") else ""))]
                     for f in items]) if items else [lab["none"]]
             elif t == "kv":

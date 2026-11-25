@@ -1,0 +1,30 @@
+{
+ "about": "External scanners of a JS/TS project, run by `tools/scan/scan.py` in an audit on the whole repository. knip — unused dependencies (`dependencies`, `devDependencies` of each package.json): `lint/knip_scan.py` in Docker on the helpers of `coverage.py` (the node image by `engines`, the install by the lock file with `--ignore-scripts`, a monorepo — once at its workspace root, knip walks its workspaces), a pinned tool copy in the user cache folder read-only, the analysis without network on a copy of the repository. knip loads the project's config files (vite, next, jest, its own) — they run: only with the user's «yes» to run that repository's code (`--allow-run`) and the network permission (`--network`, the install downloads); the host's package manager — only with `--host-keys`. An unused package — `dependency-unused`; no workspace analysed — «not run» with the cause, some — a note «partial». Docker — `tools` of `module.json`.",
+ "scanners": [
+  {
+   "name": "knip",
+   "tool": "docker",
+   "files": [
+    "*/package.json"
+   ],
+   "runs_code": true,
+   "network": true,
+   "cmd": [
+    "python3",
+    "{DF}/modules/frontend/lint/knip_scan.py",
+    "{dir}"
+   ],
+   "ok": [
+    0
+   ],
+   "format": "knip",
+   "timeout": 1800,
+   "tags": {
+    "unused": "dependency-unused"
+   },
+   "host_args": [
+    "--host-deps"
+   ]
+  }
+ ]
+}

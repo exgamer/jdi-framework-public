@@ -112,14 +112,16 @@ def counter(project: Path, window, why: str) -> str:
             f"{' (counter)' if restart else ''}")
 
 
-def restart_stop(project: Path, tokens, compacted, here=None, started=None) -> str | None:
+def restart_stop(project: Path, tokens, compacted, here=None, started=None, info=None) -> str | None:
     """Runtime-neutral restart stop before a role launch (`role-chain.md`, «Session restart»): a framework command is running
     (a resume mark) and the orchestrator's context is over the threshold (min(LIMIT, SHARE of the window)) or the session
     was compacted — the reason to deny the launch, else None. `tokens`, `compacted` — callables of the runtime (read only
     when a mark exists); `here(commands)` — whether this session runs one of them (a runtime that can tell; otherwise any
     session of the project with a mark). The rule alone was not followed on long sessions; a runtime calls this from its
-    pre-action hook.
+    pre-action hook. `info` — a dict the reason's id goes into (`restart-requested`, `restart-compacted`,
+    `restart-context` with `context_k`, `limit_k`) for the runtime's stops journal.
     `JDI_NO_RESTART_STOP=1` — off."""
+    info = {} if info is None else info
     if os.environ.get("JDI_NO_RESTART_STOP"):
         return None
     mark = project / ".jdi" / "tmp" / "restart-requested.json"  # `parallel.py restart-request` of this stage
@@ -130,6 +132,7 @@ def restart_stop(project: Path, tokens, compacted, here=None, started=None) -> s
             req = {}
         at = started() if started else None  # a session started after the request — the restart already happened
         if not (at and at > mark.stat().st_mtime):
+            info["id"] = "restart-requested"
             clear = (f"`python3 .jdi/framework/tools/parallel/parallel.py mark {req.get('program', '<program>')} "
                      f"{req.get('stage', '<stage>')} running --project {req.get('project', '<main copy>')}`")
             return ("JDI: this stage asked the coordinator for a restart (`parallel.py restart-request`) — launch no agent: "
@@ -142,6 +145,7 @@ def restart_stop(project: Path, tokens, compacted, here=None, started=None) -> s
         return None  # no framework command running — or running in another session of this project
     if compacted():
         why = "this session was compacted: the framework rules are held as a retelling"
+        info["id"] = "restart-compacted"
     else:
         window = session_window(project)
         limit = min(LIMIT, int(window * SHARE)) if window else LIMIT
@@ -149,6 +153,7 @@ def restart_stop(project: Path, tokens, compacted, here=None, started=None) -> s
         if not n or n <= limit:
             return None
         why = f"context {n // 1000}K tokens > {limit // 1000}K: every step re-reads it in full"
+        info.update(id="restart-context", context_k=n // 1000, limit_k=limit // 1000)
     cmds = ", ".join(f"/{m['command']} {m['task']}" for m in marks)
     head = (f"JDI: restart before the next role — {why}. Launch no agent: wait for the running ones, record their results, "
             f"write the «Now» line, keep the resume mark ({cmds}) — role-chain.md, «Session restart», steps 1–3; then ")

@@ -31,7 +31,7 @@ is a coloured pill. Navigation — «Navigation and cross-references» below. De
 
 | Type | Fields | Output |
 |---|---|---|
-| `text` | `md` | Markdown subset: `#`…`###` (→ h3…h5), paragraphs, lists `-` / `1.` nested by indent, `**bold**`, `*italic*`, `` `code` ``, fenced code, tables `\|a\|b\|` with `:--:` alignment, links `[t](https://…)` (only `http(s)`, `mailto`, `#id`), `>` quote; `{#id}` at the end of a heading — its anchor. HTML is escaped. |
+| `text` | `md` | Markdown subset: `#`…`###` (→ h3…h5), paragraphs, lists `-` / `1.` nested by indent, `**bold**`, `*italic*`, `` `code` ``, fenced code, tables `\|a\|b\|` with `:--:` alignment, links `[t](https://…)` (`http(s)`, `mailto`, `#id`; a file path — text with the path), `>` quote; `{#id}` at the end of a heading — its anchor. HTML is escaped. |
 | `table` | `columns` — a title or `{title, align: left\|right\|center, digits, width, badge}`; `rows` — a row is a list of cells or `{"anchor": id, "cells": […]}`; `caption`, `note` | a column of numbers is right-aligned with tabular digits; `digits` — fixed decimals; ≥ 10 000 — grouped; a text cell — inline Markdown (`code`, **bold**, an agent's `<br>` — a line break); full width, always a fixed layout (a table wider than the page would make the browser shrink every page); `width` — 1…100, % of the table; none given — by the text: each column gets its longest word (and its header's), the rest of the line goes to the columns with longer text; `badge: "level"` — `[SECURITY]`…`[INFO]` as coloured pills (a cell equal to a level is a pill in any column), `badge: "<name>"` — a word of the spec's `badges` dictionary as a coloured dot and the word (case and «ё» ignored); a non-empty cell outside the dictionary — a `check` error |
 | `chart` | `kind`: `bar` \| `line` \| `stacked`; `x` — labels; `series` — `[{name, values}]` (up to 8, `null` — a gap); `title`, `y_label`, `note`; `ref` — `[{value: number \| "median", label}]` — a dashed line (the median of the first series); `highlight` — an `x` label marked in a bar chart | an inline SVG (matplotlib); colors — a fixed order, a series keeps its color |
 | `diagram` | `mermaid` — the diagram text without the fence; `title`, `note` | an inline SVG by `mmdc` (mermaid-cli, optional): scripts, event handlers, `javascript:`/`data:`/http links and frames removed; no `mmdc` — the text as code and the line «diagram not rendered — mmdc not found», mmdc failed — the same with «mmdc failed»; the document is built |
@@ -59,7 +59,8 @@ is a coloured pill. Navigation — «Navigation and cross-references» below. De
   bad, reserved or repeated id with its path.
 - **Links** — `[text](#<id>)` in any inline Markdown: a text block, a table cell, a kv value, a note. A link to a
   missing anchor — `pdf: warning: a link to a missing anchor #<id>` on stderr at `build`; the text stays, without a
-  link. Outside links `http(s)`/`mailto` stay clickable in the PDF.
+  link. Outside links `http(s)`/`mailto` stay clickable in the PDF; a link to a file path — printed as «text
+  (`path`)», without a link.
 
 ```json
 {"type": "table", "columns": ["#", "Риск", "Задача"],
@@ -70,9 +71,10 @@ is a coloured pill. Navigation — «Navigation and cross-references» below. De
 
 `--md <file>` writes the same spec as Markdown, masked like the page: the title (`#`), the stamp, the subtitle and the
 card (date, checked state, recipients), each section (`##`), a text block's headings one level down (`#` → `###`,
-`{#id}` dropped), a table as a pipe table (numbers right-aligned; a badge word — its dot first: 🔴 🟠 🟡 🟢 🔵 ⚪), a chart
+`{#id}` → `<a id>`), a table as a pipe table (numbers right-aligned; a badge word — its dot first: 🔴 🟠 🟡 🟢 🔵 ⚪), a chart
 as a table of its values, a diagram as a `mermaid` fence, findings as a table, `kv` and `stats` as lists, an image as a
-link. The PDF and the Markdown come from one spec — they do not diverge.
+link; an `anchor` of a section, block, table row or finding — `<a id>`, so `[t](#id)` works in the Markdown too. The PDF
+and the Markdown come from one spec — they do not diverge.
 
 ## <a id="layout-check"></a>Layout check
 

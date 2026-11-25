@@ -1,5 +1,5 @@
 {
- "about": "External scanners of any code, run by `tools/scan/scan.py`: at review on the changed files (`approaches/process/review.md#duplicates`), in an audit on the whole repository and once over all repositories (`cross`, `--cross`). jscpd — code duplication of at least 30 lines; no tag: every pair is a candidate the reviewer classifies by `core/style.md` or drops; a pair inside the domain and workflow layers (slot `paths.domain`) — dropped. Install — `tools` of `module.json`.",
+ "about": "External scanners of any code, run by `tools/scan/scan.py`: at review on the changed files (`approaches/process/review.md#duplicates`), in an audit on the whole repository and once over all repositories (`cross`, `--cross`). jscpd — code duplication of at least 30 lines; no tag: every pair is a candidate the reviewer classifies by `core/style.md` or drops; a pair inside the domain and workflow layers (slot `paths.domain`) — dropped. trivy — vulnerable packages and misconfigurations of Dockerfiles, Kubernetes, Helm, Terraform (secrets — off: `tools/guard/leaks.py`); semgrep — code patterns of the registry rules (`p/default`). Both run from a temporary folder with the root as the target (a `trivy.yaml`, `.trivyignore` of the repository not read; inline `trivy:ignore` comments are honoured by trivy, no flag turns them off; `nosemgrep` comments do not hide results, a `.semgrepignore` — no reliable flag ignores it: a note names it). trivy finds its targets itself (`always`): in an audit it runs on any repository, its `files` gate only a run with a base (review). Both download (`--network`, an audit — the permission asked after pin): without it trivy runs offline on a vulnerability database already in its cache, none — «not run»; semgrep — «not run». trivy: every vulnerable package — `dependency-risk`, except a Go module: a candidate (the Go slot `deps.audit`, govulncheck, reports only the vulnerabilities the code reaches); a misconfiguration by the check id; `KSV023` (any `hostPath`, read-only too) — a candidate: `container-privileged` needs a host path with write access. semgrep: by the rule's CWE, then by the rule id; a pattern match is not a confirmed vulnerability — a [SECURITY] tag is written at `unconfirmed` (`approaches/process/security.md#unconfirmed`), the agent confirms it. Only tags of the catalogs (`approaches/process/security.md#catalog`, `modules/*/security.md`, `modules/*/review-tags.md`). Install — `tools` of `module.json`.",
  "scanners": [
   {
    "name": "jscpd",
@@ -44,6 +44,205 @@
    "tags": {},
    "hint": "the reviewer classifies it by core/style.md: domain repetition is allowed (O-25); infrastructure — infra-logic-duplicated, duplicated-handler-skeleton, duplicated-format-logic; else drop",
    "cross": true
+  },
+  {
+   "name": "trivy",
+   "tool": "trivy",
+   "files": [
+    "*/go.mod",
+    "*/go.sum",
+    "*/package.json",
+    "*/package-lock.json",
+    "*/yarn.lock",
+    "*/pnpm-lock.yaml",
+    "*/composer.json",
+    "*/composer.lock",
+    "*/requirements*.txt",
+    "*/Pipfile.lock",
+    "*/poetry.lock",
+    "*/pyproject.toml",
+    "*/uv.lock",
+    "*/Gemfile.lock",
+    "*/Cargo.lock",
+    "*/pom.xml",
+    "*/build.gradle",
+    "*/build.gradle.kts",
+    "*/gradle.lockfile",
+    "*/packages.lock.json",
+    "*/pubspec.lock",
+    "*/Package.resolved",
+    "*/Dockerfile",
+    "*/Dockerfile.*",
+    "*/*.Dockerfile",
+    "*/Chart.yaml",
+    "*/*.tf",
+    "*/*.yaml",
+    "*/*.yml",
+    "*/Containerfile",
+    "*/Containerfile.*",
+    "*/*.tf.json",
+    "*/*.tfvars",
+    "*/*.json.lock",
+    "*/bun.lock",
+    "*/mix.lock",
+    "*/conan.lock",
+    "*/Podfile.lock",
+    "*/*.csproj",
+    "*/*.deps.json"
+   ],
+   "outside": true,
+   "network": true,
+   "downloads": "its vulnerability database",
+   "no_network": "no permission to download the vulnerability database (`--network`; an audit — `audit.py scan --scanners-network`)",
+   "offline": {
+    "args": [
+     "--skip-db-update",
+     "--skip-java-db-update",
+     "--skip-check-update",
+     "--offline-scan"
+    ],
+    "cache": [
+     "$TRIVY_CACHE_DIR/db/trivy.db",
+     "~/Library/Caches/trivy/db/trivy.db",
+     "$XDG_CACHE_HOME/trivy/db/trivy.db",
+     "~/.cache/trivy/db/trivy.db"
+    ]
+   },
+   "cmd": [
+    "trivy",
+    "fs",
+    "--scanners",
+    "vuln,misconfig",
+    "--format",
+    "json",
+    "--quiet",
+    "{dir}"
+   ],
+   "ok": [
+    0
+   ],
+   "keys": [
+    "SchemaVersion",
+    "Results"
+   ],
+   "format": "trivy",
+   "timeout": 900,
+   "tags": {
+    "vulnerability": "dependency-risk",
+    "KSV001": "container-privileged",
+    "KSV006": "container-privileged",
+    "KSV008": "container-privileged",
+    "KSV009": "container-privileged",
+    "KSV010": "container-privileged",
+    "KSV017": "container-privileged",
+    "KSV012": "container-runs-as-root",
+    "KSV014": "container-runs-as-root",
+    "KSV020": "container-runs-as-root",
+    "DS002": "container-runs-as-root",
+    "KSV011": "resources-unset",
+    "KSV015": "resources-unset",
+    "KSV016": "resources-unset",
+    "KSV018": "resources-unset",
+    "KSV013": "image-not-pinned",
+    "DS001": "image-not-pinned"
+   },
+   "hint": {
+    "vulnerability-go": "Go — reached or not: govulncheck (slot deps.audit)"
+   },
+   "always": true
+  },
+  {
+   "name": "semgrep",
+   "tool": "semgrep",
+   "files": [
+    "*/*.go",
+    "*/*.php",
+    "*/*.js",
+    "*/*.jsx",
+    "*/*.ts",
+    "*/*.tsx",
+    "*/*.mjs",
+    "*/*.cjs",
+    "*/*.vue",
+    "*/*.py",
+    "*/*.java",
+    "*/*.kt",
+    "*/*.swift",
+    "*/*.cs",
+    "*/*.rb",
+    "*/*.dart",
+    "*/*.scala",
+    "*/*.rs",
+    "*/*.c",
+    "*/*.cpp"
+   ],
+   "outside": true,
+   "network": true,
+   "downloads": "its rules from the registry",
+   "no_network": "no permission to fetch rules (`--network`; an audit — `audit.py scan --scanners-network`)",
+   "notice": {
+    ".semgrepignore": "the repository's .semgrepignore is honoured: the files it names are not scanned"
+   },
+   "cmd": [
+    "semgrep",
+    "scan",
+    "--config",
+    "p/default",
+    "--json",
+    "--quiet",
+    "--metrics",
+    "off",
+    "--disable-version-check",
+    "--disable-nosem",
+    "{dir}"
+   ],
+   "cmd_base": [
+    "semgrep",
+    "scan",
+    "--config",
+    "p/default",
+    "--json",
+    "--quiet",
+    "--metrics",
+    "off",
+    "--disable-version-check",
+    "--disable-nosem",
+    "{files}"
+   ],
+   "ok": [
+    0,
+    1
+   ],
+   "keys": [
+    "results"
+   ],
+   "format": "semgrep",
+   "timeout": 900,
+   "unconfirmed": "[WARNING]",
+   "tags": {
+    "CWE-89": "sql-injection",
+    "CWE-78": "command-injection",
+    "CWE-77": "command-injection",
+    "CWE-90": "ldap-injection",
+    "CWE-113": "header-injection",
+    "CWE-22": "path-traversal",
+    "CWE-79": "xss",
+    "CWE-918": "ssrf",
+    "CWE-601": "open-redirect",
+    "CWE-502": "insecure-deserialization",
+    "CWE-352": "csrf",
+    "CWE-915": "mass-assignment",
+    "CWE-295": "tls-client-insecure",
+    "CWE-327": "weak-crypto",
+    "CWE-328": "weak-crypto",
+    "CWE-330": "weak-crypto",
+    "CWE-916": "weak-crypto",
+    "CWE-532": "sensitive-data-in-logs",
+    "CWE-942": "cors-misconfigured",
+    "CWE-1236": "csv-injection",
+    "CWE-434": "insecure-file-upload",
+    "CWE-209": "internal-details-leak"
+   }
   }
  ]
 }

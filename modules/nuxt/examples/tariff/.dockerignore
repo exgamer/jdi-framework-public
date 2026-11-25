@@ -1,0 +1,14 @@
+# Environment and secrets come from the container's variables
+.env
+.env.*
+
+# Installed and built inside the image
+node_modules
+.nuxt
+.output
+coverage
+
+*.md
+.jdi
+Dockerfile
+.dockerignore

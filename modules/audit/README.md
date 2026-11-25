@@ -26,7 +26,10 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   `lint.py`, `selfcheck.py` do not run them on this machine; the module's stop `audit-repo-run` (`guard.json`) keeps
   every agent but Phase 8 `jdi-qa` and the design agent from running the repositories' code.
   `pin --key <run>` again: the phase marks stay while every commit stays; a moved commit drops the later ones. A local
-  path in the manifest — only with `pin --allow-local`.
+  path in the manifest — only with `pin --allow-local`. `pin --ref <id>=<branch>` — another branch for this run only
+  (`state.json`, the manifest unchanged). `status` warns when the framework copy is behind its clone.
+  `merge` asks about an agent's level two steps off its tag's catalog row (`--level <id>=catalog|<tag>`: the catalog's level, or another tag whose row holds the agent's level); `delta` counts
+  apart a moved file or line, a level changed by the method and a finding gone with the scope.
   `pin --lang ru|en` — the run's language (default ru): the agents' briefs, diagrams, task titles, the report.
   `pin --only <dims>` — the dimensions of `/jdi-audit --only` (`brief.md` lists each component's; `design` — web and
   mobile). `map` also writes `map/pd.json` (personal data candidates, `tools/map/pd.py`) and, against the previous run,
@@ -35,7 +38,8 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   `untrusted_code` (`coverage --run` does the same); the «yes» is kept in `state.json` over a repin.
 - `audit.py tasks <ws>` — a task draft from the open findings: `tasks.md` by stack with quick fixes, `tasks.csv` for the
   Jira CSV import (Summary, Description, Priority, Labels — the tag, Labels — the axis, Component), `tasks.json` — effort
-  S/M/L, filled by the coordinator, stays on a rerun; `ai/` — the same tasks as blocks for an agent in the component's
+  S/M/L by the rule (places and files), the coordinator's changes — `tasks --set T<n> effort=…|title=…|join=…|needs=…`,
+  kept on a rerun; the urgent tasks with their reason; `ai/` — the same tasks as blocks for an agent in the component's
   repository (`/jdi-fix` — [SECURITY], [ERROR], `/jdi` — the rest; a task of no one repository — a list in
   the README of `ai/` to agree between the teams). Owner — `CODEOWNERS` of the clone (`CODEOWNERS`, `.github/`,
   `.gitlab/`, `docs/`; the last matching line wins, as on GitHub and GitLab), else the component.
@@ -57,29 +61,31 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   section — «нет»); the appendices — the conclusions by direction, UX/UI, tests, personal data, architecture (C4, every
   link), the tasks «Срочно» and «В бэклог», evidence and the run. It prints the cells over the limits, the mostly Latin
   ones and the findings by bucket. `tasks` — the bucket of each task in `tasks.json`, `tasks.md`, `tasks.csv`.
-- `audit.py tools <ws> [--declined NAME,…]` (also printed by `pin`) — the programs `scan` runs for these clones: trivy,
-  semgrep, each clone's slot `deps.audit` and `deps.outdated` program (composer, govulncheck, npm…), the modules'
-  scanners whose files the clone has (slot `scanners`: hadolint, checkov, gosec, jscpd, Larastan — Docker); state, the
-  install command for this OS (the `tools` entries of the module manifests and `core/tools.json`), the downloads they
-  need, a scanner that runs the repository's code (`runs_code`) → `scan/tools.json`. The
+- `audit.py tools <ws> [--declined NAME,…]` (also printed by `pin`) — the programs `scan` runs for these clones: each
+  clone's slot `deps.audit` and `deps.outdated` program (composer, govulncheck, npm…), the modules' scanners whose
+  files the clone has (slot `scanners`: hadolint, checkov, gosec, go-mod-tidy, jscpd, trivy, semgrep, composer-unused, knip, Larastan —
+  Docker); state, the install command for this OS (the `tools` entries of the module manifests and `core/tools.json`),
+  the downloads they need (a scanner's `downloads`), a scanner that runs the repository's code (`runs_code`) → `scan/tools.json`. The
   first question of `/jdi-audit` after `pin`; `--declined` — the ones the user chose not to install: `scan` writes their
   «not run» as «not installed — the user's refusal» (the report — «отказ пользователя»).
 - `audit.py scan <ws> [--scanners-network] [--run ID …]` — `leaks.py --history --rev <pinned commit>` (one row per secret and
   place; in test paths — [INFO], counted apart), `deps/audit.py` (a vulnerable package — dev or shipped and the chain by
   the lock file, `deps/origin.py`; a dev-only one — «optional»), `deps/outdated.py --json` (one folded row per package
   manager), `deps/eol.py --json` (end of support, slot `deps.eol` of the modules), `scan/scan.py --json` (the modules'
-  scanners, slot `scanners`: hadolint, checkov, gosec, jscpd; Larastan — only for a repository of `--run`, the user's
-  «yes» to run its code here, and with `--scanners-network`), `deps/licenses.py --json` (copyleft licenses, slot
+  scanners, slot `scanners`: hadolint, checkov, gosec, go-mod-tidy, composer-unused (Docker, with the flag), jscpd, trivy and semgrep — their downloads, the
+  vulnerability database and the rules, only with `--scanners-network` → `scan.py --network`, without it trivy offline
+  on a cached database, semgrep not run; trivy's vulnerable packages — dev or shipped by the lock file as above; Larastan and knip —
+  only for a repository of `--run`, the user's «yes» to run its code here, and with `--scanners-network`), `deps/licenses.py --json` (copyleft licenses, slot
   `deps.licenses`), `scan.py --cross` once over all clones (code duplicated between repositories →
   `scan/cross-hints.jsonl` for the Phase 7 agents), `hotspots.py` (hot spots and one-owner modules of the git history before
-  the pinned commit), optional trivy and semgrep
-  (`scanners.py`; their downloads — the vulnerability database, the rules — only with the flag); a result → a catalog tag by
-  `scanner-tags.json`, the rest — `scan/hints.jsonl` for the Phase 6 agents.
-- `audit.py coverage <ws> [--run ID …] [--docker ID …] [--host-keys ID …] [--elsewhere ID=ENV …]` — slot
+  the pinned commit); a scanner's result with no catalog tag in its `scanners.json` — `scan/hints.jsonl` for the Phase 6
+  agents.
+- `audit.py coverage <ws> [--run ID …] [--docker ID …] [--host-keys ID …] [--elsewhere ID=ENV …] [--timeout S]` — slot
   `test.coverage` on this machine in the repositories allowed to run code here (none in the modules — slot
   `test.coverage.docker`); `--docker` — allowed only in a container: slot `test.coverage.docker` (tests in Docker,
   without network); `--host-keys` — dependencies by this machine's tools → `coverage.json`; `--elsewhere` — allowed only
-  in another environment, not measured. Failed tests with a report — the percent with a note in the report.
+  in another environment, not measured; `--timeout` — seconds per command (900), over it — «not run» with the reason.
+  Failed tests with a report — the percent with a note in the report.
 - C4 — `c1`, `c2`, `c3-<id>`, `deployment-<id>` by `map`, `dynamic-<scenario>` by `merge` (`tools/c4/c4.py`).
 - `audit.py clean <ws> [--keep [ID …]]` — deletes the clones `repos/<id>` after the run; nothing outside `repos/`.
 - Scores — `score.py`; their numbers (penalties by level, the share of an unconfirmed [SECURITY], the exposure of a trust

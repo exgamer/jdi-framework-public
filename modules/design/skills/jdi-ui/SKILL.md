@@ -10,11 +10,11 @@ trigger: /jdi-ui
 
 ## Step 1 — Rules, task, the existing look
 
-Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UI practices (slot `design.visual`), the result forms (slot `design.results`), the UI direction's design-system rule when the table has one (slot `patterns`); from the task — `requirements.md` and `ux.md`. The project's look: token files (CSS variables, a Tailwind theme, a tokens JSON), the UI kit, two or three screens close to the task — extend them (`#existing`).
+Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UI practices (slot `design.visual`) and the surface ones (slot `design.surface`), the result forms (slot `design.results`), the UI direction's design-system rule when the table has one (slot `patterns`); from the task — `requirements.md` and `ux.md`. The project's look: token files (CSS variables, a Tailwind theme, a tokens JSON), the UI kit, two or three screens close to the task — extend them (`#existing`).
 
 ## Step 2 — System
 
-Direction (`#existing`: the existing look, or 2–3 directions with a recommendation for a new one); tokens — `design/tokens.json` in DTCG and `design/tokens.css` (`#tokens`): the project's tokens first, a new one only for a value the system lacks; colors and the contrast table (`#color`), type (`#type`), space and layout (`#space`), components with all states from the kit first (`#components`), a mobile app — the platforms' conventions (`#platforms`), motion (`#motion`); themes — `tokens.<theme>.json` and their pairs in the contrast table.
+Direction (`#existing`: the existing look, or 2–3 directions with a recommendation for a new one); tokens — `design/tokens.json` in DTCG and `design/tokens.css` (`#tokens`): the project's tokens first, a new one only for a value the system lacks; colors and the contrast table (`#color`), type (`#type`), space (`#space`), components with all states from the kit first (`#components`), the surface's layout, targets and conventions (slot `design.surface`: web — `#layout`, a mobile app — `#platforms`), motion (`#motion`); themes — `tokens.<theme>.json` and their pairs in the contrast table.
 
 ## Step 3 — Mockups
 

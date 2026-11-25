@@ -21,7 +21,8 @@ sh -c); an argument that is a symlink: the path it points to is appended to the 
 Own errors do not block work: input, manifest, stops file or regular expression not parsed — {} (exit 0) and one
 warning line on stderr and in `<project>/.jdi/guard.log` (`fail_open`): the stops did not check this call.
 A stop that fired on a real call (`decide`, the Claude Code hook) — one line in `<project>/.jdi/stops.jsonl` (`record`: ids,
-decision, agent, tool; no command text), read by `tools/status/status.py`.
+decision, agent, tool; no command text), read by `tools/status/status.py`; the runtime's own stops (restart, after
+compaction, re-read) too, with their numbers.
 """
 
 from __future__ import annotations
@@ -78,11 +79,11 @@ def log_path(project) -> Path:
     return Path(project or os.getcwd()) / GUARD_LOG
 
 
-def record(project, agent, tool, result):
+def record(project, agent, tool, result, ids=None, extra=None):
     """A stop that fired on a real call — one line in `<project>/.jdi/stops.jsonl`: time, decision, stop ids («own» — a
     check without an id), agent, tool; no command text or paths (they may hold secrets). Read by `tools/status/status.py`;
-    personal (`install.py` LOCAL). Only the stops of this engine: a runtime's own stops (the Claude Code hook's session
-    restart and re-read) are not recorded. No `.jdi/` — nothing; never raises."""
+    personal (`install.py` LOCAL). A runtime's own stop (session restart, after compaction, re-read) — its `ids` and
+    `extra` numbers (context, threshold) given by the runtime. No `.jdi/` — nothing; never raises."""
     if not result or result[0] not in ("ask", "deny"):
         return
     try:
@@ -90,9 +91,9 @@ def record(project, agent, tool, result):
         if not path.parent.is_dir():
             return
         from datetime import datetime, timezone
-        ids = re.findall(re.escape(en("guard.stop")) + r" ([\w.-]+),", result[1]) or ["own"]
+        ids = ids or re.findall(re.escape(en("guard.stop")) + r" ([\w.-]+),", result[1]) or ["own"]
         row = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "decision": result[0], "stops": ids,
-               "agent": agent, "tool": tool}
+               "agent": agent, "tool": tool, **(extra or {})}
         with path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()

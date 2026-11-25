@@ -59,14 +59,34 @@ def deeper(folder: Path, name: str, depth: int = 3) -> list[str]:
     return sorted(found)[:3]
 
 
-def slot_results(project: Path, sub: str, slot: str, manifests: dict, timeout: int) -> tuple[list[dict] | None, list[str]]:
+JS_LOCKS = {"npm": "package-lock.json", "pnpm": "pnpm-lock.yaml", "yarn": "yarn.lock"}
+
+
+def js_manager(root: Path) -> str:
+    """The JS package manager of a folder by its lock file: pnpm, yarn, else npm."""
+    return next((m for m in ("pnpm", "yarn") if (root / JS_LOCKS[m]).is_file()), "npm")
+
+
+def js_skip(fmt: str, root: Path) -> dict | None:
+    """A JS probe (npm, pnpm, yarn) of a package manager the folder does not use — a quiet skip (`slot_results` notes
+    nothing: the folder's own manager's probe speaks); npm without package.json — its usual skip."""
+    if fmt not in JS_LOCKS or (fmt == "npm" and not (root / "package.json").is_file()):
+        return None
+    if not (root / "package.json").is_file() or js_manager(root) != fmt:
+        return {"status": "skip", "quiet": True, "reason": f"the folder's package manager — {js_manager(root)}"}
+    return None
+
+
+def slot_results(project: Path, sub: str, slot: str, manifests: dict, timeout: int,
+                 add: tuple = ()) -> tuple[list[dict] | None, list[str]]:
     """The one runner of a `probe` slot (`deps.outdated`, `deps.audit`): each command in the project root or `sub`, its
     last JSON line parsed; (results not skipped — None when nothing ran, notes: «not run» for a failed command, a skip
-    with the folder where the manifest was found deeper). `manifests` — format → manifest file name."""
+    with the folder where the manifest was found deeper). `manifests` — format → manifest file name; `add` — modules
+    beyond the project's (`manifest.project_slot`)."""
     manifest, session = modules_api()
     work = project / sub if sub else project
     try:
-        cmds = [session.fill(c, project) for c in manifest.project_slot(project, slot)]
+        cmds = [session.fill(c, project) for c in manifest.project_slot(project, slot, add)]
     except Exception as e:  # noqa: BLE001 — no module list or manifests: nothing to run
         return None, [f"not run — modules: {e}"]
     if not cmds:
@@ -80,6 +100,8 @@ def slot_results(project: Path, sub: str, slot: str, manifests: dict, timeout: i
             notes.append(f"not run: {c.split()[0]} — {e}")
             continue
         fmt = res.get("format", "?")
+        if res.get("status") == "skip" and res.get("quiet"):  # another package manager's probe (`js_skip`)
+            continue
         if res.get("status") == "skip":
             name = manifests.get(fmt, "manifest")
             hint = deeper(work, name)

@@ -28,7 +28,8 @@ the module's own cards (`default_problems`). Templates `modules/_*/*/module.json
 from the contract or declared by directions, slot files exist (anchors are not checked).
 Own roles and chain (`roles`, `chain` slots): a skill with SKILL.md or an agent, name not from the core; a step — a core
 role or an agent of the chain's `roles` slot, level — from the contract.
-`title` (wizard label) — required for a direction, a short string; `suggest` — a direction (wizard preselect) or a test module (folders of its side analyzer run), file name globs; a glob may
+`recommends` — a direction or a stack: names of extras modules (`host`…`tool`, the wizard preselects them);
+`title` (wizard label) — required for a direction, a short string; `suggest` — a direction or a design module (wizard preselect) or a test module (folders of its side analyzer run), file name globs; a glob may
 carry a fixed folder up to two levels (`.github/workflows/*.yml`).
 `tools` (machine requirements, `tools/install/doctor.py`) — when present: a list of objects with `name`, `why`, `required`
 (bool), optional `check`, `version` (regex with a group, needs `check`), `min` (needs `version`), `ready` {check, fix},
@@ -43,7 +44,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from manifest import (ROOT, MODULES, LAYERS, REPLACE, DECLARING, assembly, chain, chain_spec, compatible, contract, declared, load,  # noqa: E402
+from manifest import (ROOT, MODULES, LAYERS, REPLACE, DECLARING, EXTRA_KINDS, assembly, chain, chain_spec, compatible, contract, declared, load,  # noqa: E402
                       manifests, missing, module_root, owners, project_modules, role_names, split_ref)
 from terms import en, find  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "models"))
@@ -237,8 +238,8 @@ def suggest_glob(g):
 
 
 def check_title(m):
-    """`title` — wizard label (`tools/install/wizard.py`): a direction needs one; `suggest` — a direction (wizard preselect)
-    or a test module (its side check folders), file globs."""
+    """`title` — wizard label (`tools/install/wizard.py`): a direction needs one; `suggest` — a direction or a design module
+    (wizard preselect) or a test module (its side check folders), file globs."""
     out = []
     t = m.get("title")
     if m.get("kind") == "direction" and not (isinstance(t, str) and 0 < len(t) <= TITLE_MAX):
@@ -247,12 +248,25 @@ def check_title(m):
         out.append(f"title: a string up to {TITLE_MAX} chars")
     sug = m.get("suggest")
     if sug is not None:
-        if m.get("kind") not in ("direction", "test"):
-            out.append("suggest: direction (wizard preselect) or test (side check folders of its analyzer, tools/selfcheck/selfcheck.py) only")
+        if m.get("kind") not in ("direction", "test", "design"):
+            out.append("suggest: direction or design (wizard preselect) or test (side check folders of its analyzer, tools/selfcheck/selfcheck.py) only")
         elif not (isinstance(sug, list) and all(isinstance(r, dict) and set(r) == {"file"} and isinstance(r["file"], str)
                                                  and suggest_glob(r["file"]) for r in sug)):
             out.append('suggest: list of {"file": "<file name glob>"} (a fixed folder up to two levels at most: «.github/workflows/*.yml»)')
     return out
+
+
+def check_recommends(m, allm):
+    """`recommends` — a direction or a stack: a list of extras module names (the wizard preselects them on a first setup)."""
+    rec = m.get("recommends")
+    if rec is None:
+        return []
+    if m.get("kind") not in ("direction", "stack"):
+        return ["recommends: direction or stack only"]
+    if not (isinstance(rec, list) and all(isinstance(r, str) for r in rec)):
+        return ["recommends: a list of module names"]
+    return [f"recommends: {r} — not an extras module ({', '.join(EXTRA_KINDS)})" for r in rec
+            if allm.get(r, {}).get("kind") not in EXTRA_KINDS]
 
 
 def check_declares(name, m, core_slots, owned, problems, where):
@@ -407,6 +421,7 @@ def main(argv=None):
             problems += [f"{where}: a direction module has no {f} — it is connected by a stack's requires or by the project list"
                          for f in ("detect", "default") if m.get(f)]
         problems += [f"{where}: {x}" for x in check_title(m)]
+        problems += [f"{where}: {x}" for x in check_recommends(m, allm)]
         problems += [f"{where}: {x}" for x in check_tools(m.get("tools", []))]
         for slot, value in m.get("slots", {}).items():
             w = f"{where} {slot}"

@@ -95,7 +95,8 @@ PROJECTS = project_dirs()
 TASK_RE = re.compile(rf"docs/tasks/([A-Za-z0-9._-]+)|{rx('prompt.task')}\s*([A-Za-z0-9._-]+)")
 NA = en("metrics.none")  # no metric: "n/a", not 0
 FIX_RE = re.compile(r"\bR\d+\b|\breview\b|\bL\d+\b|ревью|замечан", re.I)  # a launch to fix review findings or a log line
-LAUNCH_KINDS = ("new", "repeat", "fix", "again")
+LAUNCH_KINDS = ("new", "repeat", "fix", "again", "stopped")
+INTERRUPTED = "[Request interrupted"  # Claude Code's user record when a run is cut: the last one — the agent gave no result
 FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 IDLE_SEC = 300  # a longer pause is not work: active time — the sum of gaps between records not longer than it
 DELTA_RE = re.compile(r"\bdelta\b", re.I)  # an architect launch in mode delta (role-chain.md, «Launch label»: `Architect: delta …`)
@@ -269,7 +270,7 @@ def read_transcript(path: Path):
     usage_by_msg, models, times, prompt, out_chars = {}, set(), [], "", 0
     call_meta = {}  # reply id → (time of the first line, model)
     events, tool_paths, stop = [], {}, None  # (call number, kind, chars) — what entered the context; Read path by id
-    compacted = False
+    compacted, interrupted = False, False
     recon_ids, recon_events, tool_calls = set(), [], 0  # exploration calls: ids, (call number, chars) of results
     first_edit = None  # the reply that first edits a file — the start ends there
 
@@ -298,6 +299,7 @@ def read_transcript(path: Path):
                             recon_events.append((len(usage_by_msg), size))
                     elif c.get("type") == "text":
                         events.append((len(usage_by_msg), "assignment and messages", len(c.get("text", ""))))
+                        interrupted = interrupted or c.get("text", "").startswith(INTERRUPTED)
             if d.get("type") == "user" and not prompt:
                 content = msg.get("content")
                 if isinstance(content, str):
@@ -305,6 +307,7 @@ def read_transcript(path: Path):
                 elif isinstance(content, list):
                     prompt = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
             if d.get("type") == "assistant" and msg.get("usage"):
+                interrupted = False  # it went on after the cut
                 mid = msg.get("id") or d.get("uuid")
                 usage_by_msg[mid] = msg["usage"]
                 call_meta.setdefault(mid, (d.get("timestamp"), msg.get("model") or ""))
@@ -361,6 +364,7 @@ def read_transcript(path: Path):
         "start_context": start_context,
         "reread": dict(reread),
         "stop": stop,
+        "interrupted": interrupted,
         "compacted": compacted,
         "cost": cost if cost is not None or not usage_by_msg else None,
         "rewrite": rewrite,
@@ -465,22 +469,32 @@ MODEL_MARK = re.compile(r"·\s*([\w.-]+)\s*$")  # launch label «Role: task · m
 
 
 def launches(agents: list[dict]) -> list[str]:
-    """Why each agent was launched, from the assignments in time order (no model fills it): `new` — the first launch of the
-    role on its plan rows (or of the role at all, without a plan row); `repeat` — the role on a plan row it already had;
-    `fix` — a later launch without a plan row naming review findings (`R3`, «review») or a log line (`L12`); `again` — the
-    role once more without a plan row (rework, an answer, a move the user asked for, a next review round)."""
-    seen_ids, seen_roles, out = defaultdict(set), set(), []
+    """Why each agent was launched, from the assignments in time order (no model fills it): `stopped` — cut before a result
+    (`interrupted`), not counted as a launch of its role or assignment; `new` — the first launch of the role on its plan
+    rows, without a plan row — of the role (a run with plan rows) or of the assignment (a run without them: parallel
+    agents of one role on different parts); `repeat` — the role on a plan row it already had; `fix` — a later launch
+    without a plan row naming review findings (`R3`, «review») or a log line (`L12`); `again` — the role (the assignment)
+    once more without a plan row (rework, an answer, a move the user asked for, a next review round)."""
+    planned = any(row_refs(a.get("description", "")) for a in agents)
+    seen_ids, roles, tasks, out = defaultdict(set), set(), set(), []
     for a in agents:
         role, desc = a["role"], a.get("description", "")
+        if a.get("interrupted"):
+            out.append("stopped")
+            continue
         ids = set(row_refs(desc))
+        task = (role, " ".join(MODEL_MARK.sub("", desc).lower().split()))
         if ids:
             kind = "repeat" if ids & seen_ids[role] else "new"
             seen_ids[role] |= ids
-        elif role not in seen_roles:
+        elif role in roles and FIX_RE.search(desc):
+            kind = "fix"
+        elif role not in roles or not planned and task not in tasks:
             kind = "new"
         else:
-            kind = "fix" if FIX_RE.search(desc) else "again"
-        seen_roles.add(role)
+            kind = "again"
+        roles.add(role)
+        tasks.add(task)
         out.append(kind)
     return out
 
@@ -561,7 +575,7 @@ def render(key, agents, orchestrators, source=SOURCE):
         plan_ids = ", ".join(row_refs(a["description"])) or "—"
         start = a["start"].astimezone().strftime("%m-%d %H:%M") if a["start"] else "—"
         lines.append(
-            f"| {i} | {a['role']}{' (cut: max_tokens)' if a.get('stop') == 'max_tokens' else ''} | {a['description']} | {plan_ids} | {', '.join(a['models']) or '—'} | {start} | {duration(a)} | {active(a)} "
+            f"| {i} | {a['role']}{' (cut: max_tokens)' if a.get('stop') == 'max_tokens' else ''}{' (stopped)' if a.get('interrupted') else ''} | {a['description']} | {plan_ids} | {', '.join(a['models']) or '—'} | {start} | {duration(a)} | {active(a)} "
             f"| {a['calls']} | {fmt(t['input_tokens'])} | {fmt(t['cache_creation_input_tokens'])} "
             f"| {fmt(t['cache_read_input_tokens'])} | {hit_txt(t)} | {fmt(t['output_tokens'])} | {fmt(a['out_chars'])} | **{fmt(total(t))}** "
             f"| {fmt(a['rewrite'])} | {money(a['cost'])} |"
@@ -579,25 +593,31 @@ def render(key, agents, orchestrators, source=SOURCE):
     summ = launch_summary(agents, kinds)
     lines += ["", "## Launches", "",
               "Why each agent ran — from the assignments, not filled by a model: new — the first launch of the role on its "
-              "plan rows; repeat — a plan row it already had; fix — review findings or a log line; again — once more "
-              "without a plan row (rework, an answer, a move asked for).", "",
-              "| Role | New | Repeat | Fix | Again | Tokens of repeat + fix + again |", "|---|---|---|---|---|---|"]
+              "plan rows (without plan rows — of the assignment); repeat — a plan row it already had; fix — review findings "
+              "or a log line; again — once more without a plan row (rework, an answer, a move asked for); stopped — cut "
+              "before a result, not in the agent count.", "",
+              "| Role | New | Repeat | Fix | Again | Stopped | Tokens of repeat + fix + again + stopped |",
+              "|---|---|---|---|---|---|---|"]
     for role, d in sorted(summ.items(), key=lambda x: -sum(v[0] for v in x[1].values())):
-        redo = sum(d[k][1] for k in ("repeat", "fix", "again"))
+        redo = sum(d[k][1] for k in ("repeat", "fix", "again", "stopped"))
         alltok = sum(v[1] for v in d.values()) or 1
-        lines.append(f"| {role} | {d['new'][0]} | {d['repeat'][0]} | {d['fix'][0]} | {d['again'][0]} | "
+        lines.append(f"| {role} | {d['new'][0]} | {d['repeat'][0]} | {d['fix'][0]} | {d['again'][0]} | {d['stopped'][0]} | "
                      f"{fmt(redo)} ({redo * 100 // alltok}%) |")
     wrong = [(i, a, w) for i, a in enumerate(agents, 1) if (w := model_mismatch(a))]
     if wrong:
         lines += ["", f"**Model differs from the launch label** ({len(wrong)}): the orchestrator launched the role not on the "
                   "model it named (`approaches/process/role-chain.md`, «Launch label»; `models.py pick`/`next`)", ""]
         lines += [f"- #{i} {a['description']} — {w}" for i, a, w in wrong]
-    lines += ["", "## By role", "", "| Role | Agents | Output ≥ | Total | Share | Cache hit | Rewrite | Cost | Cost share |", "|---|---|---|---|---|---|---|---|---|"]
+    stopped = [a for a, k in zip(agents, kinds) if k == "stopped"]
+    for a in stopped:
+        by_role[a["role"]]["n"] -= 1
+    lines += ["", "## By role", ""] + (["Agents — with a result; stopped ones — only in the tokens.", ""] if stopped else []) + [
+              "| Role | Agents | Output ≥ | Total | Share | Cache hit | Rewrite | Cost | Cost share |", "|---|---|---|---|---|---|---|---|---|"]
     gt = total(grand) or 1
     for role, r in sorted(by_role.items(), key=lambda x: -(x[1]["cost"] or 0)):
         lines.append(f"| {role} | {r['n']} | {fmt(r['t']['output_tokens'])} | {fmt(total(r['t']))} | {total(r['t']) * 100 // gt}% | {hit_txt(r['t'])} "
                      f"| {fmt(r['rewrite'])} | {money(r['cost'])} | {share(r['cost'], grand_cost)} |")
-    lines.append(f"| **all agents** | {len(agents)} | {fmt(grand['output_tokens'])} | **{fmt(total(grand))}** | 100% | {hit_txt(grand)} "
+    lines.append(f"| **all agents** | {len(agents) - len(stopped)}{f' (+{len(stopped)} stopped)' if stopped else ''} | {fmt(grand['output_tokens'])} | **{fmt(total(grand))}** | 100% | {hit_txt(grand)} "
                  f"| {fmt(grand_rewrite)} | **{money(grand_cost)}** | {share(grand_cost, grand_cost)} |")
 
     lines += exploration(agents)
@@ -708,7 +728,8 @@ def journal_task(project: Path, args, agents, orchestrators, extra: dict | None 
                               "cost": NA if a["cost"] is None else round(a["cost"]), "minutes": minutes(a),
                               "active_minutes": round(a.get("active", 0) / 60, 1),
                               "calls": a["calls"], **recon_fields(a),
-                              "cache_pct": NA if (h := hit(a["tokens"])) is None else h, "outcome": en("metrics.cut") if a.get("stop") == "max_tokens" else en("metrics.result"),
+                              "cache_pct": NA if (h := hit(a["tokens"])) is None else h, "outcome": en("metrics.cut")
+                              if a.get("stop") == "max_tokens" or kind == "stopped" else en("metrics.result"),
                               **({"start_tokens": a["start_tokens"], "start_context": a["start_context"]}
                                  if a.get("start_tokens") is not None else {})})
     for sid, o in orchestrators:  # the coordinator's sessions — a row each: its model and cost belong to the task's spend
@@ -727,7 +748,7 @@ def journal_task(project: Path, args, agents, orchestrators, extra: dict | None 
     starts = [a["start"] for a in every if a["start"]]
     ends = [a["end"] for a in every if a["end"]]
     metrics.append(path, {**extra, "kind": "task", "group": f"{args.task_kind or NA} {args.size or NA}", "key": args.task, "task_kind": args.task_kind or NA, "size": args.size or NA,
-                          "agents": len(agents) + sum(r.get("role") != "orchestrator" for r in kept),
+                          "agents": len(agents) - kinds.count("stopped") + sum(r.get("role") != "orchestrator" for r in kept),
                           "tokens": sum(total(a["tokens"]) for a in every) + sum(r["tokens"] for r in kept if isinstance(r.get("tokens"), int)),
                           **({"kept_rows": len(kept)} if kept else {}),
                           "cache_pct": NA if (h := hit(every_t)) is None else h,

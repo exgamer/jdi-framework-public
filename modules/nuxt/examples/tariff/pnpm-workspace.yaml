@@ -1,0 +1,4 @@
+# Packages allowed to run install scripts: the native file watcher and bundler binaries
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - esbuild

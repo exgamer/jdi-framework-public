@@ -6,10 +6,12 @@ the project.
 
 - FSD roots: folders (not `node_modules`, `dist`, `build`, `vendor`, hidden) with at least two FSD layer folders
   (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), one of them sliced (`widgets`, `features`, `entities`);
+  a Nuxt folder (`nuxt.config.*`) with `src/` — its `app/` and `shared/` are framework folders, the layers are in `src/`;
   none — «no FSD layout — skipped», exit 0.
 - Imports — the framework's own check (no Node; any slice form, with or without segment folders): every `import`,
   `export … from`, `import()`, `require()` of `.ts .tsx .js .jsx .mjs .vue .svelte` files, resolved by relative path,
-  `compilerOptions.paths` (the longest prefix first) and `baseUrl` of `tsconfig*.json` next to `package.json`, or the
+  `compilerOptions.paths` (the longest prefix first) and `baseUrl` of `tsconfig*.json` next to `package.json` and of the
+  files they reach by relative `extends` and `references` (Nuxt — `.nuxt/tsconfig.app.json`), or the
   alias forms `@/<layer>`, `~/<layer>`, `@<layer>`, `~<layer>`; comments skipped. Test files are checked too: a test
   imports what its slice may import. A finding (tag `domain-module-cross-import`, fails the run):
   `layers:direction` — an import from a higher layer; `layers:cross-slice` — slices of one layer import each other (not
@@ -65,6 +67,8 @@ def roots(project: Path) -> list[Path]:
         except OSError:
             return
         names = {p.name for p in subs}
+        if "src" in names and any(d.glob("nuxt.config.*")):
+            names -= {"app", "shared"}  # Nuxt 4: `app/` (srcDir) and `shared/` are framework folders, the layers — in `src/`
         if len(names & LAYERS) >= 2 and names & SLICED:  # `app` + `shared` alone — Nuxt 4, Go `internal/` — not FSD
             out.append(d)
             return
@@ -115,11 +119,34 @@ def jsonc(text: str):
     return json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
 
 
+def tsconfigs(pkg: Path) -> list[Path]:
+    """The package's `tsconfig*.json` and the files they reach by `extends` and `references` (Nuxt writes the aliases into
+    `.nuxt/tsconfig.*.json`); package names in `extends` — not followed."""
+    out, todo = [], sorted(pkg.glob("tsconfig*.json"))
+    while todo:
+        f = todo.pop(0).resolve()
+        if f in out or not f.is_file():
+            continue
+        out.append(f)
+        try:
+            data = jsonc(f.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            continue
+        ext = data.get("extends") if isinstance(data, dict) else None
+        refs = [r.get("path") for r in data.get("references") or [] if isinstance(r, dict)] if isinstance(data, dict) else []
+        for t in ([ext] if isinstance(ext, str) else ext if isinstance(ext, list) else []) + refs:
+            if isinstance(t, str) and t.startswith("."):
+                q = f.parent / t
+                todo.append(q / "tsconfig.json" if q.is_dir() else q if q.suffix == ".json" else q.with_name(q.name + ".json"))
+    return out
+
+
 def aliases(pkg: Path) -> list[tuple[str, bool, list[str]]]:
-    """[(prefix, wildcard, [target dirs or files])] from `compilerOptions.paths` of the package's tsconfig files, the
-    longest prefix first (as TypeScript); a `baseUrl` — a wildcard entry with an empty prefix, last."""
+    """[(prefix, wildcard, [target dirs or files])] from `compilerOptions.paths` of the package's tsconfig files (with
+    `extends` and `references`), the longest prefix first (as TypeScript); a `baseUrl` — a wildcard entry with an empty
+    prefix, last."""
     out, bases = [], []
-    for f in sorted(pkg.glob("tsconfig*.json")):
+    for f in tsconfigs(pkg):
         try:
             opts = (jsonc(f.read_text(encoding="utf-8")) or {}).get("compilerOptions") or {}
         except (OSError, ValueError, AttributeError):

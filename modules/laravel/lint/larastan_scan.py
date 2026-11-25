@@ -12,7 +12,8 @@
          Laravel major (the tool's autoloader loads first);
       3. phpstan with a generated config (the Larastan extension, level 5, the folder `app/`, none — `src/`,
          `--error-format=json`) — the step that boots the application: no network, the tool copy and the config
-         mounted read-only, the cache folder not mounted (the repository's code cannot change the shared copy).
+         mounted read-only, the cache folder not mounted (the repository's code cannot change the shared copy),
+         throwaway boot secrets (`php_tools.py` `boot_env`: `APP_KEY`, `JWT_SECRET`).
       Prints phpstan's JSON with paths from the app folder. Exit: 0 — analysed (findings or not); 2 — bad arguments or
       no `app/`; 3 — a step failed or phpstan reported only general errors (the application did not boot — not run,
       never «0 findings»); stderr — the step, the cause and the last lines.
@@ -103,15 +104,16 @@ def main() -> int:
         p = docker(a.image, mounts, "/app", ["php", "-d", "memory_limit=2G", phpstan, "analyse", "-c",
                                              "/cfg/phpstan.neon", "--error-format=json", "--no-progress",
                                              "--no-interaction", "--autoload-file", "/app/vendor/autoload.php"],
-                   ("--network", "none"))
+                   ("--network", "none", *php_tools.boot_env()))
     try:
         data = json.loads(p.stdout or "")
     except ValueError:
         return failed("phpstan", p)
     general = [str(e) for e in data.get("errors") or []]
     if general and not data.get("files"):  # the application did not boot: nothing analysed — not «0 findings»
-        print(f"phpstan: general errors only — not analysed: {general[0][:300]}", file=sys.stderr)
         print("\n".join(general[1:15]), file=sys.stderr)
+        print(f"phpstan: general errors only — the application did not boot, not analysed: {general[0][:300]}",
+              file=sys.stderr)  # last: the «not run» reason of `tools/scan/scan.py`
         return 3
     for e in general[:5]:
         print(f"phpstan general error: {e[:300]}", file=sys.stderr)

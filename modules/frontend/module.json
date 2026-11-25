@@ -14,21 +14,31 @@
       "file": "package.json"
     }
   ],
+  "recommends": ["design-web"],
   "tools": [
-    {"name": "node", "check": "node --version", "version": "v(\\d+\\.\\d+)", "min": "18.0", "required": false, "why": "structure advice for a Feature-Sliced Design client — Steiger via npx (modules/frontend/lint/layers.py); layer imports are checked without it", "install": {"macos": "brew install node", "linux": "sudo apt-get install -y nodejs npm", "url": "https://nodejs.org/en/download"}}
+    {"name": "node", "check": "node --version", "version": "v(\\d+\\.\\d+)", "min": "18.0", "required": false, "why": "structure advice for a Feature-Sliced Design client — Steiger via npx (modules/frontend/lint/layers.py); layer imports are checked without it", "install": {"macos": "brew install node", "linux": "sudo apt-get install -y nodejs npm", "url": "https://nodejs.org/en/download"}},
+    {"name": "docker", "check": "docker --version", "required": false, "why": "test coverage in a container in an audit (slot test.coverage.docker, modules/frontend/coverage.py); unused dependencies in an audit (slot scanners, knip — modules/frontend/lint/knip_scan.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}}
   ],
   "slots": {
+    "scanners": "scanners.json",
     "deps.eol": "eol.json",
     "deps.licenses": [
       "npm: */package-lock.json"
     ],
     "checklist": "checklist.md", "structure.paths": "architecture/layers.md#paths",
     "review.tags": "review-tags.md",
+    "test.coverage.docker": [
+      "python3 {DF}/modules/frontend/coverage.py .  # vitest or jest, node:<engines> image, no network for the tests"
+    ],
     "deps.outdated": [
-      "python3 {DF}/tools/deps/outdated.py probe npm -- npm outdated --json  # package.json in the project root; npm lists direct dependencies"
+      "python3 {DF}/tools/deps/outdated.py probe npm -- npm outdated --json  # package.json in the project root; npm lists direct dependencies",
+      "python3 {DF}/tools/deps/outdated.py probe pnpm -- pnpm outdated --format json  # pnpm-lock.yaml",
+      "python3 {DF}/tools/deps/outdated.py probe yarn -- yarn outdated --json  # yarn.lock, yarn classic"
     ],
     "deps.audit": [
-      "python3 {DF}/tools/deps/audit.py probe npm -- npm audit --json  # the lock file's packages"
+      "python3 {DF}/tools/deps/audit.py probe npm -- npm audit --json  # the lock file's packages",
+      "python3 {DF}/tools/deps/audit.py probe pnpm -- pnpm audit --json  # pnpm-lock.yaml",
+      "python3 {DF}/tools/deps/audit.py probe yarn -- yarn audit --json  # yarn.lock, yarn classic"
     ],
     "security": "security.md",
     "architecture": {

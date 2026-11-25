@@ -16,7 +16,7 @@ framework: a rules-log row, `skills/jdi/SKILL.md` Phase 7). With `--task` — th
 Spend (`.jdi/metrics.jsonl`, rows `kind: task` and `kind: agent` of the task):
 - `over-median` — the task's tokens over OVER× the median of earlier tasks of its group (kind and size; ≥ MIN_PEERS of
   them);
-- `relaunches` — `repeat` + `again` launches over RELAUNCH of all, at least MIN_LAUNCHES (`usage.py` launches);
+- `relaunches` — `repeat` + `again` launches over RELAUNCH of all but `stopped`, at least MIN_LAUNCHES (`usage.py` launches);
 - `orchestrator` — the orchestrator's tokens over ORCH of the task's;
 - `agents-per-row` — developer agents over PER_ROW per `plan.md` row;
 - `start` — the editing agents' tokens before their first edit over START of theirs (`start_tokens`);
@@ -117,7 +117,7 @@ def spend(project: Path, key: str, rows: list[dict]) -> list[tuple[str, str, str
             out.append(("over-median", f"{me['tokens']:,} tokens — {me['tokens'] / med:.1f}× the median of "
                         f"{len(peers)} earlier «{me.get('group')}» tasks", "metrics journal"))
         la = me.get("launches") if isinstance(me.get("launches"), dict) else {}
-        total = sum(v for v in la.values() if num(v))
+        total = sum(v for k, v in la.items() if num(v) and k != "stopped")
         again = sum(la.get(k) for k in ("repeat", "again") if num(la.get(k)))
         if total >= MIN_LAUNCHES and again / total > RELAUNCH:
             out.append(("relaunches", f"{again} of {total} launches repeat a role (repeat {la.get('repeat', 0)}, again "

@@ -20,6 +20,12 @@
       "about": "UI practices: the project's system first, tokens (DTCG), color and contrast, type, space, components and states, motion, mockups, hand-off",
       "missing": "skip: no UI role"
     },
+    "design.surface": {
+      "kind": "file",
+      "assembly": "layers",
+      "about": "practices of one surface, from a module on this one (design-web: web layout, target sizes, type units, forced colors; design-mobile: platform conventions)",
+      "missing": "skip: surface practices by the UI direction's rules (slot patterns)"
+    },
     "design.results": {
       "kind": "file",
       "assembly": "replace",

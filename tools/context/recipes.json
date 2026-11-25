@@ -95,6 +95,7 @@
         {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
         {"p": 1, "file": "approaches/process/security.md#catalog"},
         {"p": 1, "file": "approaches/process/security.md#review-use"},
+        {"p": 3, "file": "approaches/process/security.md#front"},
         {"p": 1, "checklists": "all", "core_rest": 2, "slot_rest": 3, "other": 3},
         {"p": 4, "file": "approaches/process/review.md", "sections": ["Review goal", "Independence", "Order", "Beyond the diff", "Tags", "Report", "Repeat round"]},
         {"p": 4, "file": "approaches/process/review-tags.md"},

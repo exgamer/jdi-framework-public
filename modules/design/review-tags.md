@@ -8,7 +8,7 @@ Tags of the UI design step results (`ux.md`, `ui.md`, `design/`) and of the asse
 | `screen-state-missing` | [ERROR] | A screen without its loading, empty, error or no-permission state, or a state without what to do next | `checklist.md#states` |
 | `deceptive-pattern` | [ERROR] | Confirmshaming, hidden costs, preselected paid options, cancel harder than subscribe | `checklist.md#honest` |
 | `contrast-below-aa` | [ERROR] | A text or component pair below WCAG 2.2 AA, or used in a mockup and absent from the contrast table | `checklist.md#a11y` |
-| `a11y-not-designed` | [ERROR] | No keyboard order or visible focus, targets below 24 px, meaning by color alone, motion without a reduced variant | `checklist.md#a11y` |
+| `a11y-not-designed` | [ERROR] | No keyboard order or visible focus, targets below the surface minimum, meaning by color alone, motion without a reduced variant | `checklist.md#a11y` |
 | `error-no-recovery` | [ERROR] | After an error the user loses what they entered or has no way to continue the job (no retry, no message what to do) | `checklist.md#built` |
 | `destructive-action-unconfirmed` | [ERROR] | A destructive or money-changing action applies with no confirmation and no undo | `checklist.md#primary` |
 | `requirement-deviation-unasked` | [WARNING] | A design result departs from `requirements.md` (a scenario, rule, limit or text changed, dropped or added) without an «Open questions» row with a recommendation | `checklist.md#requirements` |

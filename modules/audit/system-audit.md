@@ -43,7 +43,7 @@ the core, a direction, a stack — and this file links to it; a check written on
 | 7 | Cross-service checks | agents | `cross/` — a report per group (personal data — group `pd`), `findings.jsonl`, `scenarios/*.json` |
 | 8 | Confirmation | agents, `audit.py coverage` | `qa.md` — tests and runs, statuses in the findings; `coverage.json` |
 | 9 | Findings and delta | `audit.py merge`, `delta` | `findings.jsonl`, `delta.json`, `c4/dynamic-*.md` |
-| 10 | Result | `audit.py tasks`, coordinator (effort, `summary.json`), `audit.py report`, coordinator, `audit.py clean` | `tasks.md`, `tasks.csv`, `report/report.pdf`, `result.md` |
+| 10 | Result | `audit.py tasks` (`--set` — the coordinator's changes), coordinator (`summary.json`), `audit.py report`, coordinator, `audit.py clean` | `tasks.md`, `tasks.csv`, `report/report.pdf`, `result.md` |
 
 A phase is marked in `state.json` — done or skipped with a reason (`audit.py mark`; the script phases mark themselves);
 `audit.py status` reads only the marks (resuming after a restart).
@@ -58,14 +58,17 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   what they scan, `audit.py scan` runs it: dependency freshness (slot `deps.outdated`, one folded finding per package
   manager), end of support of platforms (slot `deps.eol`), dependency licenses (slot `deps.licenses`, copyleft —
   `dependency-license-copyleft`), external scanners of the modules' files (slot `scanners`: hadolint, checkov of
-  `devops`, gosec of Go, jscpd — duplication candidates, also between repositories for phase 7, Larastan of Laravel —
-  only where running the repository's code is allowed); <a id="hotspots"></a>hot spots of the git history — `modules/audit/hotspots.py` over 12
+  `devops`, gosec and unused Go dependencies (`go mod tidy -diff`, `dependency-unused`) of Go, jscpd — duplication
+  candidates, also between repositories for phase 7, trivy and semgrep of `software`, unused dependencies of PHP (composer-unused) and JS/TS (knip — only where running
+  the repository's code is allowed: it loads the project's configs), Larastan of Laravel — only where running the
+  repository's code is allowed); <a id="hotspots"></a>hot spots of the git history — `modules/audit/hotspots.py` over 12
   months before the pinned commit: a file changed often and complex (churn × complexity, both in the top decile) —
   `code-hotspot`, the riskiest place to change, the first to cover with tests and split; a module with one author of
-  ≥ 90 % of its commits — `single-owner-module`, knowledge in one head; abandoned code — a hint. trivy and semgrep —
-  optional; a result maps to a catalog tag by `modules/audit/scanner-tags.json`, the rest — hints for phase 6; their
-  downloads (trivy's vulnerability database, semgrep's rules) — only on the phase 1a permission, without it trivy runs
-  on a cached database or not at all, semgrep — not at all.
+  ≥ 90 % of its commits — `single-owner-module`, knowledge in one head; abandoned code — a hint. A scanner's result maps
+  to a catalog tag by its `scanners.json`, the rest — hints for phase 6; the downloads of trivy and semgrep (trivy's
+  vulnerability database, semgrep's rules) and the dependency installs of composer-unused and knip — only on the
+  phase 1a permission, without it trivy runs on a cached
+  database or not at all, semgrep, composer-unused and knip — not at all.
 - **Links — by the system map** — edges, authorization of edges, shared credentials and what to check by reading
   (`auth_check`, `unresolved`) come from `tools/map/system.py`; an agent checks what the map could not determine. A
   component without a stack module — mapped by its direction's part when the direction has slot `map.build` (a web
@@ -125,7 +128,7 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
 - **Budget** — the number of agents of phases 5–8 is estimated before them and asked with the list (phase 4); over
   `max_agents` of the manifest — more units per agent, not more agents; the agent counts of `approaches/process/security-audit.md`, C per
   component — within this budget.
-- **Repeat** — a new run (its date, `-N` the same day), `pin` and `delta` against the previous run: new, fixed, open; the commits that moved.
+- **Repeat** — a new run (its date, `-N` the same day), `pin` and `delta` against the previous run: new, fixed, open; the commits that moved. A finding whose file or line moved is matched by its tag and text, not counted as fixed and new; a level the method changed and a finding gone with the scope (its tool not run, a dependency folder) are counted apart, not as fixes.
 
 ## Performance
 
@@ -155,10 +158,12 @@ stand by «yes» (`core/principles.md#env-runs`). In the result — hot spots by
 - **Tasks** — `audit.py tasks`, a draft for the tracker: one task per component and tag, priority by the highest level;
   [SECURITY] first, then the links between services, then by level; sections by the component's role and stack; owner —
   `CODEOWNERS` of the repository, else the component; acceptance criteria and evidence per finding; quick fixes —
-  effort S and [ERROR] or higher, or effort S in «urgent». Effort S/M/L, a title by the problem's essence when the tag's
-  name is wider, one cause in two tasks — `join`, a fix that waits for the other side — `needs` (not a quick fix, the
-  effort marked) — the coordinator (`tasks.json`, kept on a rerun); the zone — «Who fixes it». A finding's level —
-  its tag's catalog row (`merge` aligns an agent's row). Output — `tasks.md` and `tasks.csv`
+  effort S and [ERROR] or higher, or effort S in «urgent». Effort S/M/L — by the rule (`score.json` `effort_rule`:
+  places and files of the task); the coordinator's changes — `audit.py tasks --set`: effort, a title by the problem's
+  essence when the tag's name is wider, one cause in two tasks — `join`, a fix that waits for the other side — `needs`
+  (not a quick fix, the effort marked), kept on a rerun; the zone — «Who fixes it». A finding's level — its tag's
+  catalog row: an agent's row one step off its main level — `merge` takes the catalog's; two steps or more — a question
+  to the coordinator (`merge --level <id>=catalog|<tag>`: the catalog's level, or a tag whose row holds the agent's level — never a level outside its tag's row, O-24). Output — `tasks.md` and `tasks.csv`
   (Jira CSV import, labels — the tag and the axis); nothing is written to a tracker.
 - **Report** — `audit.py report [--lang ru|en]` → `report/report.pdf` (`modules/pdf`), stamped «confidential», the
   manifest's `recipients` in the header; the form — slot `audit.assessment`:

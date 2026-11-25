@@ -50,7 +50,7 @@ The lists — `score.json` `triage` of this module. A task's bucket — the most
 
 ## <a id="limits"></a>Limits
 
-The base limits and: «What is wrong» ≤20, one sentence; «Fix» ≤12; «Where» — one `file:line` or «N places»; a part's purpose ≤12, a scenario ≤15; a risk ≤20, its consequence ≤15; a direction's conclusion ≤20, its main action ≤12, its text ≤3 sentences; a task title ≤12. The tasks appendix — «Urgent» and «Backlog» only, the rest in the tracker file; the evidence appendix — 3–5 pages: sums, not rows, and the file with every finding.
+The base limits and: «What is wrong» ≤20, one sentence; «Fix» ≤12; «Where» — one `file:line` or «N places»; a part's purpose ≤12, a scenario ≤15; a risk ≤20, its consequence ≤15; a direction's conclusion ≤20, its main action ≤12, its text ≤3 sentences; a task title ≤12. The tasks appendix — «Urgent» and «Backlog» only, the rest in the tracker file; the evidence appendix — 3–5 pages: sums, not rows, and the file with every finding. A part over its pages — fold the [INFO] and [WARNING] rows by kind, move detail to the appendices, cut the evidence to sums.
 
 ## <a id="look"></a>Look
 

@@ -1,0 +1,36 @@
+{
+  "name": "design-mobile",
+  "version": "0.1.0",
+  "contract": "0.21",
+  "kind": "design",
+  "title": "UI/UX design: mobile",
+  "description": "Mobile app surface of the UI design step (on design): iOS HIG and Material 3, native navigation, Dynamic Type and font scale, safe areas, 44 pt / 48 dp targets, system settings",
+  "requires": [
+    "design"
+  ],
+  "detect": [],
+  "suggest": [
+    {
+      "file": "pubspec.yaml"
+    },
+    {
+      "file": "build.gradle*"
+    },
+    {
+      "file": "*.xcodeproj"
+    }
+  ],
+  "tools": [],
+  "slots": {
+    "design.surface": "mobile.md"
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "mobile.md"
+    ],
+    "review": [
+      "mobile.md"
+    ]
+  }
+}

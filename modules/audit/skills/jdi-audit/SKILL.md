@@ -33,7 +33,8 @@ agent.
   `install.sh --update <workspace>`; «no» — its tags are reported outside the catalogs.
 - **Run** — `python3 {DF}/modules/audit/audit.py status <workspace>`: an open run (a phase not marked) — continue from its
   «next»; otherwise a new one from Phase 1 (`pin` makes a new key; a second run of the day — `-2`). Key — the run folder's
-  name.
+  name. Its WARNING «the framework copy is behind» — ask the user to update first (`install.sh --update`), then a new
+  session; a run on two versions mixes its phases.
 - **Resume mark** — `python3 {DF}/tools/resume/resume.py set jdi-audit <key> --project <workspace>` once the key is known;
   cleared in Phase 10.
 - **Session restart** — `role-chain.md`, «Session restart»: at each phase boundary
@@ -42,12 +43,12 @@ agent.
 
 ## Phases 1–3 — by script
 
-`audit.py pin <workspace>` (`--lang en` — the user asked for an English report, default Russian; `--only <dims>` — as given to `/jdi-audit`; `brief.md` lists each component's dimensions).
+`audit.py pin <workspace>` (`--lang en` — the user asked for an English report, default Russian; `--only <dims>` — as given to `/jdi-audit`; another branch for this run only — `--ref <id>=<branch>`, not a manifest edit; `brief.md` lists each component's dimensions).
 
 **The first question after pin — the scanners' programs.** One list from the `pin` output (`scan/tools.json`): each
 missing program — its name, what it gives, the install command for this OS. Options: install all (the user runs each
 command as `! <command>`), some, or accept the gap. In the same message ask the permission to download trivy's
-vulnerability database and semgrep's rules (the code is not sent). A tool line «runs the repository's code» (Larastan:
+vulnerability database, semgrep's rules and the dependencies composer-unused and knip install (the code is not sent). A tool line «runs the repository's code» (Larastan:
 `composer install` in Docker, then the app is booted) — in the same message ask per repository: run its code here, yes/no
 (the same «yes» as Phase 4, not asked again there); for a repository with private packages
 (composer from a company git) — also: install its dependencies by this machine's composer and SSH keys, yes/no (a
@@ -90,7 +91,10 @@ One message, plain text, numbered, each with options and a recommendation («1 �
   — per repository not answered after pin, yes/no, and where: an isolated environment (the project's container, a throwaway one) when there is
   one; for a web or mobile component it also starts the app for its screenshots (dimension `design`); for a repository
   with private packages (composer, Go modules from a company git) — also: fetch them by this machine's tools and keys,
-  yes/no (a «yes» after pin counts; «no» — in the container); the scanners' downloads — asked in the first question after pin, not here.
+  yes/no (a «yes» after pin counts; «no» — in the container); the scanners' downloads — asked in the first question after pin, not here;
+  tell the user that the runtime may still ask its own permission for `audit.py coverage … --host-keys` and the Phase 8
+  tests (they install with this machine's keys and run the repository's code) — the «yes» here does not replace that
+  prompt.
 
 Answers — verbatim into `docs/tasks/<key>/answers.md`; a «yes» to run a repository's code on this machine — `audit.py allow <workspace> <id> …` right away. Each phase ends with `audit.py mark <workspace> <phase>`
 (`--skipped <reason>` — nothing to do or cut by `--only`; `--note` — what was cut); `status` reads only these marks.
@@ -114,8 +118,8 @@ What needs reading code to settle — into the Phase 7 briefs.
 
 For each pinned repository:
 - **security** — `{DF}/approaches/process/security-audit.md` B–D yourself as its coordinator, slots — the component's rows
-  of `brief.md`: the scanners' findings of `scan/findings.jsonl`, its rows of `scan/hints.jsonl` (trivy, semgrep and
-  module scanner results with no catalog tag, abandoned code — hints to check, not findings: confirmed — a finding with a catalog tag) and its edges of
+  of `brief.md`: the scanners' findings of `scan/findings.jsonl`, its rows of `scan/hints.jsonl` (module scanner
+  results with no catalog tag — trivy, semgrep among them, abandoned code — hints to check, not findings: confirmed — a finding with a catalog tag) and its edges of
   `threats.md` into the briefs; read-only agents; merged → `docs/tasks/<key>/<id>/security.md` (format — `review.md`,
   «Persistence», type `security-audit`);
 - **quality, tests, performance** — a `jdi-review` agent: «review `<path>` = `repos/<id>/` (no diff, levels by the rules),
@@ -123,7 +127,8 @@ For each pinned repository:
   to check (duplication — `{DF}/approaches/process/review.md#duplicates`), not findings; report — `docs/tasks/<key>/<id>/review.md`; performance — slot
   `patterns` (`code-performance`, `performance`) and the keys of the clone's «patterns by the code's features» line of
   `brief.md` (money — `payments`), the clone's «delivery» line of `brief.md` — a second pass by the delivery direction
-  into the same report»; a dimension cut by `--only` — not briefed;
+  into the same report»; a dimension cut by `--only` — not briefed; the component's «split review» line of
+  `brief.md` (a large client) — two agents as that line says, in parallel;
   - role infra or edge — the delivery direction's slots of its table (`checklist`, `#edge` for an edge,
     `security`);
   - role mobile — the brief names the direction checklist's `#api-compat` and the minimum-version mechanism (slot
@@ -170,6 +175,9 @@ the map, `cross/context.json` or the manifest (a barrier, a camera) — an actor
 
 ## Phase 8 — Confirmation
 
+Coverage first, then the confirming tests: `audit.py coverage` refuses a clone with test files not in its commit (the
+tests of this phase would fail in it as the repository's).
+
 [SECURITY] findings by priority — `security-audit.md#confirm-by-test`, its cap — per run of the system: `jdi-qa` agents
 (mode `tests`, the task key — this run's) write the tests in the clone and run them only where Phase 1a or 4 gave a «yes» for
 that repository, in the environment named there; no «yes» — «not confirmed — running the repository's code not allowed».
@@ -177,8 +185,8 @@ A run against the stand — the agent proposes the exact command and stops, you 
 Statuses — into the column «Confirmation» of `<id>/security.md`; tests and runs — `qa.md` of the run. Coverage — runs
 on this machine, in the clone: `audit.py coverage <workspace> --run <id> …` — the repositories whose «yes» of Phase 1a or 4 allows
 running the code here; a «yes» only in a container — `--docker <id> …` (slot `test.coverage.docker`: dependencies
-without the repository's code, the tests without network on a read-only clone; PHP `vendor/` — into the clone; a stack
-with only this slot — also under `--run`); private packages — `--host-keys <id>` on the Phase 1a or 4 «yes» to fetch
+without the repository's code, the tests without network on a read-only clone; PHP `vendor/`, JS `node_modules/` — into
+the clone; a stack with only this slot — also under `--run`; a long test run — `--timeout <s>`, 900 by default); private packages — `--host-keys <id>` on the Phase 1a or 4 «yes» to fetch
 them by this machine's tools; a «yes» only for another
 environment (the stand) — `--elsewhere <id>=<environment>`
 («coverage not measured: running allowed only in …»); the rest — «not run» with the reason, the report shows it. No [SECURITY] finding — `mark confirm --skipped "no [SECURITY]
@@ -188,17 +196,26 @@ findings"` after the coverage.
 
 `audit.py merge <workspace>` (also reads the findings of `cross/<group>.md` and draws the scenarios of Phase 7 — `c4/dynamic-<name>.md`; exceptions — `python3
 {DF}/tools/findings/findings.py suppress <workspace> …` on the user's decision), then `audit.py delta <workspace>` (the
-first run — marked done by itself).
+first run — marked done by itself). A `QUESTION` line of merge — an agent's level two steps or more off the main level of its
+tag's catalog row: read the row. The catalog level is right for this tag — `merge --level <id>=catalog`. The agent's level
+is right — the tag is wrong (a weak test tagged as an access hole): `merge --level <id>=<tag>` with a tag whose catalog row
+holds that level (or retag the source report); no such tag — the catalog's level and a `rules-log.md` row about the
+catalog. A level outside its tag's catalog row is never kept (O-24). Then merge again. The delta counts apart a file or line moved, a level the
+method changed and a finding gone with the scope — quote them in the result, not as fixes.
 
 ## Phase 10 — Result
 
 1. `audit.py tasks <workspace>` — the task draft (`tasks.md`, `tasks.csv`, `tasks.json`) and the same tasks as
-   instructions for an AI agent (folder `ai/` of the run: a README and a file per component, `/jdi-fix` or `/jdi` blocks by bucket). Fill `effort` of each task in
-   `tasks.json` — S, M or L by the findings' scope (files, components, a contract or data change); a title whose tag
+   instructions for an AI agent (folder `ai/` of the run: a README and a file per component, `/jdi-fix` or `/jdi` blocks by bucket). Effort S/M/L —
+   by the rule (places and files of the task); change it where a contract or data change makes it larger. Change a task
+   only by `audit.py tasks <workspace> --set T<n> field=value …` (fields `effort`, `title`, `join`, `needs`; a task id of
+   this output or its key), not by editing `tasks.json`. A title whose tag
    name is wider than the problem (a link from data under «HTML output») — `title`, the essence in ≤12 words (`#limits`, «task»); two tasks
-   of one cause (one unchecked URL scheme in two places under two tags) — `join: "<key of the other>"` on one; a fix
-   that changes a contract with a side outside the audit (an API not in `system.yaml`) — `needs: "<what that side
-   must confirm>"` (the agent's `fix` names the fallback on this side); a task whose cause is outside the repository (a
+   of one cause (one unchecked URL scheme in two places under two tags) — `join=<T of the other>` on one; a fix
+   that changes a contract with a side outside the audit (an API not in `system.yaml`) — `needs=<what that side
+   must confirm>` (the agent's `fix` names the fallback on this side). The ids change after a join: one `--set` call
+   per change, then read the new output. The «urgent because» lines — check each: a task urgent only by a risk of
+   `summary.json` it does not close — drop it from that risk's `tasks`; a task whose cause is outside the repository (a
    shared package, the organization's kit — the same in every application) or whose fix is a choice of behaviour, not
    a defect («send it or remove the button») — `audit.py decide <workspace> --task T… --owner platform|product
    --reason "<a phrase>" --by audit` (outside the component's score and letter, a block of its own; `system-audit.md`,
@@ -238,11 +255,12 @@ first run — marked done by itself).
 4. `audit.py report <workspace>` — `report/report.pdf` in the run's language (`--lang` — another): the main part for management,
    the findings in three blocks «Срочно», «В бэклог», «Необязательно» (each with the same direction sections), the
    conclusions by direction, UX/UI, tests, personal data, architecture (C4), tasks, evidence; it prints the findings by
-   bucket; it prints the cells over the limit and the mostly Latin ones — rewrite them
-   at their source and build again; `--draft` — a report marked «Черновик» before `summary.json` is complete
+   bucket (problems and findings — two units, say which); it prints the cells over the limit and the mostly Latin ones —
+   rewrite them at their source and build again; a part over its pages — shorten it as the WARNING says and build
+   again; `--draft` — a report marked «Черновик» before `summary.json` is complete
    (no browser — `report.html` and the line; no `mmdc` — C4 as text).
 5. `docs/tasks/<key>/result.md` and a short message: the checked commits, the system score and its letter, findings by
-   level and component, the delta, C4 files (C1, C2, C3, deployment, scenarios), coverage, the invariants table, the
+   level and component, the buckets as «N problems (M findings)», the delta, C4 files (C1, C2, C3, deployment, scenarios), coverage, the invariants table, the
    report and task files (folder `ai/` — to start the fixes by an agent), `Not checked: …`
    (`scan/not-run.txt`, `map/not-mapped.txt`, cut dimensions, repositories whose code was not run); the last line —
    the team's answer to the report goes in by `/jdi-audit respond <answer>`.

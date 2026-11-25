@@ -10,7 +10,8 @@ Numbers — `score.json` next to this file, nowhere else. A finding's axis — b
 - quality — the rest, a tag in no catalog too.
 Saturation — the k-th finding of one tag in a component counts × `repeat_decay`^(k−1), the score is 100 × e^(−lost/`scale`)
 (a long list keeps the components apart instead of flattening all to 0); the «tests» axis — not above `tests_cap` of the
-component's tests fact (none, not in CI, in CI).
+component's tests fact (none, not in CI, in CI), a measured coverage percent, and `tests_failed_cap` when its tests
+failed; coverage not measured — `tests_by` says so (the report shows it).
 Exposure — a [SECURITY] or security-axis penalty times `exposure` of the component's confirmed trust zone; each
 component keeps the list of its penalties («how the score was formed»).
 Edge tags (between services) — the tags of the direction checklist items `#between-services*` (`modules/*/checklist.md`).
@@ -88,12 +89,14 @@ def curve(lost: float, c: dict) -> float:
 
 def scores(findings: list[dict], components: dict[str, str], c: dict | None = None,
            axes: dict[str, str] | None = None, zones: dict[str, str] | None = None,
-           tests: dict[str, str] | None = None) -> dict:
+           tests: dict[str, str] | None = None, coverage: dict[str, dict] | None = None) -> dict:
     """{components: {id: {role, zone, exposure, weight, score, letter, capped_by, axes: {axis: score}, penalties: [{id,
     tag, level, file, line, axis, points, why}]}}, system: {score, letter, axes}, unassigned: open findings outside the
     components, outside: open findings of an `outside_owners` owner (no points, no cap)}; `capped_by` — ids of the open
     [SECURITY] that lowered the letter to `security_cap` (empty — the points gave it).
-    `components` — {id: role}; `zones` — {id: confirmed trust zone}; `tests` — {id: none|not_in_ci|in_ci} (`tests_cap`)."""
+    `components` — {id: role}; `zones` — {id: confirmed trust zone}; `tests` — {id: none|not_in_ci|in_ci} (`tests_cap`);
+    `coverage` — {id: {percent, failed}} of the measured ones (`audit.py coverage`): the tests axis not above the percent,
+    nor `tests_failed_cap` with failed tests; `tests_by` — fact, coverage, failed or «coverage unknown»."""
     c = c or conf()
     axes = tag_axes() if axes is None else axes
     zones, tests = zones or {}, tests or {}
@@ -131,12 +134,20 @@ def scores(findings: list[dict], components: dict[str, str], c: dict | None = No
     for cid, role in components.items():
         per = {a: curve(v, c) for a, v in lost[cid].items()}
         fact = tests.get(cid, "unknown")
-        cap = float(c["tests_cap"].get(fact, 100))
+        cap, by = float(c["tests_cap"].get(fact, 100)), "fact"
+        cov = (coverage or {}).get(cid)
+        if cov is None:
+            by = "coverage unknown"
+        else:
+            if cov.get("percent") is not None and float(cov["percent"]) < cap:
+                cap, by = float(cov["percent"]), "coverage"
+            if cov.get("failed") and float(c.get("tests_failed_cap", 100)) < cap:
+                cap, by = float(c["tests_failed_cap"]), "failed"
         if "tests" in per and per["tests"] > cap:
             per["tests"] = cap
         total = curve(sum(lost[cid].values()), c)
         weight = c["role_weight"].get(role or "unknown", c["role_weight"]["unknown"])
-        comps[cid] = {"role": role or "unknown", "zone": zones.get(cid), "tests": fact, "exposure": exposure(zones.get(cid), c),
+        comps[cid] = {"role": role or "unknown", "zone": zones.get(cid), "tests": fact, "tests_by": by, "exposure": exposure(zones.get(cid), c),
                       "weight": weight, "score": total, "letter": letter(total, c, cid in sec_open),
                       "capped_by": sec_ids[cid] if letter(total, c, cid in sec_open) != letter(total, c) else [], "axes": per,
                       "penalties": sorted(why[cid], key=lambda x: -x["points"])}

@@ -2,8 +2,9 @@
 """Known vulnerabilities of the project's dependencies (`approaches/process/review.md#deps-audit`, tag `dependency-risk`) —
 the same form as `outdated.py`: modules give the command in slot `deps.audit`, this tool runs and parses it.
 
-  audit.py <project> [--sub DIR] [--json] [--limit N]
-      runs the commands of slot `deps.audit` of the project modules in the project root (or DIR); prints the vulnerable
+  audit.py <project> [--sub DIR] [--json] [--limit N] [--add MODULE …]
+      runs the commands of slot `deps.audit` of the project modules (`--add` — and these: an audit component's direction
+      by its role) in the project root (or DIR); prints the vulnerable
       packages (advisory, package and version, fixed version when known) — or with `--json` the findings as JSONL in the
       schema of `tools/findings/findings.py` (source `scanner:<format>`). No tool, no network, an error, no manifest —
       «not run: <reason>», not a failure. Exit: 0 (not a gate); 2 — bad arguments.
@@ -12,7 +13,9 @@ the same form as `outdated.py`: modules give the command in slot `deps.audit`, t
       prints one JSON line {"format", "status": "ok" | "not run" | "skip", "reason", "vulns": [{"package", "version",
       "id", "title", "fixed", "severity"}]}; formats: `govulncheck` (`govulncheck -json ./...`; go.mod — only vulnerabilities
       the code reaches), `composer` (`composer audit --locked --format=json`; composer.json), `npm` (`npm audit --json`;
-      package.json). Tests: `DF_AUDIT_OUTPUT` — a file with the command's output, `DF_AUDIT_EXIT` — its exit code.
+      package.json), `pnpm` (`pnpm audit --json`), `yarn` (yarn classic `yarn audit --json`) — a JS probe runs only
+      for the folder's own package manager (by its lock file: pnpm-lock.yaml, yarn.lock, else npm), the others skip
+      quietly (`slot.py` `js_skip`). Tests: `DF_AUDIT_OUTPUT` — a file with the command's output, `DF_AUDIT_EXIT` — its exit code.
 """
 from __future__ import annotations
 
@@ -26,12 +29,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "findings"))
 from findings import make, write  # noqa: E402
-from slot import command_output, slot_results  # noqa: E402 — the one slot runner of the dependency tools
+from slot import command_output, js_skip, slot_results  # noqa: E402 — the one slot runner of the dependency tools
 
 TIMEOUT = 300
 LIMIT = 30
-MANIFEST = {"govulncheck": "go.mod", "composer": "composer.json", "npm": "package.json"}
-EXIT_OK = {"govulncheck": (0, 3), "composer": (0, 1, 2, 3, 4, 5, 6, 7), "npm": (0, 1)}  # «found» is not a failure
+MANIFEST = {"govulncheck": "go.mod", "composer": "composer.json", "npm": "package.json", "pnpm": "package.json",
+            "yarn": "package.json"}
+EXIT_OK = {"govulncheck": (0, 3), "composer": (0, 1, 2, 3, 4, 5, 6, 7), "npm": (0, 1), "pnpm": (0, 1),
+           "yarn": tuple(range(32))}  # «found» is not a failure; yarn — a bit mask of the severities
 
 
 def parse_govulncheck(out: str) -> list[dict]:
@@ -88,12 +93,50 @@ def parse_npm(out: str) -> list[dict]:
     return vulns
 
 
-PARSE = {"govulncheck": parse_govulncheck, "composer": parse_composer, "npm": parse_npm}
+def advisory(a: dict) -> dict:
+    """An npm-v6-style advisory (pnpm audit, yarn classic) → a vuln row."""
+    ver = ", ".join(sorted({str(x.get("version")) for x in a.get("findings") or [] if x.get("version")}))
+    ids = a.get("cves") or []
+    return {"package": a.get("module_name", "?"), "version": ver, "id": str(ids[0] if ids else a.get("github_advisory_id")
+            or a.get("url") or a.get("id") or "?"), "title": a.get("title", ""),
+            "fixed": "" if a.get("patched_versions") in (None, "<0.0.0") else str(a.get("patched_versions")),
+            "severity": a.get("severity") or ""}
+
+
+def parse_pnpm(out: str) -> list[dict]:
+    data = json.loads(out or "{}")
+    if "error" in data and "advisories" not in data:
+        raise ValueError(f"pnpm: {str(data['error'].get('message') if isinstance(data['error'], dict) else data['error'])[:120]}")
+    return [advisory(a) for a in (data.get("advisories") or {}).values() if isinstance(a, dict)]
+
+
+def parse_yarn(out: str) -> list[dict]:
+    """yarn classic `audit --json` — one JSON object per line, `auditAdvisory` rows carry the advisories."""
+    rows = [json.loads(x) for x in out.splitlines() if x.strip().startswith("{")]
+    if not rows:
+        raise ValueError("yarn audit gave no JSON lines (yarn 2+: `yarn npm audit --json`, not supported)")
+    errs = [r.get("data") for r in rows if r.get("type") == "error"]
+    if errs and not any(r.get("type") == "auditSummary" for r in rows):
+        raise ValueError(f"yarn: {str(errs[0])[:120]}")
+    out, seen = [], set()
+    for r in rows:  # one auditAdvisory per resolution path — the same advisory repeats
+        a = (r.get("data") or {}).get("advisory") if r.get("type") == "auditAdvisory" else None
+        v = advisory(a) if isinstance(a, dict) else None
+        if v and (v["package"], v["id"]) not in seen:
+            seen.add((v["package"], v["id"]))
+            out.append(v)
+    return out
+
+
+PARSE = {"govulncheck": parse_govulncheck, "composer": parse_composer, "npm": parse_npm, "pnpm": parse_pnpm,
+         "yarn": parse_yarn}
 
 
 def probe(fmt: str, cmd: list[str]) -> dict:
     root = Path.cwd()
     res = {"format": fmt, "status": "ok", "reason": "", "vulns": []}
+    if (quiet := js_skip(fmt, root)) is not None:
+        return {**res, **quiet}
     if not (root / MANIFEST[fmt]).is_file():
         return {**res, "status": "skip", "reason": f"no {MANIFEST[fmt]}"}
     try:
@@ -118,8 +161,8 @@ def findings_of(res: dict, project: Path, sub: str) -> list[dict]:
     return out
 
 
-def run(project: Path, sub: str, as_json: bool, limit: int) -> int:
-    results, notes = slot_results(project, sub, "deps.audit", MANIFEST, TIMEOUT)
+def run(project: Path, sub: str, as_json: bool, limit: int, add: tuple = ()) -> int:
+    results, notes = slot_results(project, sub, "deps.audit", MANIFEST, TIMEOUT, tuple(add))
     found = []
     for res in results or []:
         if res.get("status") != "ok":
@@ -157,12 +200,14 @@ def main() -> int:
     ap.add_argument("--sub", default="", help="folder under the project holding the manifest")
     ap.add_argument("--json", action="store_true", help="findings as JSONL (tools/findings/findings.py schema)")
     ap.add_argument("--limit", type=int, default=LIMIT)
+    ap.add_argument("--add", action="append", default=[], metavar="MODULE",
+                    help="a module beyond the project's (an audit component's direction by its role)")
     a = ap.parse_args(argv)
     p = Path(a.project).resolve()
     if not p.is_dir() or (a.sub and not (p / a.sub).is_dir()):
         print(f"no folder {shlex.quote(str(p / a.sub))}", file=sys.stderr)
         return 2
-    return run(p, a.sub.strip("/"), a.json, max(1, a.limit))
+    return run(p, a.sub.strip("/"), a.json, max(1, a.limit), tuple(a.add))
 
 
 if __name__ == "__main__":

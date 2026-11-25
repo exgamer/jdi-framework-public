@@ -1,5 +1,5 @@
 {
- "about": "External scanners of Go code, run by `tools/scan/scan.py` in an audit on the whole repository; development runs gosec inside golangci-lint (`lint/engine.py`, `lint/RULES.md`), so the slot `lint` does not run this file. The rule → tag map — the gosec rules of `lint/RULES.md`; G101 (a secret-like name) — a candidate: noisy, secrets — `tools/guard/leaks.py`. Tests — not scanned: `_test.go` (gosec default), `tests/`, `testsupport/` (as `lint/RULES.md`); no `-quiet`: with it an empty result drops the `Golang errors`. Offline: `GOPROXY=off`, `GOTOOLCHAIN=local` (go.mod is not written: `-mod` default — `vendor/` or read-only) — a package whose dependencies are not in the module cache is not loaded (a note «partial»). Install — `tools` of `module.json`.",
+ "about": "External scanners of Go code, run by `tools/scan/scan.py` in an audit on the whole repository; development runs gosec inside golangci-lint (`lint/engine.py`, `lint/RULES.md`), so the slot `lint` does not run this file. The rule → tag map — the gosec rules of `lint/RULES.md`; G101 (a secret-like name) — a candidate: noisy, secrets — `tools/guard/leaks.py`. Tests — not scanned: `_test.go` (gosec default), `tests/`, `testsupport/` (as `lint/RULES.md`); no `-quiet`: with it an empty result drops the `Golang errors`. Offline: `GOPROXY=off`, `GOTOOLCHAIN=local` (go.mod is not written: `-mod` default — `vendor/` or read-only) — a package whose dependencies are not in the module cache is not loaded (a note «partial»). go-mod-tidy — unused dependencies: `go mod tidy -diff` per Go module (go 1.23+; `-diff` never writes go.mod or go.sum), offline (`GOPROXY=off`, `GOTOOLCHAIN=local`, `GOFLAGS=-mod=mod`: the module graph from the module cache, no repository code run, no network); a direct `require` the diff removes — `dependency-unused`; an exit with no diff (a dependency not in the module cache, an older go without `-diff`) — «not run» with the cause, not 0 findings. Install — `tools` of `module.json`.",
  "scanners": [
   {
    "name": "gosec",
@@ -40,6 +40,37 @@
     "G114": "missing-server-timeouts",
     "G402": "tls-client-insecure",
     "G110": "decompression-bomb"
+   }
+  },
+  {
+   "name": "go-mod-tidy",
+   "tool": "go",
+   "files": [
+    "*/go.mod"
+   ],
+   "per_dir": "go.mod",
+   "env": {
+    "GOPROXY": "off",
+    "GOTOOLCHAIN": "local",
+    "GOFLAGS": "-mod=mod"
+   },
+   "cmd": [
+    "go",
+    "mod",
+    "tidy",
+    "-diff"
+   ],
+   "ok": [
+    0,
+    1
+   ],
+   "fail_if_empty": [
+    1
+   ],
+   "format": "go-mod-tidy",
+   "timeout": 300,
+   "tags": {
+    "unused": "dependency-unused"
    }
   }
  ]

@@ -7,35 +7,63 @@ review and an audit; the module owns the tool, its files, its command and its ru
       (with a base — only changed and new ones; none — skipped silently); its program not installed — «not run: <tool> not
       installed» (a line; `--json` — stderr), never a failure. A scanner that runs the repository's code (`runs_code`) —
       only with `--allow-run` (an audit — the user's «yes» to run that repository's code), else «not run: running the
-      repository's code not allowed»; one that downloads (`network`) — only with `--network`, else «not run: no network
-      permission»; `--host-keys` — a scanner's `host_args` appended (the user's «yes» to use this machine's tools and
+      repository's code not allowed»; one that downloads (`network`) — only with `--network`, else «not run: <its
+      `no_network` reason, default «no network permission»>», or offline (`offline`) on a cache already on this machine;
+      `--host-keys` — a scanner's `host_args` appended (the user's «yes» to use this machine's tools and
       keys for that repository, e.g. its composer for private packages). Results: a rule in the scanner's `tags` — a finding with the
-      catalog tag and level (`tools/findings/catalog.py` `tag_levels`; a configuration fact, as trivy's misconfigurations in
-      the audit's `scanner-tags.json`); the rest — a candidate (a line «candidate — verify», `--json` — a hint row
-      `{"hint": true, file, line, source, rule, what}`). A pair of fragments (code duplication — the parser gives
+      catalog tag and level (`tools/findings/catalog.py` `tag_levels`; a configuration fact, as trivy's misconfigurations
+      of a module's `scanners.json`); the rest — a candidate (a line «candidate — verify», `--json` — a hint row
+      `{"hint": true, file, line, source, rule, what}`). Every text through `tools/guard/leaks.py` `redact`; the matched
+      code is never copied. A pair of fragments (code duplication — the parser gives
       `other`): a candidate naming both places and the scanner's `hint`; dropped when both fragments match the slot
       `paths.domain` of the project's modules (repetition in the domain is allowed, `core/style.md`); with a base — kept
       when either fragment is in a changed file, the changed one first; `--cross` — `<dir>` holds several repositories
       (an audit's `repos/`): only scanners with `"cross": true` run, only pairs of two different repositories are kept. Output: lines `file:line: message (tag) 🪪
       <tool>:<rule>` as `tools/lint/greps.py` (the `lint` slot), summary `scan: findings: N; candidates: K; not run: M`;
-      `--json` — findings (`tools/findings/findings.py`, source `scanner:<tool>`) and hint rows. Exit: 0 — no findings;
+      `--json` — findings (`tools/findings/findings.py`, source `scanner:<name>`) and hint rows. Exit: 0 — no findings;
       1 — findings (`--json` — always 0); 2 — bad arguments.
 
 `scanners.json` — {"about", "scanners": [{"name", "tool" (the program, its `tools` entry in the module manifest),
 "files": [globs, `*/x` — any depth], "cmd": [args; `{files}` — the files, `{dir}` — the root, `{out}` — a temporary
 folder, `{DF}` — the framework], "cmd_base"?: [the same with a base — a scanner that walks the whole root otherwise,
-given only the changed files], "ok": [exit codes], "format": a parser below, "tags": {rule: tag}, "timeout"?,
+given only the changed files], "ok": [exit codes], "format": a parser below, "tags": {rule: tag; a key with `*` — a
+glob over the rule}, "timeout"?,
 "per_dir"?: true — run once per folder holding a matched file, a file name (`go.mod`) — per nearest folder up holding
-it (cwd and `{dir}` — that folder, `{files}` — its files; result paths — from the root), "env"?: {variable: value},
+it (cwd and `{dir}` — that folder, `{files}` — its files; result paths — from the root; a folder under `testdata/`
+— skipped; a folder that failed — a note «partial: <folder>: <cause>», the other folders' rows kept, all failed — «not
+run»), "env"?: {variable: value},
 "result"?: a file in `{out}` read instead of stdout, "runs_code"?, "network"?, "host_args"?: [args added with `--host-keys`], "cross"?: true — as above, "hint"?: a
-text appended to every candidate}]}. Parsers: `hadolint` (`--format json`: a list of {file, line, code, message}),
-`checkov` (`--output json`: one report or a list, `results.failed_checks` with {check_id, check_name, file_path,
+text appended to every candidate (« — text»), or {key: text} — to the candidates of that rule or ref («; text»),
+"downloads"?: what a `network` scanner downloads (the permission question of an audit's `tools` step),
+"no_network"?: the «not run» reason without `--network`,
+"offline"?: {"args": [appended without `--network`], "cache": [files, `~` and `$VAR` expanded, a path with an unset
+variable skipped]} — without `--network` the scanner runs offline when one of the cache files exists, else «not run»,
+"outside"?: true — run from a temporary folder with the root as the target (`{dir}`, `{files}` — absolute paths): the
+repository's own config files of the tool are not read,
+"notice"?: {a file in the scanned root: a note written when it exists (a repository file the tool honours)},
+"always"?: true — without a base the scanner runs on any repository with files (it finds its targets itself), its
+`files` gate only a run with a base,
+"keys"?: [keys] — a JSON object output without any of them — «not run: no scan result in its output»,
+"fail_if_empty"?: [exit codes] — such an exit with an empty output — «not run» with the last stderr line, not 0 findings,
+"unconfirmed"?: a level — a [SECURITY] tag of this scanner is written at it with « (a scanner match, not confirmed)»
+(a pattern match, `approaches/process/security.md#unconfirmed`)}]}. An exit outside `ok` — «not run» with the last
+stderr line. A parser's row — {file, line, rule, what, key?: the finding's key (default `rule`),
+label?: the text before `what` (default: a finding — `rule`, a candidate — none; '' — none), refs?: [tag map keys tried before the rule, as CWE ids],
+extra?: {fields added to the finding}}, or {note}. Parsers: `hadolint` (`--format json`: a list of {file, line, code,
+message}), `checkov` (`--output json`: one report or a list, `results.failed_checks` with {check_id, check_name, file_path,
 file_line_range}), `gosec` (`-fmt=json`, never `-quiet`: `Issues` with {rule_id, details, file, line — `12` or
 `12-14`}; `Golang errors` — a note «partial»), `jscpd` (`jscpd-report.json`: `duplicates` with {lines, firstFile, secondFile: {name, start,
 end}}), `phpstan` (`--error-format=json`: `files` → {path: {messages: [{message, line, identifier}]}}; `errors` — a note
+«partial»), `trivy` (`--format json`: `Results` → `Vulnerabilities` — rule the advisory, ref `vulnerability`, of a Go module
+(`Type` gomod/gobinary, target go.mod/go.sum) `vulnerability-go`, key `<package> <advisory>`, `db` — the date of the database
+next to the `offline` cache; `Misconfigurations` with `Status` FAIL — rule the check id, `AVD-KSV-0017` read as
+`KSV017`), `semgrep` (`--json`: `results` — rule the check id, refs its CWE ids), `go-mod-tidy` (`go mod tidy -diff`: a
+`require` line of go.mod the diff removes and adds nowhere, not `// indirect` — rule `unused`), `composer-unused`
+(a module's wrapper script prints its JSON: `unused-packages` — rule `unused` at the line of `lines`), `knip`
+(a module's wrapper script prints knip's JSON: `issues` → `dependencies`, `devDependencies` — rule `unused`; `failed` — a note
 «partial»). A new format —
 a parser here and a case in the proof `maintain/tools/check/lint-proof/scan.py`. Tests: `DF_SCAN_OUTPUT_<NAME>` — a
-file with the scanner's output instead of running it (the tool, permission and network checks skipped).
+file with the scanner's output instead of running it (`-` of the name → `_`; the tool, permission and network checks skipped; `keys` checked).
 """
 from __future__ import annotations
 
@@ -43,6 +71,7 @@ import argparse
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -52,13 +81,18 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "findings"))
 sys.path.insert(0, str(DF / "tools" / "modules"))
+sys.path.insert(0, str(DF / "tools" / "guard"))
 from findings import make, write  # noqa: E402
+from leaks import redact  # noqa: E402
 
 SKIP = {"node_modules", "vendor", ".git", ".jdi"}
+PER_DIR_SKIP = {"testdata"}  # fixtures of tests (Go ignores them): a `per_dir` scanner does not run there
 TIMEOUT = 600
 WHAT = 240
 NO_RUN = "not run: running the repository's code not allowed"
-NO_NET = "not run: no network permission"
+NO_NET = "no network permission"
+NO_RESULT = "not run: no scan result in its output"
+UNCONFIRMED = " (a scanner match, not confirmed)"
 
 
 def scanners(only: str) -> list[tuple[str, dict]]:
@@ -101,12 +135,12 @@ def match(path: str, glob: str) -> bool:
     return fnmatch.fnmatch(path, glob)
 
 
-def parse_hadolint(out: str) -> list[dict]:
+def parse_hadolint(out: str, s: dict | None = None) -> list[dict]:
     return [{"file": x.get("file", ""), "line": int(x.get("line") or 0), "rule": x.get("code", ""),
              "what": x.get("message", "")} for x in json.loads(out or "[]")]
 
 
-def parse_checkov(out: str) -> list[dict]:
+def parse_checkov(out: str, s: dict | None = None) -> list[dict]:
     data = json.loads(out or "[]")
     rows = []
     for rep in data if isinstance(data, list) else [data]:
@@ -117,7 +151,7 @@ def parse_checkov(out: str) -> list[dict]:
     return rows
 
 
-def parse_gosec(out: str) -> list[dict]:
+def parse_gosec(out: str, s: dict | None = None) -> list[dict]:
     data = json.loads(out or "{}")
     rows = [{"file": x.get("file", ""), "line": int(str(x.get("line") or "0").split("-")[0] or 0),
              "rule": x.get("rule_id", ""), "what": x.get("details", "")} for x in data.get("Issues") or []]
@@ -127,7 +161,7 @@ def parse_gosec(out: str) -> list[dict]:
     return rows
 
 
-def parse_jscpd(out: str) -> list[dict]:
+def parse_jscpd(out: str, s: dict | None = None) -> list[dict]:
     rows = []
     for d in json.loads(out or "{}").get("duplicates") or []:
         a, b = d.get("firstFile") or {}, d.get("secondFile") or {}
@@ -139,7 +173,7 @@ def parse_jscpd(out: str) -> list[dict]:
     return rows
 
 
-def parse_phpstan(out: str) -> list[dict]:
+def parse_phpstan(out: str, s: dict | None = None) -> list[dict]:
     data, rows = json.loads(out or "{}"), []
     for f, v in (data.get("files") or {}).items():
         rows += [{"file": f, "line": int(m.get("line") or 0), "rule": m.get("identifier") or "phpstan",
@@ -149,17 +183,166 @@ def parse_phpstan(out: str) -> list[dict]:
     return rows
 
 
+def cache_files(s: dict) -> list[Path]:
+    """The `offline` cache files of a scanner: `~` and `$VAR` expanded, a path with an unset variable skipped."""
+    out = []
+    for x in (s.get("offline") or {}).get("cache") or []:
+        x = os.path.expanduser(os.path.expandvars(x))
+        if "$" not in x:
+            out.append(Path(x))
+    return out
+
+
+def trivy_db_date(s: dict | None) -> str:
+    """The date of trivy's vulnerability database (`metadata.json` `UpdatedAt` beside a cache file, YYYY-MM-DD); '' —
+    unknown."""
+    for f in cache_files(s or {}):
+        try:
+            return str(json.loads((f.parent / "metadata.json").read_text(encoding="utf-8")).get("UpdatedAt", ""))[:10]
+        except (OSError, ValueError, AttributeError):
+            continue
+    return ""
+
+
+def check_id(m: dict) -> str:
+    """`KSV017` of a trivy check (`ID` `KSV017` or `AVDID` `AVD-KSV-0017`)."""
+    for raw in (m.get("ID"), m.get("AVDID")):
+        mm = re.fullmatch(r"(?:AVD-)?([A-Z]+)-?0*(\d+)", str(raw or ""))
+        if mm:
+            return f"{mm.group(1)}{int(mm.group(2)):03d}"
+    return str(m.get("ID") or m.get("AVDID") or "")
+
+
+GO_TYPES, GO_FILES = ("gomod", "gobinary"), ("go.mod", "go.sum")  # trivy's Go module results
+
+
+def parse_trivy(out: str, s: dict | None = None) -> list[dict]:
+    data, rows = json.loads(out or "{}"), []
+    db = trivy_db_date(s)  # the database date — next to each advisory (the report: «trivy, база от …»)
+    for res in data.get("Results") or []:
+        if not isinstance(res, dict):
+            continue
+        target = str(res.get("Target") or "")
+        go = str(res.get("Type", "")) in GO_TYPES or target.rsplit("/", 1)[-1] in GO_FILES
+        for v in res.get("Vulnerabilities") or []:
+            what = (f"{v.get('PkgName', '?')} {v.get('InstalledVersion', '')}: {v.get('VulnerabilityID', '?')} "
+                    f"({v.get('Severity', '?')}) {v.get('Title', '')}"
+                    + (f"; fixed in {v['FixedVersion']}" if v.get("FixedVersion") else ""))
+            rows.append({"file": target, "line": 0, "rule": str(v.get("VulnerabilityID", "")),
+                         "refs": ["vulnerability-go" if go else "vulnerability"],
+                         "key": f"{v.get('PkgName', '')} {v.get('VulnerabilityID', '')}", "label": "", "what": what,
+                         "extra": {"db": db} if db else {}})
+        for m in res.get("Misconfigurations") or []:
+            if not isinstance(m, dict) or m.get("Status", "FAIL") != "FAIL":
+                continue
+            rows.append({"file": target, "line": int(((m.get("CauseMetadata") or {}).get("StartLine")) or 0),
+                         "rule": check_id(m), "what": f"{m.get('Title', '')} — {m.get('Message', '')}"})
+    return rows
+
+
+def parse_semgrep(out: str, s: dict | None = None) -> list[dict]:
+    rows = []
+    for r in json.loads(out or "{}").get("results") or []:
+        if not isinstance(r, dict):
+            continue
+        rule = str(r.get("check_id") or "")
+        extra = r.get("extra") if isinstance(r.get("extra"), dict) else {}
+        meta = extra.get("metadata") if isinstance(extra.get("metadata"), dict) else {}
+        cwe = meta.get("cwe") if isinstance(meta.get("cwe"), list) else [meta.get("cwe") or ""]
+        rows.append({"file": str(r.get("path") or ""), "line": int((r.get("start") or {}).get("line") or 0), "rule": rule,
+                     "label": rule.rsplit(".", 1)[-1], "refs": re.findall(r"CWE-\d+", " ".join(map(str, cwe))),
+                     "what": str(extra.get("message", ""))})  # `extra.lines` — the matched code: never copied
+    return rows
+
+
+REQUIRE = re.compile(r"^(?:require\s+)?([^\s()]+)\s+(v\S+)(\s*//.*)?$")
+
+
+def parse_go_mod_tidy(out: str, s: dict | None = None) -> list[dict]:
+    """`go mod tidy -diff`: a go.mod `require` line removed and added nowhere (a version change, a move to `// indirect`
+    — still needed), not `// indirect` — `unused` at its old line."""
+    removed, added, file, line = {}, set(), "", 0
+    for x in (out or "").splitlines():
+        if x.startswith("--- ") or x.startswith("+++ "):
+            name = x[4:].split("\t")[0].strip()
+            file = name if name != "/dev/null" and x.startswith("--- ") else file
+            continue
+        hunk = re.match(r"^@@ -(\d+)", x)
+        if hunk:
+            line = int(hunk.group(1))
+            continue
+        if not file.endswith("go.mod"):
+            continue
+        m = REQUIRE.match(x[1:].strip()) if x[:1] in "+-" else None
+        if x.startswith("-"):
+            if m and "indirect" not in (m.group(3) or ""):
+                removed.setdefault(m.group(1), (line, m.group(2)))
+            line += 1
+        elif x.startswith("+"):
+            if m:
+                added.add(m.group(1))
+        else:
+            line += 1
+    return [{"file": "go.mod", "line": ln, "rule": "unused", "key": mod,
+             "what": f"{mod} {ver} — no package of the module imports it: `go mod tidy` removes it"}
+            for mod, (ln, ver) in removed.items() if mod not in added]
+
+
+def parse_composer_unused(out: str, s: dict | None = None) -> list[dict]:
+    """composer-unused JSON (a module's wrapper script): `unused-packages` — `unused` at the package's line of composer.json;
+    used, ignored, zombie exclusions — not findings."""
+    data = json.loads(out or "{}")
+    at = data.get("lines") or {}
+    return [{"file": "composer.json", "line": int(at.get(n) or 0), "rule": "unused", "key": str(n),
+             "what": f"{n} — no PHP file of the project uses its symbols: composer-unused"}
+            for n in data.get("unused-packages") or []]
+
+
+def parse_knip(out: str, s: dict | None = None) -> list[dict]:
+    """knip JSON (a module's wrapper script): `issues` → `dependencies`, `devDependencies` — `unused` at the package's
+    line of its package.json; `failed` — a note «partial»."""
+    data, rows = json.loads(out or "{}"), []
+    for row in data.get("issues") or []:
+        for kind in ("dependencies", "devDependencies"):
+            rows += [{"file": str(row.get("file", "")), "line": int(x.get("line") or 0), "rule": "unused",
+                      "key": str(x.get("name", "")), "what": f"{x.get('name', '?')} ({kind}) — no file of the project "
+                      "imports it: knip"} for x in row.get(kind) or [] if isinstance(x, dict)]
+    if data.get("failed"):
+        rows.append({"note": f"partial: {len(data['failed'])} workspaces not analysed: {str(data['failed'][0])[:120]}"})
+    return rows
+
+
 PARSE = {"hadolint": parse_hadolint, "checkov": parse_checkov, "gosec": parse_gosec, "jscpd": parse_jscpd,
-         "phpstan": parse_phpstan}
+         "phpstan": parse_phpstan, "trivy": parse_trivy, "semgrep": parse_semgrep, "go-mod-tidy": parse_go_mod_tidy,
+         "composer-unused": parse_composer_unused, "knip": parse_knip}
+
+
+def parsed(s: dict, text: str) -> tuple[list[dict] | None, str]:
+    """The parser's rows; an output without the scanner's `keys` — None and the reason."""
+    if s.get("keys"):
+        try:
+            data = json.loads(text) if text.strip() else None
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not any(k in data for k in s["keys"]):
+            return None, NO_RESULT
+    return PARSE[s["format"]](text, s), ""
+
+
+def last_line(text: str) -> str:
+    return redact(" ".join(((text or "").strip().splitlines() or [""])[-1].split()))[0][:160]
 
 
 def folders(s: dict, root: Path, files: list[str]) -> dict[str, list[str]]:
-    """{folder from the root ('' — the root): its files}: one run for a scanner without `per_dir`."""
+    """{folder from the root ('' — the root): its files}: one run for a scanner without `per_dir`; with it — files
+    under PER_DIR_SKIP folders left out."""
     per = s.get("per_dir")
     if not per:
         return {"": files}
     out: dict[str, list[str]] = {}
     for f in files:
+        if PER_DIR_SKIP & set(f.split("/")[:-1]):  # a test fixture module: not a project of the repository
+            continue
         d = f.rsplit("/", 1)[0] if "/" in f else ""
         if isinstance(per, str):  # the nearest folder up holding the marker file
             while d and not (root / d / per).is_file():
@@ -172,45 +355,72 @@ def folders(s: dict, root: Path, files: list[str]) -> dict[str, list[str]]:
 
 def run_one(root: Path, s: dict, files: list[str], base: str = "", allow_run: bool = False,
             network: bool = False, host_keys: bool = False) -> tuple[list[dict] | None, str]:
-    fake = os.environ.get(f"DF_SCAN_OUTPUT_{s['name'].upper()}")
+    fake = os.environ.get(f"DF_SCAN_OUTPUT_{s['name'].upper().replace('-', '_')}")
     if fake is not None:
-        return PARSE[s["format"]](Path(fake).read_text(encoding="utf-8")), ""
+        return parsed(s, Path(fake).read_text(encoding="utf-8"))
     if s.get("runs_code") and not allow_run:
         return None, NO_RUN
-    if s.get("network") and not network:
-        return None, NO_NET
     if not shutil.which(s["tool"]):
         return None, f"not run: {s['tool']} not installed"
+    extra: list[str] = []
+    if s.get("network") and not network:
+        if not s.get("offline") or not any(f.is_file() for f in cache_files(s)):
+            return None, f"not run: {s.get('no_network') or NO_NET}"
+        extra = list(s["offline"].get("args") or [])
     rows: list[dict] = []
-    for d, mine in folders(s, root, files).items():
-        cwd = root / d if d else root
-        with tempfile.TemporaryDirectory(prefix="jdi-scan-") as out:
-            cmd = []
-            for a in s.get("cmd_base") if base and s.get("cmd_base") else s["cmd"]:
-                cmd += mine if a == "{files}" else [a.replace("{dir}", str(cwd)).replace("{out}", out)
-                                                    .replace("{DF}", str(DF))]
-            cmd += s.get("host_args") or [] if host_keys else []
-            try:
-                p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=s.get("timeout", TIMEOUT),
-                                   check=False, env={**os.environ, **(s.get("env") or {})})
-            except subprocess.TimeoutExpired:
-                return None, f"not run: {s['name']} — over {s.get('timeout', TIMEOUT)} s"
-            if p.returncode not in s.get("ok", [0, 1]):
-                return None, f"not run: {s['name']} — exit {p.returncode}: {(p.stderr.strip().splitlines() or [''])[0][:160]}"
-            try:
-                text = (Path(out) / s["result"]).read_text(encoding="utf-8") if s.get("result") else p.stdout
-            except OSError:
-                text = ""  # no report file — nothing found
-            try:
-                got = PARSE[s["format"]](text)
-            except (ValueError, AttributeError, TypeError) as e:
-                return None, f"not run: {s['name']} — output not parsed: {str(e)[:120]}"
-        for r in got:
-            for x in (r, r.get("other")):
-                if x and x.get("file") and d:
-                    x["file"] = os.path.normpath(os.path.join(cwd, x["file"]))  # relative to the run's folder
+    failed: list[tuple[str, str]] = []  # (folder, the reason) of a per-folder run that did not run
+    dirs = folders(s, root, files)
+    for d, mine in dirs.items():
+        got, why = run_dir(root, s, d, mine, base, extra, host_keys)
+        if got is None:
+            failed.append((d or ".", why.removeprefix("not run: ")))
+            continue
         rows += got
+    if dirs and len(failed) == len(dirs):  # nothing ran: not 0 findings
+        return None, (f"not run: {failed[0][1]}" if len(dirs) == 1
+                      else f"not run: {len(failed)} folders failed — {failed[0][0]}: {failed[0][1]}")
+    rows += [{"note": f"partial: {d}: {why}"} for d, why in failed]
     return rows, ""
+
+
+def run_dir(root: Path, s: dict, d: str, mine: list[str], base: str, extra: list[str],
+            host_keys: bool) -> tuple[list[dict] | None, str]:
+    """One run of a scanner in the folder `d` from the root ('' — the root): (rows with paths from the root, or None and
+    the «not run» reason)."""
+    target = root / d if d else root
+    rows: list[dict] = [{"note": n} for f, n in (s.get("notice") or {}).items() if (target / f).is_file()]
+    with tempfile.TemporaryDirectory(prefix="jdi-scan-") as out:
+        cwd = Path(out) if s.get("outside") else target
+        cmd = []
+        for a in s.get("cmd_base") if base and s.get("cmd_base") else s["cmd"]:
+            cmd += ([str(target / f) for f in mine] if s.get("outside") else mine) if a == "{files}" else [
+                a.replace("{dir}", str(target)).replace("{out}", out).replace("{DF}", str(DF))]
+        cmd += extra + (s.get("host_args") or [] if host_keys else [])
+        try:
+            p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=s.get("timeout", TIMEOUT),
+                               check=False, env={**os.environ, **(s.get("env") or {})})
+        except subprocess.TimeoutExpired:
+            return None, f"not run: {s['name']} — over {s.get('timeout', TIMEOUT)} s"
+        if p.returncode not in s.get("ok", [0, 1]) or (p.returncode in s.get("fail_if_empty", [])
+                                                       and not p.stdout.strip()):
+            last = last_line(p.stderr)
+            return None, f"not run: {s['name']} — exit {p.returncode}" + (f": {last}" if last else "")
+        try:
+            text = (Path(out) / s["result"]).read_text(encoding="utf-8") if s.get("result") else p.stdout
+        except OSError:
+            text = ""  # no report file — nothing found
+        try:
+            got, why = parsed(s, text)
+        except (ValueError, AttributeError, TypeError) as e:
+            return None, f"not run: {s['name']} — output not parsed: {redact(str(e))[0][:120]}"
+        if got is None:
+            last = last_line(p.stderr)
+            return None, why + (f" ({last})" if last else "")
+    for r in got:
+        for x in (r, r.get("other")):
+            if x and x.get("file") and d:
+                x["file"] = os.path.normpath(os.path.join(target, x["file"]))  # relative to the run's folder
+    return rows + got, ""
 
 
 def rel(root: Path, f: str) -> str:
@@ -241,8 +451,31 @@ def pair(r: dict, s: dict, keep: set, base: str, cross: bool, domain: list[str])
             return None
         if a["file"] not in keep:
             a, b = b, a
-    what = f"{r['what']} duplicated with {b['file']}:{b['line']}-{b['end']} (here {a['line']}-{a['end']})"
-    return {"file": a["file"], "line": a["line"], "rule": r["rule"], "what": what + (f" — {s['hint']}" if s.get("hint") else "")}
+    what = f"{text(r['what'])} duplicated with {b['file']}:{b['line']}-{b['end']} (here {a['line']}-{a['end']})"
+    return {"file": a["file"], "line": a["line"], "rule": r["rule"], "what": what + hint_of(s, [r["rule"]])}
+
+
+def hint_of(s: dict, keys: list[str]) -> str:
+    """The scanner's `hint` for a candidate: a text — « — text» for every one, {key: text} — «; text» for a candidate
+    whose refs or rule is that key."""
+    h = s.get("hint")
+    if isinstance(h, dict):
+        return next((f"; {h[k]}" for k in keys if h.get(k)), "")
+    return f" — {h}" if h else ""
+
+
+def text(x) -> str:
+    """A scanner's text for people: one line, secret values masked, bounded."""
+    return redact(" ".join(str(x or "").split()))[0][:WHAT]
+
+
+def tag_of(s: dict, r: dict) -> str | None:
+    """The catalog tag of a row: its `refs`, then the rule, then a glob key (`*`) of the scanner's `tags`."""
+    tags = s.get("tags") or {}
+    for k in [*(r.get("refs") or []), r["rule"]]:
+        if tags.get(k):
+            return tags[k]
+    return next((t for k, t in tags.items() if "*" in k and fnmatch.fnmatchcase(r["rule"], k)), None)
 
 
 def scan(root: Path, only: str, base: str, allow_run: bool = False, network: bool = False,
@@ -257,6 +490,8 @@ def scan(root: Path, only: str, base: str, allow_run: bool = False, network: boo
         if cross and not s.get("cross"):
             continue
         mine = [f for f in files if any(match(f, g) for g in s.get("files") or [])]
+        if not mine and s.get("always") and not base and not cross:
+            mine = files  # a scanner of the whole root: its `files` gate only a run with a base
         if not mine:
             continue
         rows, why = run_one(root, s, mine, base, allow_run, network, host_keys)
@@ -266,7 +501,7 @@ def scan(root: Path, only: str, base: str, allow_run: bool = False, network: boo
         keep = set(mine)
         for r in rows:
             if "note" in r:
-                notes.append(f"{s['name']}: {r['note']}")
+                notes.append(f"{s['name']}: {text(r['note'])}")
                 continue
             r["file"] = rel(root, r["file"])
             if r.get("other"):
@@ -280,13 +515,18 @@ def scan(root: Path, only: str, base: str, allow_run: bool = False, network: boo
             f = r["file"]
             if base and f not in keep:
                 continue
-            tag, what = s.get("tags", {}).get(r["rule"]), " ".join(str(r["what"]).split())[:WHAT]
+            tag, what = tag_of(s, r), text(r["what"])
+            label = r.get("label", r["rule"] if tag in levels else "")  # a candidate names its rule in its own field
+            what = f"{label}: {what}" if label else what
             if tag in levels:
-                found.append(make(tag, levels[tag], f"scanner:{s['name']}", f"{r['rule']}: {what}", file=f, line=r["line"],
-                                  key=r["rule"], project=root))
+                level = levels[tag]
+                if level == "[SECURITY]" and s.get("unconfirmed"):
+                    level, what = s["unconfirmed"], what + UNCONFIRMED
+                found.append({**make(tag, level, f"scanner:{s['name']}", what, file=f, line=r["line"],
+                                     key=r.get("key") or r["rule"], project=root), **(r.get("extra") or {})})
             else:
                 hints.append({"hint": True, "file": f, "line": r["line"], "source": f"scanner:{s['name']}",
-                              "rule": r["rule"], "what": what + (f" — {s['hint']}" if s.get("hint") else "")})
+                              "rule": r["rule"], "what": what + hint_of(s, [*(r.get("refs") or []), r["rule"]])})
     return found, hints, notes
 
 

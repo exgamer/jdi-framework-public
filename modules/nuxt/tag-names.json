@@ -1,0 +1,18 @@
+{
+  "about": "Report names of this module's own tags (`tools/findings/tag-names.json`, «about»): 2–5 words, what is wrong.",
+  "ru": {
+    "nuxt-page-not-thin": "Страница маршрута с логикой",
+    "nuxt-component-unresolved": "Компонент не находится",
+    "nuxt-auto-import-duplicated": "Лишний импорт автоимпорта",
+    "nuxt-client-check-legacy": "Устаревшая проверка клиента",
+    "nuxt-context-after-await": "Контекст Nuxt после await",
+    "async-data-key-incomplete": "Неполный ключ загрузки данных",
+    "async-data-for-action": "Загрузка данных в обработчике",
+    "runtime-config-baked": "Конфиг зашит при сборке",
+    "nuxt-error-flow": "Ошибка или отказ не по правилу",
+    "nuxt-plugin-mode": "Плагин не в своей среде",
+    "nuxt-config-form": "Настройка Nuxt без причины",
+    "nuxt-deploy-image": "Образ развёртывания не минимален",
+    "bff-open-proxy": "Серверный маршрут — открытый прокси"
+  }
+}

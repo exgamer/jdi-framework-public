@@ -1,0 +1,30 @@
+{
+ "about": "External scanners of a PHP project, run by `tools/scan/scan.py` in an audit on the whole repository. composer-unused — unused dependencies: per folder with `composer.json`, `lint/composer_unused_scan.py` in Docker (the image — `container/php-tools.Dockerfile`, `container/php_tools.py` as Larastan: `composer install` without the repository's scripts and plugins — no repository code runs; the host's composer and its SSH keys — only with `--host-keys`, the user's «yes» for that repository), a pinned tool copy in the user cache folder read-only, the analysis without network; static — the PHP files are parsed, not run (the repository's `composer-unused.php` is not read: it is PHP). The install downloads — only with the network permission (`--network`). An unused package — `dependency-unused`; a step failed — «not run» with the cause, not 0 findings. Docker — `tools` of `module.json`.",
+ "scanners": [
+  {
+   "name": "composer-unused",
+   "tool": "docker",
+   "files": [
+    "*/composer.json"
+   ],
+   "per_dir": "composer.json",
+   "network": true,
+   "cmd": [
+    "python3",
+    "{DF}/modules/php/lint/composer_unused_scan.py",
+    "{dir}"
+   ],
+   "ok": [
+    0
+   ],
+   "format": "composer-unused",
+   "timeout": 1800,
+   "tags": {
+    "unused": "dependency-unused"
+   },
+   "host_args": [
+    "--host-composer"
+   ]
+  }
+ ]
+}

@@ -42,6 +42,10 @@ python3 tools/lint/lint.py php <project> --sub <subproject> [--container <name>]
 
 `python3 tools/lint/lint.py playwright <UI tests root> [--base <rev>]` — engine `lint/engine.py` of module `playwright` (slot `test.ui`): Python AST, standard library only, nothing to install; rules — its `lint/RULES.md`.
 
+## Vue (Vue and Nuxt apps)
+
+`python3 tools/lint/lint.py vue <project> [--base <rev>]` — engine `lint/engine.py` of module `vue`, profile `nuxt` for a Nuxt project: host checks (standard library), the chain's line rules (frontend), then eslint-plugin-vue rules through the project's own `node_modules/.bin/eslint` — the framework's options by `--rule` over the project config, only these rules counted. No installed eslint or a config that does not load — «eslint: not run», those rows go to the agent. Rules — `lint/RULES.md` of modules `vue` and `nuxt`.
+
 ## Line rules
 
 `tools/lint/greps.py` (grep on the host, no analyzer), after the stack analyzers: rows — `lint/greps.json` of every module in the run chain (format — the script docstring); a finding fails the run, a «candidate — verify» line (`candidate: true`: enum copies, format copies, array index…) does not — the reviewer decides it by the rule in slot `review.checks`. With `--base` — changed and new files; summary `greps: files: N; findings: M; candidates: K`. Proof — `lint-proof/greps.py`.

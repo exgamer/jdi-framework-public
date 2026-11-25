@@ -6,12 +6,13 @@ a second run of the day — the next `-N`); the repositories are the audit's own
 written into the user's repositories. Phases are marked in `state.json` (done, or skipped with a reason) — never guessed
 from files.
 
-  audit.py pin <ws> [--key KEY] [--allow-local] [--only DIM,DIM] [--lang ru|en]
+  audit.py pin <ws> [--key KEY] [--allow-local] [--only DIM,DIM] [--lang ru|en] [--ref ID=BRANCH …]
       — the checked state (`core/principles.md#checked-state`): each repository of `system.yaml` cloned or fetched fresh
         (its `local` — a local copy: cloned with `--reference-if-able … --dissociate`, the refs from the server),
         checked out detached at its `ref` with no repository program (hooks, fsmonitor, filter drivers named by its
         `.gitattributes` — emptied, `approaches/process/security.md#local-tools`); writes `state.json` (id, repo, ref,
-        commit, dirty) and `brief.md` — the agents' project root (the workspace), the rules for every agent
+        commit, dirty; `--ref` — this run's branch of a repository, kept in `state.json` `refs`, the manifest unchanged),
+        the agents' report folders `<run>/<id>/`, and `brief.md` — the agents' project root (the workspace), the rules for every agent
         (COMMON_BRIEF: the findings table, the report's language, reading only the workspace), each clone's lines —
         design, the patterns its code calls for (`features`), the delivery pass of its deploy and CI files
         (`delivery_files`) — and its slot table
@@ -27,30 +28,29 @@ from files.
         (`tools/guard/untrusted.py`: `lint.py`, `selfcheck.py` do not run it on this machine)
       — then the scanners' programs (`write_tools`, also `audit.py tools`)
   audit.py tools <ws> [--key KEY] [--declined NAME,NAME]
-      — the programs `scan` runs for these clones (`scan_tools`: trivy, semgrep, each clone's slot `deps.audit` and
+      — the programs `scan` runs for these clones (`scan_tools`: each clone's slot `deps.audit` and
         `deps.outdated` program, the modules' scanners of the slot `scanners` whose files the clone has)
         with their state and install command for this OS (the `tools` entries of the manifests, `core/tools.json`) and
-        the downloads they need → `scan/tools.json` ({os, tools, declined}); prints the missing ones; `--declined` —
+        the downloads they need (a scanner's `downloads`) → `scan/tools.json` ({os, tools, declined}); prints the missing ones; `--declined` —
         the ones the user chose not to install (kept for the run; `''` — none): `scan` writes their «not run» as
         «not installed — the user's refusal»; a name not among the tools — exit 2; a closed run (report done) — the
         list printed, its file kept, `--declined` — exit 2
   audit.py scan <ws> [--key KEY] [--scanners-network] [--run ID …] [--host-keys ID …]
       — scanners before the agents: `tools/guard/leaks.py --history --rev <pinned commit>`, `tools/deps/audit.py`
-        (with trivy's: each vulnerable package — dev or shipped and the chain by the lock file, `tools/deps/origin.py`),
-        `tools/deps/outdated.py --json` (folded `dependency-outdated`), `tools/deps/eol.py --json` (`outdated-runtime`,
-        slot `deps.eol`), `tools/scan/scan.py --json` (the modules' scanners, slot `scanners`: hadolint, checkov, gosec,
-        jscpd; Larastan runs the repository's code — only for a repository of `--run`, the user's «yes» to run its code
-        here, and with `--scanners-network`; `--host-keys` — the user's «yes» to install its dependencies by this
-        machine's composer and keys, private git packages), `tools/deps/licenses.py --json` (`dependency-license-copyleft`, slot
-        `deps.licenses`), once over all clones `scan.py --cross` (code duplicated between repositories →
-        `scan/cross-hints.jsonl` for the Phase 7 agents),
-        `modules/audit/hotspots.py --rev <pinned commit> --json` (`code-hotspot`, `single-owner-module`), and when installed trivy and
-        semgrep (`scanners.py`; their downloads — trivy's vulnerability database, semgrep's rules — only with
-        `--scanners-network`, the permission of the first question after pin; without it trivy — offline on a cached
-        database, semgrep — not run) per clone → `scan/findings.jsonl` (file `<id>/<path>`, id re-keyed by
-        the repository); a trivy or semgrep result with no catalog tag in `scanner-tags.json`, a module scanner's rule
+        (with trivy's rows of `scan.py`: each vulnerable package — dev or shipped and the chain by the lock file,
+        `tools/deps/origin.py`), `tools/deps/outdated.py --json` (folded `dependency-outdated`), `tools/deps/eol.py --json`
+        (`outdated-runtime`, slot `deps.eol`), `tools/scan/scan.py --json` (the modules' scanners, slot `scanners`:
+        hadolint, checkov, gosec, go-mod-tidy, composer-unused, jscpd, trivy, semgrep, knip; their downloads — trivy's vulnerability database,
+        semgrep's rules, the dependencies composer-unused and knip install — only with `--scanners-network` → `scan.py --network`, the permission of the first question
+        after pin; without it trivy — offline on a cached database, semgrep — not run; Larastan and knip run the
+        repository's code — only for a repository of `--run`, the user's «yes» to run its code here, and with `--scanners-network`;
+        `--host-keys` — the user's «yes» to install its dependencies by this machine's composer and keys, private git
+        packages), `tools/deps/licenses.py --json` (`dependency-license-copyleft`, slot `deps.licenses`), once over all
+        clones `scan.py --cross` (code duplicated between repositories → `scan/cross-hints.jsonl` for the Phase 7
+        agents), `modules/audit/hotspots.py --rev <pinned commit> --json` (`code-hotspot`, `single-owner-module`) per
+        clone → `scan/findings.jsonl` (file `<id>/<path>`, id re-keyed by the repository); a module scanner's rule
         with no tag in its `scanners.json`, abandoned code of the history → `scan/hints.jsonl` (for the Phase 6 briefs,
-        not findings); «not run» → `scan/not-run.txt`
+        not findings); «not run» → `scan/not-run.txt`, the tools not run by component → `scan/not-run.json` (`not_run_of`, the delta's scope)
   audit.py map <ws> [--key KEY]
       — each clone's project map; repositories with a map → `tools/map/system.py build` (targets — `links` of the
         manifest) → `map/`; C4 → `c4/c1.md`, `c4/c2.md`, `c4/c3-<id>.md`, `c4/deployment-<id>.md` (every clone is tried;
@@ -62,6 +62,7 @@ from files.
         `untrusted_code` of `<ws>/.jdi/settings.json` (`tools/guard/untrusted.py`), `lint.py`, `selfcheck.py` and
         Phase 8 `jdi-qa` may run them; an unknown id — exit 2
   audit.py coverage <ws> [--key KEY] [--run ID …] [--docker ID …] [--host-keys ID …] [--elsewhere ID=ENV …]
+                   [--timeout S]
       — Phase 8, on this machine: slot `test.coverage` (the framework modules of the clone by detection plus the role's
         direction and the organization, as `brief.md`; none of the repository's own modules) in each clone named by
         `--run` — the repositories the user let run code here in Phase 4 (their clones leave `untrusted_code`);
@@ -71,10 +72,12 @@ from files.
         `--run` of a repository whose modules have only that slot — the same; `--host-keys` — with `--docker` or `--run`,
         the user's «yes» to fetch its dependencies by this machine's tools (private packages); `--elsewhere` — allowed only in another
         environment («coverage not measured: running allowed only in ENV»); the rest — «not run» with the reason → `coverage.json` ({id: {status, percent | reason}}); the
-        report shows it in the component table and «Not checked», the scores do not use it
+        report shows it in the component table and «Not checked», the scores do not use it; each command — up to
+        `--timeout` seconds (900), over it — «not run: over N s — the tests did not finish (slow tests or one waiting on a
+        service: the container has no network)»; stderr — a line per repository when it starts and when it ends
   audit.py mark <ws> PHASE [--skipped REASON | --note TEXT] [--key KEY]
       — an agent phase done (`--note` — e.g. the dimensions cut by `--only`) or skipped (nothing to do, cut) — PHASES
-  audit.py merge <ws> [--key KEY]
+  audit.py merge <ws> [--key KEY] [--level ID=catalog|TAG …]
       — all findings of the run in one schema: `scan/`, `map/`, `cross/` (`findings.jsonl`; a row without `id` gets it,
         `tools/findings`) and the finding tables of the components' reports `<id>/review.md`, `<id>/security.md`,
         `<id>/design.md` (its rows — `dimension: design`), the finding tables of the Phase 7 reports `cross/<group>.md`
@@ -85,19 +88,25 @@ from files.
         section, the file into `<id>/<path>`, an optional column «Fix» — `fix`; a finding row not read — a WARNING line); a `cross/` row keeps its `fix` and `invariant`; the
         commit from `state.json`; duplicates dropped — by id, and one problem from two sources: the same tag and file
         on the same line or a line unknown on one side (the first row stays, its missing line, `fix`, confirmation taken);
-        an agent's level off its tag's catalog row — the catalog's, a WARNING line names it; the workspace exceptions applied (`<ws>/.jdi/suppressions.json`)
+        an agent's level one step off its tag's catalog row — the catalog's, a WARNING line names it; two steps or more —
+        kept, a QUESTION line (a wrong tag or a wrong level: the coordinator retags the source row or answers `--level
+        <id>=catalog|<tag>`, kept in `state.json` `levels`); rows under a heading with no level — a WARNING per heading
+        (no silent drop); the workspace exceptions applied (`<ws>/.jdi/suppressions.json`)
         → `findings.jsonl` (a `cross/` row — `cross: true`; a Russian run's agent row mostly in Latin letters — a
         WARNING with file:line); the Phase 7 scenarios `cross/scenarios/*.json` → `c4/dynamic-<name>.md` (`c4.py
         dynamic`: a step without an edge of the map — «not confirmed by the map», named in the output); with
         `cross/context.json` — C1 and C2 drawn again with its actors, external systems and link verdicts
   audit.py delta <ws> [--key KEY] [--prev KEY]
-      — against the previous run with `findings.jsonl`: new / fixed / open by id, repositories whose commit moved →
-        `delta.json`; no previous run — the phase is done with «first run»
-  audit.py tasks <ws> [--key KEY]
+      — against the previous run with `findings.jsonl` (`findings.delta`): new / fixed / open by id, else by the tag,
+        the file name and a similar text (`moved` — the file or line changed), `relevel` — open with another level (the
+        method changed it), `scope` — gone because its tool did not run again or a dependency folder (not fixes),
+        `repos_moved` — repositories whose commit changed → `delta.json`; no previous run — done with «first run»
+  audit.py tasks <ws> [--key KEY] [--set T<n>|KEY FIELD=VALUE … [--set …]]
       — a draft task list from the open findings of `findings.jsonl`: one task per component and tag (its findings with
         `fix`), priority — by the highest level (`score.json` `priority`), order — [SECURITY], the links between services
         (the tags of `#between-services*`), then by level; sections by the component's role and stack (the manifest, else
-        the detection); effort S/M/L — `?` for the coordinator, kept from `tasks.json` on a rerun; owner — `CODEOWNERS`
+        the detection); effort S/M/L — by the rule (`effort_rule`: places and files of the task), the coordinator's —
+        `--set T<n> effort=… title=… join=… needs=…` (empty — dropped), kept from `tasks.json` on a rerun; owner — `CODEOWNERS`
         of the clone (CODEOWNERS locations, the last matching line, `owner_rules`), else the component; a draft
         per task — acceptance criteria and evidence `<id>@<commit>:<file>:<line>` per finding; quick fixes — `score.json`
         `quick_fix` (effort S and [ERROR] or higher, or bucket urgent); kept from `tasks.json` by the key — `effort`,
@@ -148,7 +157,8 @@ from files.
       — after the run: the run's clones `<ws>/repos/<id>` removed (`--keep` — all stay, `--keep ID …` — those); nothing
         outside `<ws>/repos/` is touched
   audit.py status <ws> [--key KEY]
-      — the phases of the run (done / skipped / not yet) and the next one
+      — the phases of the run (done / skipped / not yet) and the next one; a phase left and the framework copy behind
+        its clone (`stale_copy`: `VERSION` `source` against the clone's HEAD) — a WARNING to update first
 KEY — default: `pin` — a new run, the rest — the latest run. `pin --key` of the same run keeps the phase marks while every
 commit stays; a moved commit drops the marks of the later phases. Output — up to LIMIT lines per list; the rest in the files.
 Exit: 0; 1 — a manifest error, a repository not pinned, no run, a bad findings line; 2 — bad arguments (`report` — no PDF).
@@ -184,6 +194,21 @@ def masked(text: str) -> str:
     return redact(text)[0]
 
 
+HOME_PATH = re.compile(r"/(?:Users|home)/[^/\s]+/")
+STDERR_LINES = 3  # a tool's stderr in «not checked»: its last lines, not a dump; `scan.py` — a few per scanner
+
+
+def brief(text: str, ws: Path | None = None, limit: int = 200) -> str:
+    """A tool's message for «not checked»: masked, paths from the workspace root (`<ws>/` dropped, the framework —
+    `{DF}/`, another home path — `~/`), one line, up to `limit` characters."""
+    out = masked(" ".join(str(text).split()))
+    for base, to in ((ws, ""), (DF, "{DF}/")):
+        if base:
+            out = out.replace(f"{base}/", to).replace(str(base), to.rstrip("/") or ".")
+    out = HOME_PATH.sub("~/", out)
+    return out if len(out) <= limit else out[:limit - 1] + "…"
+
+
 def masked_obj(value):
     """Every string of a JSON value through `masked` (keys too), the structure kept."""
     if isinstance(value, str):
@@ -200,9 +225,6 @@ _spec.loader.exec_module(mf)
 _spec = importlib.util.spec_from_file_location("audit_score", Path(__file__).resolve().parent / "score.py")
 sc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sc)
-_spec = importlib.util.spec_from_file_location("audit_scanners", Path(__file__).resolve().parent / "scanners.py")
-scn = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(scn)
 
 LIMIT = 30
 TIMEOUT = 900
@@ -212,7 +234,7 @@ DIMENSIONS = ("security", "contracts", "quality", "tests", "performance", "desig
 SHOTS, SHOTS_PER_COMPONENT = "design", 6  # screenshots of slot `ui.look`: `<run>/design/<id>/*.png` (`look.py --out`)
 SECTIONS = (("security", "[SECURITY]"), ("безопасн", "[SECURITY]"), ("уязвим", "[SECURITY]"), ("error", "[ERROR]"),
             ("ошибк", "[ERROR]"), ("warning", "[WARNING]"), ("предупрежд", "[WARNING]"), ("info", "[INFO]"),
-            ("замечани", "[INFO]"), ("информац", "[INFO]"))  # a report's level sections, English and Russian
+            ("замечани", "[INFO]"), ("инфо", "[INFO]"))  # a report's level sections, English and Russian
 PHASES = ("manifest", "pin", "scan", "map", "questions", "threats", "components", "cross", "confirm", "merge", "delta",
           "tasks", "report", "result")
 NEXT = {"manifest": "manifest.py init|check <ws>", "pin": "audit.py pin <ws>", "scan": "audit.py scan <ws>",
@@ -221,7 +243,7 @@ NEXT = {"manifest": "manifest.py init|check <ws>", "pin": "audit.py pin <ws>", "
         "components": "/jdi-audit Phase 6 — <id>/review.md, <id>/security.md, then mark components",
         "cross": "/jdi-audit Phase 7 — cross/, then mark cross", "confirm": "/jdi-audit Phase 8 — qa.md, then mark confirm",
         "merge": "audit.py merge <ws>", "delta": "audit.py delta <ws>",
-        "tasks": "audit.py tasks <ws>, then effort S/M/L in tasks.json and audit.py tasks <ws> again",
+        "tasks": "audit.py tasks <ws>, then audit.py tasks <ws> --set T<n> effort=…|title=…|join=… where the rule is wrong",
         "report": "audit.py report <ws>", "result": "/jdi-audit Phase 10 — result.md, then mark result"}
 GIT = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false"]
 
@@ -425,6 +447,29 @@ def front_brief(front) -> str:
     return f"front: {mf.front_text(front)} (confirmed)"
 
 
+LARGE_CLIENT = 300  # tracked code files of a client component over which its review is split in two agents (Phase 6)
+CODE_EXT = re.compile(r"\.(?:vue|tsx?|jsx?|svelte|dart|kt|swift|go|php|py|java|rb|cs)$")
+
+
+def code_files(clone: Path) -> int:
+    """Tracked code files of the clone, tests and dependency folders not counted."""
+    out = git(["ls-files"], clone).stdout.splitlines() if (clone / ".git").exists() else []
+    return sum(1 for x in out if CODE_EXT.search(x) and not TEST_FILE.search(x)
+               and not {"vendor", "node_modules"} & set(x.split("/")))
+
+
+BRIEF_SKIP = ("runtime.", "verify.", "tracker.", "host.", "mcp.", "machine.", "plan.", "guard", "roles", "project.doc",
+              "map.build", "test.coverage", "lint.engine")  # slots no audit agent reads: the brief's table is read by each
+
+
+def agent_slots(table: str) -> str:
+    """The slot table of `slots.py` without the rows of `BRIEF_SKIP` (environment, run, tracker and host slots)."""
+    def skip(line: str) -> bool:
+        m = re.match(r"\|\s*`([\w.-]+)`", line)
+        return bool(m) and any(m.group(1) == x or (x.endswith(".") and m.group(1).startswith(x)) for x in BRIEF_SKIP)
+    return "\n".join(x for x in table.splitlines() if not skip(x))
+
+
 def write_brief(ws: Path, run: Path, state: dict) -> None:
     """`brief.md` of the run: what every agent brief links to — the project root, the dimensions of the run (`--only`),
     each clone, its dimensions and its slot table."""
@@ -454,6 +499,11 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
                   f"Dimensions: {', '.join(dims) or 'none — cut by --only'}", "", front_brief(conf.get("front")), ""]
         if "design" in dims:
             lines += ["- " + DESIGN_BRIEF.format(key=state["key"], id=r["id"]), ""]
+        n = code_files(clone) if role in mf.CLIENT_ROLES else 0
+        if n > LARGE_CLIENT and any(d in dims for d in ("quality", "tests")):
+            lines += [f"- split review — {n} code files (over {LARGE_CLIENT}): two `jdi-review` agents, «quality and "
+                      "performance» writes `review.md`, «delivery and tests» returns its tables to the coordinator, who "
+                      "appends them to `review.md`", ""]
         if role not in mf.CLIENT_ROLES and any(d in dims for d in ("quality", "performance")):
             keys = features(clone)
             if keys:
@@ -465,7 +515,7 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
                       "table below: slot `checklist` (CI gates, containers, probes, release, process start), slots "
                       "`review.tags` and `security` → the same `review.md`", ""]
         lines += [f"Slot table (`slots.py --project {r['path']}`; «slot X» of this component — its rows):", "",
-                  p.stdout.strip() or f"(no table: {p.stderr.strip()[-200:]})", ""]
+                  agent_slots(p.stdout.strip()) or f"(no table: {brief(p.stderr.strip()[-200:], ws)})", ""]
     (run / "brief.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -507,7 +557,15 @@ def cmd_pin(ws: Path, a) -> int:
     state["lang"] = a.lang or old.get("lang") or "ru"  # the report's language: findings, diagrams, the report
     state["phases"]["manifest"] = {"status": "done", "at": dt.datetime.now().isoformat(timespec="seconds")}
     out, bad = [], 0
+    refs = {**old.get("refs", {}), **dict(x.split("=", 1) for x in (getattr(a, "ref", None) or []) if "=" in x)}
+    unknown = sorted(set(refs) - {r["id"] for r in mf.repos(data)})
+    if unknown or any("=" not in x for x in getattr(a, "ref", None) or []):
+        print(f"--ref <id>=<branch>: not a repository of {mf.FILE} — {', '.join(unknown) or 'no «=»'}", file=sys.stderr)
+        return 2
+    if refs:
+        state["refs"] = refs  # this run's branches: the manifest is not changed
     for r in mf.repos(data):
+        r = {**r, "ref": refs.get(r["id"], r["ref"])}
         res = pin_one(ws, r)
         row = {"id": r["id"], "repo": r["repo"], "ref": r["ref"], "path": f"repos/{r['id']}", **res}
         state["repos"].append(row)
@@ -528,6 +586,8 @@ def cmd_pin(ws: Path, a) -> int:
         state["phases"] = {**old.get("phases", {}), "manifest": state["phases"]["manifest"]}
     elif old.get("phases"):
         out.append("- commits moved — marks of the later phases dropped, they run again on the new commits")
+    for r in pinned(state):  # the agents' report folders `<run>/<id>/`: a stop forbids them mkdir there
+        (run / r["id"]).mkdir(exist_ok=True)
     write_brief(ws, run, state)
     # clones are not run on this machine until the user's «yes» (`allow`, `coverage --run`): lint.py, selfcheck.py
     # refuse; the user's «yes» of this run (`state.json` `allowed`) stays over a repin
@@ -560,6 +620,20 @@ def scan_timeout() -> int:
     return sum(s.get("timeout", scan.TIMEOUT) for _, s in scan.scanners("")) + 60
 
 
+def module_scanner_names() -> set:
+    """The names of the modules' scanners (slot `scanners`) — their findings' source `scanner:<name>`."""
+    sys.path.insert(0, str(DF / "tools" / "scan"))
+    import scan  # noqa: PLC0415 — the one reader of the slot
+    return {s["name"] for _, s in scan.scanners("")}
+
+
+def scan_lines() -> int:
+    """`scan.py` prints a note or two per scanner through one stderr: all of them kept (a dump bounded by the count)."""
+    sys.path.insert(0, str(DF / "tools" / "scan"))
+    import scan  # noqa: PLC0415
+    return 2 * len(scan.scanners("")) + STDERR_LINES
+
+
 def module_scanners(clone: Path) -> list[dict]:
     """The modules' scanners (slot `scanners`, `tools/scan/scan.py`) whose files the clone has."""
     sys.path.insert(0, str(DF / "tools" / "scan"))
@@ -568,34 +642,52 @@ def module_scanners(clone: Path) -> list[dict]:
     return [s for _, s in scan.scanners("") if any(scan.match(f, g) for f in files for g in s.get("files") or [])]
 
 
+def role_modules(ws: Path, r: dict) -> list[str]:
+    """Modules a component gets beyond detection (`manifest.py` `added_modules`: its role's direction, the client's
+    design modules, the organization) — the slots `scan` and `coverage` read; a broken manifest — none."""
+    try:
+        conf = next((x for x in mf.repos(mf.load(ws)[0]) if x["id"] == r["id"]), {"id": r["id"], "repo": r["repo"]})
+        return mf.added_modules(ws, conf)
+    except Exception:  # noqa: BLE001 — no manifest: detection only
+        return []
+
+
 def scan_tools(ws: Path, state: dict) -> list[dict]:
-    """The programs `scan` runs for these clones: trivy and semgrep for each, the dependency programs of the clone's slots
+    """The programs `scan` runs for these clones: the dependency programs of the clone's slots
     `deps.audit` and `deps.outdated` (the program after `--` of a `probe` command, the modules `tools/deps/*.py` read),
-    the modules' scanners whose files the clone has (slot `scanners`). Each — its
+    the modules' scanners whose files the clone has (slot `scanners`); of the JS package managers — only the clone's own
+    (`tools/deps/slot.py` `js_manager`). Each — its
     entry of the manifests' `tools` and `core/tools.json` (`tools/install/doctor.py`: state, the install command for this
-    OS, the url); [{name, why, for, state, install, url, downloads?}]."""
+    OS, the url), what it downloads (a scanner's `downloads`); [{name, why, for, state, install, url, downloads?}]."""
     sys.path.insert(0, str(DF / "tools" / "install"))
     import doctor  # noqa: PLC0415 — the one reader of the tool entries and their state
     from manifest import project_slot  # noqa: PLC0415 — the modules `tools/deps/audit.py` reads
+    sys.path.insert(0, str(DF / "tools" / "deps"))
+    from slot import JS_LOCKS, js_manager  # noqa: PLC0415 — the one picker of the JS package manager
     allm = doctor.manifests()
     entries = {t["name"]: t for t, _ in doctor.collect(list(allm), allm)}
     need: dict = {}
     runs: dict = {}  # program → scanners of it that run the repository's code (only with `scan --run <id>`)
+    downloads: dict = {}  # program → what its scanner downloads (only with `scan --scanners-network`)
     for r in pinned(state):
+        add = role_modules(ws, r)  # as `scan`: a direction has no detection
         try:
-            cmds = project_slot(ws / r["path"], "deps.audit")
+            cmds = project_slot(ws / r["path"], "deps.audit", add)
         except Exception:  # noqa: BLE001 — a broken module list: the scan notes it
             cmds = []
         try:
-            cmds += project_slot(ws / r["path"], "deps.outdated")
+            cmds += project_slot(ws / r["path"], "deps.outdated", add)
         except Exception:  # noqa: BLE001
             pass
         mods = module_scanners(ws / r["path"])
         for s in mods:
             if s.get("runs_code") and s["name"] not in runs.setdefault(s["tool"], []):
                 runs[s["tool"]].append(s["name"])
-        for n in ["trivy", "semgrep", *[m.group(1) for c in cmds for m in [re.search(r"\s--\s+(\S+)", c)] if m],
-                  *[s["tool"] for s in mods]]:
+            if s.get("downloads"):
+                downloads[s["tool"]] = s["downloads"]
+        progs = [m.group(1) for c in cmds for m in [re.search(r"\s--\s+(\S+)", c)] if m]
+        js = js_manager(ws / r["path"])  # a JS probe runs only for the clone's own package manager
+        for n in [*[x for x in progs if x not in JS_LOCKS or x == js], *[s["tool"] for s in mods]]:
             if r["id"] not in need.setdefault(n, []):
                 need[n].append(r["id"])
     out = []
@@ -604,7 +696,7 @@ def scan_tools(ws: Path, state: dict) -> list[dict]:
         inst = t.get("install") or {}
         out.append({"name": n, "why": t.get("why", ""), "for": ids, "state": doctor.state(t)[0],
                     "install": inst.get(doctor.os_key(), ""), "url": inst.get("url", ""),
-                    **({"downloads": scn.DOWNLOADS[n]} if n in scn.DOWNLOADS else {}),
+                    **({"downloads": downloads[n]} if n in downloads else {}),
                     **({"runs_code": runs[n]} if runs.get(n) else {})})
     return out
 
@@ -659,8 +751,8 @@ def cmd_tools(ws: Path, a) -> int:
 
 
 def refused(notes: list[str], declined: set) -> list[str]:
-    """«not run» notes of a program the user declined to install → REFUSED: `<id>: trivy — not installed`, `<id>:
-    dependency vulnerabilities — deps audit: not run: composer — composer not found`."""
+    """«not run» notes of a program the user declined to install → REFUSED: `<id>: module scanners — trivy: not run:
+    trivy not installed`, `<id>: dependency vulnerabilities — deps audit: not run: composer — composer not found`."""
     out = []
     for n in notes:
         m = re.match(r"([\w.-]+): (.+?) — (.*)$", n)
@@ -677,6 +769,63 @@ def refused(notes: list[str], declined: set) -> list[str]:
 
 
 # ---- scan
+
+NOT_RUN = "not-run.json"  # {component: [a scan group not run, or an exact source «scanner:<name>»]} — for the delta
+NOT_RAN = re.compile(r"not run|not installed|" + re.escape(REFUSED) + r"|over \d+ s")
+FOLDER_PART = re.compile(r"([\w.-]+): partial: ([^\s:]+): ")  # a module scanner's folder that did not run (`per_dir`)
+
+
+def scan_group(f: dict) -> str:
+    """The `scan` call a scanner's finding comes from (its label in the notes): by its source (a module scanner's name —
+    «module scanners»), a dependency row — by its tag (the package manager's name is the source)."""
+    src = str(f.get("source", ""))
+    fixed = {"scanner:leaks": "secrets in history", "scanner:eol": "end of support", "scanner:licenses": "licenses",
+             "scanner:git": "git hot spots"}
+    if src in fixed:
+        return fixed[src]
+    if src.removeprefix("scanner:") in module_scanner_names():
+        return "module scanners"
+    return {"dependency-risk": "dependency vulnerabilities", "dependency-outdated": "dependency freshness"}.get(
+        f.get("tag", ""), "module scanners")
+
+
+def not_run_of(notes: list[str]) -> dict:
+    """{component: keys} of the scan notes that say a tool did not run (not run, not installed, refused, over time): a
+    whole call — its label; a part of it — «scanner:<name>» (a package manager of `deps`, a module scanner); a folder of
+    a module scanner that did not run (`<name>: partial: <folder>: …`) — «scanner:<name>@<folder>» (a scanner's
+    «partial: N files not loaded» — it ran: not a key)."""
+    out: dict = {}
+    for n in notes:
+        m = re.match(r"([\w.-]+): (.+?) — (.*)$", n)
+        part = m and FOLDER_PART.match(m.group(3))
+        if part:
+            out.setdefault(m.group(1), set()).add(f"scanner:{part.group(1)}@{part.group(2)}")
+            continue
+        if not m or not NOT_RAN.search(m.group(3)):
+            continue
+        part = re.match(r"(?:deps (?:audit|outdated): not run: ([\w.-]+)|([\w.-]+): (?:not run|" + re.escape(REFUSED) + "))",
+                        m.group(3))
+        name = part and (part.group(1) or part.group(2))
+        key = f"scanner:{name}" if name and name != m.group(2) and name not in ("deps",) else m.group(2)
+        out.setdefault(m.group(1), set()).add(key)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def gone_of(before: list[dict], not_run: dict) -> set:
+    """Ids of the previous run's scanner findings whose tool did not run this time in their component (`not_run_of`; a
+    folder key — the findings under `<component>/<folder>/`, `.` — the whole component)."""
+    out = set()
+    for f in before:
+        src = str(f.get("source", ""))
+        comp = f.get("component") or str(f.get("file", "")).partition("/")[0]
+        keys = set(not_run.get(comp, []))
+        path = str(f.get("file", "")).removeprefix(f"{comp}/")
+        folder = any(k.startswith(f"{src}@") and (k == f"{src}@." or path.startswith(k.split("@", 1)[1] + "/"))
+                     for k in keys)
+        if src.startswith("scanner:") and (src in keys or scan_group(f) in keys or folder):
+            out.add(f["id"])
+    return out
+
 
 def rekey(rows: list[dict], r: dict) -> list[dict]:
     """A scanner's findings of one repository into the system's file: `<id>/<path>`, the id re-keyed by the repository
@@ -695,14 +844,15 @@ def rekey(rows: list[dict], r: dict) -> list[dict]:
 
 
 def scanner(cmd: list[str], name: str, rid: str, notes: list[str], hints: list | None = None,
-            timeout: int = TIMEOUT) -> list[dict]:
-    """A tool's findings (JSON rows with `tag`; rows `{"hint": true}` — into `hints` when given); stderr lines — notes."""
+            timeout: int = TIMEOUT, lines: int = STDERR_LINES) -> list[dict]:
+    """A tool's findings (JSON rows with `tag`; rows `{"hint": true}` — into `hints` when given); its last `lines` stderr
+    lines — notes."""
     try:
         p = subprocess.run([sys.executable, *cmd], capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         notes.append(f"{rid}: {name} — not run: over {timeout} s")
         return []
-    notes += [f"{rid}: {name} — {x.strip()}" for x in p.stderr.splitlines() if x.strip()]
+    notes += [f"{rid}: {name} — {brief(x)}" for x in [x for x in p.stderr.splitlines() if x.strip()][-lines:]]
     if p.returncode not in (0, 1):
         notes.append(f"{rid}: {name} — not run (exit {p.returncode})")
         return []
@@ -717,22 +867,6 @@ def scanner(cmd: list[str], name: str, rid: str, notes: list[str], hints: list |
         elif isinstance(v, dict) and v.get("hint") and hints is not None:
             hints.append({k: x for k, x in v.items() if k != "hint"})
     return rows
-
-
-def external(clone: Path, r: dict, scan_dir: Path, network: bool, notes: list[str]) -> tuple[list, list, str]:
-    """trivy and semgrep of one clone (`scanners.py`): (findings, hints with `<id>/<path>`, the count line)."""
-    tab, levels = scn.table(), sc.tag_levels()
-    found, hints, counts = [], [], []
-    for name, data, parse in (("trivy", scn.run_trivy(clone, r["id"], notes, scan_dir, network), scn.from_trivy),
-                              ("semgrep", scn.run_semgrep(clone, r["id"], notes, scan_dir, network), scn.from_semgrep)):
-        if data is None:
-            continue
-        f, h = parse(data, clone, tab, levels)
-        found += f
-        hints += [{**x, "component": r["id"], "file": f"{r['id']}/{x['file']}" if x.get("file") else r["id"],
-                   "commit": r["commit"]} for x in h]
-        counts.append(f"{name} {len(f)} (+{len(h)} hints)")
-    return found, hints, ", ".join(counts)
 
 
 def cross_hints(ws: Path, state: dict, notes: list[str]) -> list[dict]:
@@ -752,7 +886,7 @@ def cross_hints(ws: Path, state: dict, notes: list[str]) -> list[dict]:
             if str(x.get("file", "")).split("/", 1)[0] in ids]
 
 
-DEP_WHAT = re.compile(r"^(\S+) v?([\w.+-]+): ")  # «basic-ftp 5.3.1: CVE-…» of trivy and `tools/deps/audit.py`
+DEP_WHAT = re.compile(r"^(\S+) v?([\w.+-]+): ")  # «basic-ftp 5.3.1: CVE-…» of trivy (`scan.py`) and `tools/deps/audit.py`
 
 
 def dep_origin(rows: list[dict], clone: Path) -> None:
@@ -791,26 +925,34 @@ def cmd_scan(ws: Path, a) -> int:
         leaks = scanner([str(DF / "tools/guard/leaks.py"), "scan", clone, "--history", "--rev", r["commit"], "--json"],
                         "secrets in history", r["id"], notes)
         tests = sum(1 for f in leaks if f.get("level") == "[INFO]")
-        deps = scanner([str(DF / "tools/deps/audit.py"), clone, "--json"], "dependency vulnerabilities", r["id"], notes)
-        ext, hint, counts = external(ws / r["path"], r, run / "scan", a.scanners_network, notes)
-        dep_origin(deps + ext, ws / r["path"])  # dev or runtime, who brought it — by the lock file
+        add = [x for m in role_modules(ws, r) for x in ("--add", m)]  # a direction has no detection: by the role
+        deps = scanner([str(DF / "tools/deps/audit.py"), clone, "--json", *add], "dependency vulnerabilities", r["id"],
+                       notes)
         own: list[dict] = []  # hints of the modules' tools: scanners of the slot `scanners`, the git history
-        old = scanner([str(DF / "tools/deps/outdated.py"), clone, "--json"], "dependency freshness", r["id"], notes)
+        old = scanner([str(DF / "tools/deps/outdated.py"), clone, "--json", *add], "dependency freshness", r["id"], notes)
         eol = scanner([str(DF / "tools/deps/eol.py"), clone, "--json"], "end of support", r["id"], notes)
+        mh: list = []  # the module scanners' hints: counted by scanner, then with the others
         mods = scanner([str(DF / "tools/scan/scan.py"), clone, "--json", *(["--allow-run"] if r["id"] in allowed else []),
-                        *(["--network"] if a.scanners_network else []), *(["--host-keys"] if r["id"] in host else [])], "module scanners", r["id"], notes, own,
-                       scan_timeout())
+                        *(["--network"] if a.scanners_network else []), *(["--host-keys"] if r["id"] in host else [])],
+                       "module scanners", r["id"], notes, mh, scan_timeout(), scan_lines())
+        own += mh
+        dep_origin(deps + mods, ws / r["path"])  # dev or runtime, who brought it — by the lock file (trivy's rows too)
+        by: dict = {}  # module scanners' [findings, hints] by scanner: the count line names each
+        for i, rows in enumerate((mods, mh)):
+            for f in rows:
+                by.setdefault(str(f.get("source", "")).removeprefix("scanner:"), [0, 0])[i] += 1
         lic = scanner([str(DF / "tools/deps/licenses.py"), clone, "--json"], "licenses", r["id"], notes, own)
         hot = scanner([str(DF / "modules/audit/hotspots.py"), clone, "--rev", r["commit"], "--json"], "git hot spots",
                       r["id"], notes, own)
-        found += rekey(leaks + deps + ext + old + eol + mods + lic + hot, r)
-        hints += hint + [{**x, "component": r["id"], "file": f"{r['id']}/{x['file']}" if x.get("file") else r["id"],
+        found += rekey(leaks + deps + old + eol + mods + lic + hot, r)
+        hints += [{**x, "component": r["id"], "file": f"{r['id']}/{x['file']}" if x.get("file") else r["id"],
                           "commit": r["commit"]} for x in own]
         out.append(f"- {r['id']}@{r['commit'][:12]}: secrets in history {len(leaks) - tests}"
                    + (f" (+{tests} in test paths)" if tests else "") + f", vulnerable dependencies {len(deps)}"
-                   + f", outdated {len(old)}, end of support {len(eol)}, module scanners {len(mods)}, licenses {len(lic)}"
-                   + f", hot spots {len(hot)}"
-                   + (f", {counts}" if counts else ""))
+                   + f", outdated {len(old)}, end of support {len(eol)}, module scanners {len(mods)}"
+                   + (f" ({', '.join(f'{k} {n}' + (f' (+{h} hints)' if h else '') for k, (n, h) in sorted(by.items()))})"
+                      if by else "")
+                   + f", licenses {len(lic)}, hot spots {len(hot)}")
     cross = cross_hints(ws, state, notes)
     for name, rows in (("findings.jsonl", found), ("hints.jsonl", hints), ("cross-hints.jsonl", cross)):
         with (run / "scan" / name).open("w", encoding="utf-8") as fh:
@@ -820,6 +962,7 @@ def cmd_scan(ws: Path, a) -> int:
     notes = refused([n for n in notes if n not in stale], declined_of(run))
     out += [f"note: {n}" for n in dict.fromkeys(stale)]
     (run / "scan" / "not-run.txt").write_text("".join(n + "\n" for n in notes), encoding="utf-8")
+    (run / "scan" / NOT_RUN).write_text(json.dumps(not_run_of(notes), indent=1) + "\n", encoding="utf-8")
     save_state(run, state, "scan")
     print(f"scan: {len(found)} findings — {run / 'scan' / 'findings.jsonl'}"
           + (f"; {len(hints)} hints for the Phase 6 agents — {run / 'scan' / 'hints.jsonl'}" if hints else "")
@@ -856,11 +999,11 @@ def cmd_map(ws: Path, a) -> int:
     if with_map:
         repos = [x for r in with_map for x in ("--repo", f"{r['id']}={ws / r['path']}")]
         p = subprocess.run([sys.executable, str(DF / "tools/map/system.py"), "build", *repos, "--targets",
-                            str(run / "map" / "targets.json"), "--out", str(run / "map")],
+                            str(run / "map" / "targets.json"), "--out", str(run / "map"), "--lang", state.get("lang", "ru")],
                            capture_output=True, text=True, timeout=TIMEOUT)
         lines = p.stdout.splitlines()
         if p.returncode:
-            notes.append(f"system map failed: {p.stderr.strip()[-300:]}")
+            notes.append(f"system map failed: {brief((p.stderr.strip().splitlines() or [''])[-1], ws)}")
         else:
             draw_system(ws, run, state, stamp)
             extra = map_extras(ws, run, state, notes)
@@ -869,6 +1012,8 @@ def cmd_map(ws: Path, a) -> int:
                             capture_output=True, text=True)
         if c3.returncode == 0:
             (run / "c4" / f"c3-{r['id']}.md").write_text(f"{stamp}\n\n{c3.stdout}", encoding="utf-8")
+        elif c3.returncode == 3:  # no module with a main-layer file: no empty diagram, the reason in «not checked»
+            notes.append(f"{r['id']}: C3 — {brief((c3.stderr.strip().splitlines() or ['not built'])[-1], ws)}")
     drawn = []
     for r in pinned(state):  # deployment — every repository is tried: an infra repository or a component's own files
         try:
@@ -953,7 +1098,7 @@ def map_extras(ws: Path, run: Path, state: dict, notes: list[str]) -> list[str]:
     clients = [k for k, v in components(ws, state).items() if v["role"] in mf.CLIENT_ROLES]
     d = subprocess.run([sys.executable, str(DF / "tools/map/system.py"), "delta", str(prev / "map" / "system.json"),
                         str(sm), "--clients", ",".join(clients), "--prev", prev.name,
-                        "--append", str(run / "map" / "findings.jsonl")], capture_output=True, text=True, timeout=TIMEOUT)
+                        "--append", str(run / "map" / "findings.jsonl"), "--lang", state.get("lang", "ru")], capture_output=True, text=True, timeout=TIMEOUT)
     if d.returncode:
         notes.append(f"old clients against {prev.name} — not checked: " + masked(d.stderr.strip())[:200])
     return out + d.stdout.splitlines()[:6]
@@ -974,8 +1119,7 @@ def coverage_commands(ws: Path, r: dict, slot: str = "test.coverage") -> list[st
     clone = ws / r["path"]
     allm = manifest.manifests()
     names = [n for n, m in allm.items() if manifest.detected(m, clone) or m.get("default")]
-    conf = next((x for x in mf.repos(mf.load(ws)[0]) if x["id"] == r["id"]), {"id": r["id"], "repo": r["repo"]})
-    names += [n for n in mf.added_modules(ws, conf) if n in allm and n not in names]
+    names += [n for n in role_modules(ws, r) if n in allm and n not in names]
     out = []
     for n in names:
         try:
@@ -988,7 +1132,17 @@ def coverage_commands(ws: Path, r: dict, slot: str = "test.coverage") -> list[st
     return [session.fill(c, clone) for c in out]
 
 
-def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False) -> dict:
+def added_tests(clone: Path) -> list[str]:
+    """Test files of the clone not in its commit (new or changed; ignored ones not counted) — what Phase 8 wrote."""
+    try:
+        st = git(["status", "--porcelain", "--untracked-files=all"], clone)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    paths = [x[3:].split(" -> ")[-1].strip('"') for x in st.stdout.splitlines() if len(x) > 3] if st.returncode == 0 else []
+    return [p for p in paths if TEST_FILE.search(p) and not {"vendor", "node_modules"} & set(p.split("/"))]  # deps: ours
+
+
+def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False, timeout: int = TIMEOUT) -> dict:
     """Slot `test.coverage` (`coverage_commands`) run in the clone through `selfcheck.py run` (the machine slot, `nice`,
     the workers capped — a wide test run); `docker` — slot `test.coverage.docker` instead, under `nice` without
     `selfcheck.py` (it refuses a clone of `untrusted_code`; the command starts its containers, capped to `DF_CPUS`; also
@@ -998,6 +1152,10 @@ def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False) -> 
     sys.path.insert(0, str(DF / "tools" / "deps"))
     from slot import run_cmd  # noqa: PLC0415 — process-group timeout
     clone = ws / r["path"]
+    added = added_tests(clone)
+    if added:  # Phase 8 wrote its confirming tests here: their failures are not the repository's
+        return {"status": "not run", "reason": f"the clone has test files not in the commit ({len(added)}, e.g. {added[0]})"
+                " — the Phase 8 tests; coverage runs before them"}
     try:
         cmds = coverage_commands(ws, r, "test.coverage.docker" if docker else "test.coverage")
         if not cmds and not docker:  # running here allowed — a container is narrower: a stack with only the docker slot
@@ -1013,10 +1171,14 @@ def coverage_of(ws: Path, r: dict, docker: bool = False, host: bool = False) -> 
             c = f"{c.split('  #')[0].rstrip()} --host-deps" if docker and host else c
             if docker:  # the command starts its own containers, capped to DF_CPUS; the clone stays off-limits on the host
                 cpus = os.environ.get("DF_CPUS") or str(max(1, (os.cpu_count() or 4) // 4))  # as selfcheck.py `cpus`
-                code, out, err = run_cmd(["env", f"DF_CPUS={cpus}", "nice", "-n", "10", "sh", "-c", c], clone, TIMEOUT)
+                code, out, err = run_cmd(["env", f"DF_CPUS={cpus}", "nice", "-n", "10", "sh", "-c", c], clone, timeout)
             else:
                 code, out, err = run_cmd([sys.executable, str(DF / "tools/selfcheck/selfcheck.py"), "run", "--project",
-                                          str(clone), "--", c], clone, TIMEOUT)  # a machine slot, nice, DF_CPUS
+                                          str(clone), "--", c], clone, timeout)  # a machine slot, nice, DF_CPUS
+        except subprocess.TimeoutExpired:
+            why.append(f"over {timeout} s — the tests did not finish (slow tests or one waiting on a service: the "
+                       "container has no network); --timeout to raise")
+            continue
         except (OSError, subprocess.SubprocessError) as e:
             why.append(f"{c.split()[0]}: {e}")
             continue
@@ -1077,15 +1239,19 @@ def cmd_coverage(ws: Path, a) -> int:
         remember_yes(run, state, allowed)
     res, out = {}, []
     for r in pinned(state):
+        if r["id"] in boxed or r["id"] in allowed:
+            print(f"coverage: {r['id']} — running (up to {a.timeout} s per command)", file=sys.stderr, flush=True)
         if r["id"] in boxed:
-            res[r["id"]] = coverage_of(ws, r, docker=True, host=r["id"] in host)
+            res[r["id"]] = coverage_of(ws, r, docker=True, host=r["id"] in host, timeout=a.timeout)
         elif r["id"] in allowed:
-            res[r["id"]] = coverage_of(ws, r, host=r["id"] in host)
+            res[r["id"]] = coverage_of(ws, r, host=r["id"] in host, timeout=a.timeout)
         elif r["id"] in elsewhere:
             res[r["id"]] = {"status": "not run", "reason": f"coverage not measured: running allowed only in {elsewhere[r['id']]}"}
         else:
             res[r["id"]] = {"status": "not run", "reason": "running the repository's code on this machine not allowed (Phase 4)"}
         x = res[r["id"]]
+        if r["id"] in boxed or r["id"] in allowed:
+            print(f"coverage: {r['id']} — {x['status']}", file=sys.stderr, flush=True)
         out.append(f"- {r['id']}: " + (" / ".join(f"{p:g}%" for p in x["percent"]) + (f" ({x['reason']})" if x.get("reason") else "")
                                        if x["status"] == "ok" else f"not run — {x['reason']}"))
     (run / COVERAGE).write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -1150,11 +1316,11 @@ def report_rows(path: Path, rid: str, notes: list[str] | None = None, headed: bo
     columns; a header without file, line and level columns (the tables `## Links`, `## Invariants`, «Aspect») — not
     findings, skipped silently; one with them but no tag or description, and finding rows under a level heading with no
     header — a line into `notes`; a column «Invariant» — `invariant`."""
-    out, level, named, head = [], None, None if headed else dict(ORDER), None
+    out, level, named, head, title, untold = [], None, None if headed else dict(ORDER), None, "", set()
     lines = path.read_text(encoding="utf-8").splitlines()
     for i, raw in enumerate(lines, 1):
         if raw.startswith(("## ", "### ")):
-            head = raw.lower()
+            head, title = raw.lower(), raw.lstrip("# ").strip()
             level = next((lv for word, lv in SECTIONS if word in head), None)
             named, head = None if headed else dict(ORDER), None
             continue
@@ -1190,6 +1356,13 @@ def report_rows(path: Path, rid: str, notes: list[str] | None = None, headed: bo
         row_level = f"[{lv.group(1).upper()}]" if lv else level
         quoted = re.match(r"\s*`([^`]+)`", cell("tag"))  # «`tag` (new)» — the quoted name
         tag = quoted.group(1) if quoted else cell("tag").strip("` ")
+        if row_level is None and title in untold:
+            continue  # its heading already noted
+        if row_level is None and notes is not None and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tag):
+            untold.add(title)  # a level-less finding table under an unknown heading — said once per heading
+            notes.append(f"{path.name}:{i}: rows «{cells[0]} …» under «{title or '—'}» — no level (heading or column), "
+                         "not read; name the heading by a level (Security, Errors, Warnings, Info)")
+            continue
         if row_level is None or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tag):
             if notes is not None and (headed or row_level is not None or "level" in named
                                       or any(LEVEL_CELL.match(c) for c in cells)):  # Phase 7: a finding table, always
@@ -1270,17 +1443,30 @@ def same_dependency(earlier: list[dict], f: dict) -> dict | None:
     return free[0] if len(free) == 1 else None
 
 
-def align_level(f: dict, cat: dict) -> str:
+def align_level(f: dict, cat: dict, answers: dict | None = None) -> tuple[str, str]:
     """An agent's level against its tag's catalog row (`score.py` `tag_level_sets`: a row with levels by condition — any
-    of them is right): out of the row — the row's first (main) level, f changed in place; a scanner's row keeps its own
-    (semgrep's unconfirmed [SECURITY] is lowered on purpose). Returns the note, '' — none."""
+    of them is right): one level from the row's first (main) level — that level, f changed in place; by two levels or
+    more from it (an [INFO] tagged as a [SECURITY] tag — most often a wrong tag) — kept, a question to the coordinator, unless
+    `answers` ({id: catalog|<tag>}, `merge --level`) decides it: `catalog` — the catalog's level, a tag — the agent's level
+    is right and the tag is wrong: f moves to that tag, whose catalog row must hold the agent's level (O-24: a level only
+    by the tag catalog), else the question stays; a scanner's row keeps its own (semgrep's unconfirmed [SECURITY] is
+    lowered on purpose). Returns (note, question), '' — none."""
     ok = cat.get(f.get("tag", ""))
     if not ok or f.get("level") in ok or str(f.get("source", "")).startswith("scanner:"):
-        return ""
-    want = ok[0]
-    note = f"{f.get('id', '?')} `{f['tag']}` {f.get('level')} → {want}"
+        return "", ""
+    want, fid = ok[0], f.get("id", "?")
+    text = f"{fid} `{f['tag']}` {f.get('level')} → {want}"
+    said = (answers or {}).get(fid)
+    if said and said != "catalog":
+        if f.get("level") in (cat.get(said) or []):
+            f["tag"] = said
+            return f"{fid} `{text.split('`')[1]}` → `{said}` {f.get('level')}", ""
+        return "", f"{text} ({f.get('file', '')}:{f.get('line') or 0}; `{said}`: no catalog row with {f.get('level')})"
+    far = f.get("level") in LEVELS and abs(LEVELS.index(want) - LEVELS.index(f["level"])) >= 2
+    if far and said != "catalog":
+        return "", f"{text} ({f.get('file', '')}:{f.get('line') or 0})"
     f["level"] = want
-    return note
+    return text, ""
 
 
 def cmd_merge(ws: Path, a) -> int:
@@ -1295,13 +1481,23 @@ def cmd_merge(ws: Path, a) -> int:
     sources += [(f"cross/{p.name}", report_rows(p, "", unread, headed=True))  # Phase 7: the agents' finding tables
                 for p in sorted((run / "cross").glob("*.md"))]
     seen, rows, per, at, deps = set(), [], {}, {}, {}
-    cat, aligned = sc.tag_level_sets(), []
+    cat, aligned, asked = sc.tag_level_sets(), [], []
+    given = getattr(a, "level", None) or []
+    if any("=" not in x for x in given):
+        raise ValueError("--level <id>=catalog|<tag>")
+    answers = {**{k: v for k, v in state.get("levels", {}).items() if v == "catalog" or v in cat},  # an older «agent» or a tag gone: asked again
+               **dict(x.split("=", 1) for x in given)}
+    if any(v != "catalog" and v not in cat for v in answers.values()):
+        raise ValueError("--level <id>=catalog|<tag> — a tag of the catalogs")
+    state["levels"] = answers
     for name, found in sources:
         n = 0
         for f in found:
-            f = {**with_id(f, ws, by_id), "_src": name, **({"cross": True} if name.startswith("cross/") else {})}
-            note = align_level(f, cat)
+            f = {**with_id(f, ws, by_id), "_src": name, **({"cross": True} if name.startswith("cross/") else {}),
+                 **({"by_program": True} if name in SOURCES[:2] else {})}  # a scanner's or the map's: a program checks it
+            note, ask = align_level(f, cat, answers)
             aligned += [note] if note else []
+            asked += [ask] if ask and ask not in asked else []
             if f["id"] in seen:
                 continue
             dep = dep_of(f)[:2] if f["tag"] == "dependency-risk" and dep_of(f)[1] else None  # no key (an agent) — by line
@@ -1330,6 +1526,7 @@ def cmd_merge(ws: Path, a) -> int:
         for f in rows:
             fh.write(json.dumps(f, ensure_ascii=False) + "\n")
     dyn = scenarios(run, state)
+    state["level_questions"] = asked
     save_state(run, state, "merge")
     levels = {lv: sum(1 for f in rows if f["level"] == lv and f["status"] == "open") for lv in LEVELS}
     latin = [f for f in rows if state.get("lang", "ru") == "ru" and not str(f.get("source", "")).startswith("scanner:")
@@ -1340,6 +1537,10 @@ def cmd_merge(ws: Path, a) -> int:
     print("\n".join(bounded([f"- {k}: {v}" for k, v in per.items()] + dyn
                              + [f"WARNING: {x} — fix the row or the table header" for x in unread]
                              + [f"WARNING: level by the catalog — {x}" for x in aligned], str(run))))
+    if asked:  # two levels apart: most often a wrong tag — the coordinator decides, not the script
+        print(f"QUESTION: {len(asked)} level(s) two or more steps from the tag's catalog row — tag or level? Retag the row "
+              "in the source report, or `merge --level <id>=catalog|<tag>`, then merge again:")
+        print("\n".join(bounded([f"- {x}" for x in asked], str(run))))
     if latin:  # the report is Russian: an agent's row in English reads as a draft (slot `report.base`, «Language»)
         print(f"WARNING: {len(latin)} findings with `what` or `fix` mostly in Latin letters, the report is Russian — "
               + ", ".join(f"{f.get('file', '')}:{f.get('line') or 0}" for f in latin[:5])
@@ -1393,18 +1594,25 @@ def cmd_delta(ws: Path, a) -> int:
         save_state(run, state, "delta", "first run — no previous run")
         print(f"delta: no previous run with findings.jsonl — {run.name} is the first")
         return 0
-    res = delta(json_rows(prev / "findings.jsonl"), json_rows(run / "findings.jsonl"))
+    before_rows, after_rows = json_rows(prev / "findings.jsonl"), json_rows(run / "findings.jsonl")
+    try:  # the tools that did not run this time, by component (`scan` writes it)
+        not_run = json.loads((run / "scan" / NOT_RUN).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        not_run = not_run_of(lines_of(run / "scan" / "not-run.txt"))
+    gone = gone_of(before_rows, not_run)
+    res = delta(before_rows, after_rows, lambda f: f["id"] in gone)
     before = {r["id"]: r.get("commit") for r in json.loads((prev / "state.json").read_text(encoding="utf-8"))["repos"]} \
         if (prev / "state.json").is_file() else {}
     moved = [{"id": r["id"], "before": before.get(r["id"]), "after": r.get("commit")} for r in state["repos"]
              if before.get(r["id"]) != r.get("commit")]
-    out = {"before": prev.name, "after": run.name, "moved": moved,
-           **{k: [{"id": f["id"], "tag": f["tag"], "level": f["level"], "file": f.get("file", "")} for f in v]
-              for k, v in res.items()}}
+    keep = ("id", "tag", "level", "file", "was", "was_level")
+    out = {"before": prev.name, "after": run.name, "repos_moved": moved,
+           **{k: [{x: f[x] for x in keep if x in f} | {"file": f.get("file", "")} for f in v] for k, v in res.items()}}
     (run / "delta.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     save_state(run, state, "delta")
-    print(f"delta {prev.name} → {run.name}: new {len(res['new'])}, fixed {len(res['fixed'])}, open {len(res['open'])}; "
-          f"repositories moved {len(moved)} — {run / 'delta.json'}")
+    print(f"delta {prev.name} → {run.name}: new {len(res['new'])}, fixed {len(res['fixed'])}, open {len(res['open'])} "
+          f"(file or line moved {len(res['moved'])}, level changed by the method {len(res['relevel'])}); "
+          f"gone with the scope {len(res['scope'])} (not fixes); repositories moved {len(moved)} — {run / 'delta.json'}")
     print("\n".join(bounded([f"new: {f['level']} {f['tag']} {f.get('file', '')}" for f in res["new"]],
                             str(run / "delta.json"))))
     return 0
@@ -1574,12 +1782,15 @@ def build_tasks(rows: list[dict], comps: dict, old: dict, ws: Path | None = None
         was = prev.get(key) or {k: v for k, v in base.items() if k in ("effort", "title", "needs", "owner")}
         owner = (owner_of(str(fs[0].get("file", "")).partition("/")[2], rules[cid])
                  or (was.get("owner", "") if ws and not (ws / "repos" / cid).is_dir() else "") or cid)  # no clone — the last
-        effort = was.get("effort", "?")
-        accept = [f"`{f['tag']}` is not reported at `{f.get('file') or f.get('key', '')}" + (f":{f['line']}" if f.get("line") else "")
-                  + "` — its check passes" + (f"; fix: {f['fix']}" if f.get("fix") else "") for f in fs]
+        effort = was.get("effort") or effort_rule(fs, cid in comps, c)
+        tx = task_tx(lang)
+        accept = [tx["by_check" if f.get("by_program") or str(f.get("source", "")).startswith("scanner:") else "by_review"]
+                  .format(tag=f["tag"], where=(f.get("file") or f.get("key", "")) + (f":{f['line']}" if f.get("line") else ""))
+                  + (f"; {tx['fix'].rstrip(':').lower()}: {f['fix']}" if f.get("fix") else "") for f in fs]
         tasks.append({"key": key, "component": cid, "role": comp["role"], "stack": comp["stack"], "tag": tag,
                       "axis": axes.get(tag, "quality"), "level": lv, "priority": c["priority"][lv], "edge": tag in edges,
                       "owner": owner, "zone": zone_of(fs[0], ops), "effort": effort,
+                      "effort_by": "coordinator" if was.get("effort") else "rule",
                       "quick": effort in c["quick_fix"]["effort"] and lv in c["quick_fix"]["levels"] and not was.get("needs"),
                       "summary": was.get("title") or task_title({"component": cid, "tag": tag}, {**TEXT[lang], "lang": lang}),
                       **({"title": was["title"]} if was.get("title") else {}),
@@ -1596,6 +1807,16 @@ def build_tasks(rows: list[dict], comps: dict, old: dict, ws: Path | None = None
     return tasks
 
 
+def effort_rule(fs: list[dict], own: bool, c: dict) -> str:
+    """A task's effort by its findings (`score.json` `effort_rule`): one place in one file — S; up to `M` places — M;
+    more, or a task of several components (not one pinned repository) — L. The coordinator changes it (`tasks --set`)."""
+    r = c.get("effort_rule", {"S": 1, "M": 5})
+    files = {f.get("file") or f.get("key", "") for f in fs}
+    if not own or len(fs) > r["M"]:
+        return "L"
+    return "S" if len(fs) <= r["S"] and len(files) <= 1 else "M"
+
+
 BUCKETS = ("urgent", "backlog", "optional")  # the findings' triage — slot `audit.assessment`, `#triage`
 CONFIRMED_TEST = re.compile(r"(?i)^(?:confirmed|подтвержден)")
 
@@ -1608,9 +1829,12 @@ def triage(rows: list[dict], comps: dict, tasks: list[dict], summ: dict, c: dict
     — backlog."""
     tri, out = c["triage"], {}
     over = summ.get("triage") if isinstance(summ.get("triage"), dict) else {}
-    risky = {str(n) for r in summ.get("risks") or [] if isinstance(r, dict) and r.get("level") in tri["risk_levels"]
-             for n in r.get("tasks") or []} if isinstance(summ.get("risks"), list) else set()
-    in_risk = {f["id"] for y in tasks if y.get("id") in risky for f in y.get("findings", [])}
+    risky: dict = {}  # task id → the first critical or high risk naming it
+    for r in summ.get("risks") or [] if isinstance(summ.get("risks"), list) else []:
+        if isinstance(r, dict) and r.get("level") in tri["risk_levels"]:
+            for n in r.get("tasks") or []:
+                risky.setdefault(str(n), f"risk {r.get('id', '?')} ({r['level']})")
+    in_risk = {f["id"]: risky[y["id"]] for y in tasks if y.get("id") in risky for f in y.get("findings", [])}
     for f in rows:
         if f.get("status", "open") != "open" or f.get("owner") in c.get("outside_owners", []):
             continue  # outside the component (`score.json` `outside_owners`) — no bucket, its own block
@@ -1625,7 +1849,7 @@ def triage(rows: list[dict], comps: dict, tasks: list[dict], summ: dict, c: dict
         elif f.get("invariant"):
             out[f["id"]] = ("urgent", "invariant")
         elif f["id"] in in_risk:
-            out[f["id"]] = ("urgent", "risk")
+            out[f["id"]] = ("urgent", in_risk[f["id"]])
         elif lv == "[SECURITY]" and CONFIRMED_TEST.match(str(f.get("confirmation") or "")):
             out[f["id"]] = ("urgent", "confirmed")
         elif lv in ("[SECURITY]", "[ERROR]") and tag in tri["loss_tags"]:
@@ -1649,6 +1873,9 @@ def task_buckets(tasks: list[dict], buckets: dict, c: dict | None = None) -> Non
             f["bucket"] = "outside" if f.get("owner") in out else buckets.get(f["id"], ("backlog", ""))[0]
         own = [f["bucket"] for f in y["findings"] if f["bucket"] != "outside"]
         y["bucket"] = min(own, key=BUCKETS.index) if own else "outside" if y["findings"] else "backlog"
+        why = sorted({buckets.get(f["id"], ("", ""))[1] for f in y["findings"] if f["bucket"] == y["bucket"]} - {""})
+        if y["bucket"] == "urgent" and why:
+            y["why"] = ", ".join(why)  # what made it urgent: a risk named in summary.json, an invariant, a public zone…
         y["quick"] = not y.get("needs") and y["bucket"] != "outside" and bool(y.get("quick") or (y.get("effort") in q.get("effort", [])
                                                                      and y["bucket"] in q.get("buckets", [])))
 
@@ -1661,47 +1888,132 @@ def stack_sections(tasks: list[dict]) -> dict:
     return out
 
 
-def task_text(t: dict) -> list[str]:
-    """The task draft: the line of fields, the findings, acceptance criteria, evidence."""
-    lines = [f"Owner: {t.get('owner', t['component'])}" + (f" ({t['zone']})" if t.get("zone", "team") != "team" else "")
-             + f" · effort: {t['effort']} · priority {t['priority']} · tag `{t['tag']}`"
-             f" · axis {t.get('axis', 'quality')}" + (" · between services" if t["edge"] else "")
-             + (" · quick fix" if t.get("quick") else "") + (f" · bucket {t['bucket']}" if t.get("bucket") else "")]
+def task_text(t: dict, lang: str = "en", names: dict | None = None) -> list[str]:
+    """The task draft in the run's language: the line of fields, the findings, acceptance criteria, evidence."""
+    x, zone = task_tx(lang), t.get("zone", "team")
+    lines = [f"{x['owner']}: {t.get('owner', t['component'])}" + (f" ({x['zones'].get(zone, zone)})" if zone != "team" else "")
+             + f" · {x['effort']}: {t['effort']} · {x['priority']} {t['priority']} · {x['tag']} `{t['tag']}`"
+             f" · {x['axis']} {t.get('axis', 'quality')}" + (f" · {x['edge']}" if t["edge"] else "")
+             + (f" · {x['quick']}" if t.get("quick") else "")
+             + (f" · {x['bucket']} {(names or {}).get(t['bucket'], t['bucket'])}" if t.get("bucket") else "")]
     if t.get("needs"):
-        lines.append(f"Depends on the other side — confirm: {t['needs']}; the effort holds only if it is confirmed")
+        lines.append(x["needs"].format(needs=t["needs"]))
     for f in t["findings"]:
         where = f.get("file", "") + (f":{f['line']}" if f.get("line") else "")
-        lines.append(f"- {f['level']} `{where}` — {f.get('what', '')}" + (f" Fix: {f['fix']}" if f.get("fix") else ""))
-    lines += ["", "Acceptance criteria:", *[f"- {x}" for x in t.get("acceptance", [])]]
-    lines += ["", "Evidence:", *[f"- `{x}`" for x in t.get("evidence", [])]]
+        lines.append(f"- {f['level']} `{where}` — {f.get('what', '')}" + (f" {x['fix']} {f['fix']}" if f.get("fix") else ""))
+    lines += ["", x["accept"], *[f"- {a}" for a in t.get("acceptance", [])]]
+    lines += ["", x["evidence"], *[f"- `{e}`" for e in t.get("evidence", [])]]
     return lines
+
+
+TASK_TEXT = {  # tasks.md, tasks.csv and ai/ — in the run's language (`state.json` `lang`)
+    "ru": {"owner": "Владелец", "effort": "трудоёмкость", "priority": "приоритет", "tag": "тег", "axis": "ось",
+           "edge": "между сервисами", "quick": "быстрое исправление", "bucket": "срочность",
+           "needs": "Зависит от другой стороны — подтвердить: {needs}; трудоёмкость верна, только если подтвердят",
+           "fix": "Исправить:", "accept": "Критерии приёмки:", "evidence": "Доказательства:",
+           "by_check": "`{tag}` не находится в `{where}` — проверка проходит",
+           "by_review": "повторное ревью не находит `{tag}` в `{where}`",
+           "title": "Задачи — {run}",
+           "head": "Черновик для трекера из открытых находок `findings.jsonl`: одна задача на компонент и тег, приоритет — по "
+                   "высшему уровню, порядок — [SECURITY], связи между сервисами, затем по уровню; владелец — `CODEOWNERS` "
+                   "репозитория, иначе компонент. Трудоёмкость S/M/L — по правилу (одно место в одном файле — S, до {m} "
+                   "мест — M, больше или несколько компонентов — L), координатор меняет её `audit.py tasks --set`; там же "
+                   "`title` — суть проблемы, когда имя тега шире, `join` — задача с той же причиной (её находки переходят "
+                   "туда), `needs` — что должна подтвердить другая сторона связи вне аудита. Зона — кто исправляет: "
+                   "команда, DevOps, платформа, вопрос продукту (`audit.py decide`). Импорт — `tasks.csv` (Jira CSV); "
+                   "в трекер ничего не пишется.",
+           "quick_head": "Быстрые исправления", "quick_rule": "Трудоёмкость S, уровень [ERROR] или выше либо срочность «Срочно».",
+           "quick_none": "Пока нет: нужна трудоёмкость S и уровень [ERROR] или выше либо срочность «Срочно».",
+           "columns": "| # | Задача | Срочность | Приоритет | Трудоёмкость | Владелец | Зона | Находок |",
+           "zones": {"team": "команда", "devops": "DevOps", "platform": "платформа", "product": "продукт"},
+           "ai_title": "{cid} — задачи для ИИ-агента",
+           "ai_how": "Каждый блок запускайте в репозитории `{cid}` (своя сессия): первая строка — команда, остальное — её "
+                     "текст. Порядок — как в списке: «Срочно», затем «В бэклог», затем «Необязательно».",
+           "repo": "Репозиторий: {repo} (компонент `{cid}`), проверен коммит {commit}", "branch": ", ветка {ref}",
+           "problem": "Проблема: тег `{tag}`, уровень {level}, приоритет {priority}",
+           "agree": ", связь между сервисами — согласуйте изменение с другой стороной",
+           "places": "Находки (пути от корня репозитория):", "done": "Готово, когда (вместе с исправлением):",
+           "limits": "Ограничения: сначала проверьте, что каждая находка ещё есть в текущем коде (аудит видел коммит "
+                     "{commit}; находки уже нет — сообщите, ничего не меняйте); только находки этой задачи — другие "
+                     "проблемы по пути — в отчёт, не в это изменение; без коммита и пуша без «да» пользователя.",
+           "ai_readme": "Задачи для ИИ-агента — {run}",
+           "ai_about": "Один файл на компонент; задача — блок, который отдают агенту в репозитории компонента: `/jdi-fix` — "
+                       "дефект в месте ([SECURITY], [ERROR]: сначала падающий тест, затем исправление), `/jdi` — улучшение "
+                       "(маршрут он выберет сам). Источник — те же задачи, что в `tasks.md` и `tasks.csv`.",
+           "ai_order": "Порядок: у каждого компонента сначала «{u}», затем «{b}», затем «{o}»; задачу между сервисами "
+                       "сначала согласуйте с другой стороной.",
+           "ai_cols": "| Компонент | Файл |", "apart": "Не один репозиторий — сначала договориться между командами",
+           "apart_about": "Эти задачи затрагивают несколько сервисов или систему целиком: блока для агента нет — решите, "
+                          "кто что меняет, затем дайте каждой стороне её часть задачей в её репозитории."},
+    "en": {"owner": "Owner", "effort": "effort", "priority": "priority", "tag": "tag", "axis": "axis",
+           "edge": "between services", "quick": "quick fix", "bucket": "bucket",
+           "needs": "Depends on the other side — confirm: {needs}; the effort holds only if it is confirmed",
+           "fix": "Fix:", "accept": "Acceptance criteria:", "evidence": "Evidence:",
+           "by_check": "`{tag}` is not reported at `{where}` — its check passes",
+           "by_review": "a repeat review does not find `{tag}` at `{where}`",
+           "title": "Tasks — {run}",
+           "head": "A draft for the tracker from the open findings of `findings.jsonl`: one task per component and tag, "
+                   "priority — by the highest level, order — [SECURITY], the links between services, then by level; owner "
+                   "— `CODEOWNERS` of the repository, else the component. Effort S/M/L — by the rule (one place in one file "
+                   "— S, up to {m} places — M, more or several components — L), the coordinator changes it with `audit.py "
+                   "tasks --set`; there also `title` — the problem's essence when the tag's name is wider, `join` — a task "
+                   "of the same cause (its findings move there), `needs` — what the other side of a link outside the audit "
+                   "must confirm. Zone — who fixes it: the team, DevOps, the platform, a question to the product "
+                   "(`audit.py decide`). Import — `tasks.csv` (Jira CSV); nothing is written to a tracker.",
+           "quick_head": "Quick fixes", "quick_rule": "Effort S, level [ERROR] or higher or bucket «urgent».",
+           "quick_none": "None yet: effort S and level [ERROR] or higher or bucket «urgent».",
+           "columns": "| # | Task | Bucket | Priority | Effort | Owner | Zone | Findings |",
+           "zones": {},
+           "ai_title": "{cid} — tasks for an AI agent",
+           "ai_how": "Run each block in the repository of `{cid}` (its own session): the first line is the command, the rest "
+                     "— its text. Order — as listed: urgent, then backlog, then optional.",
+           "repo": "Repository: {repo} (component `{cid}`), audited at commit {commit}", "branch": ", branch {ref}",
+           "problem": "Problem: tag `{tag}`, level {level}, priority {priority}",
+           "agree": ", a link between services — agree the change with the other side",
+           "places": "Findings (paths from the repository root):", "done": "Done when (with the fix):",
+           "limits": "Limits: first check each finding still holds in the current code (the audit saw commit {commit}; a "
+                     "finding already gone — report it, change nothing); only this task's findings — other problems seen "
+                     "on the way go to the report, not into this change; no commit or push without the user's «yes».",
+           "ai_readme": "Tasks for an AI agent — {run}",
+           "ai_about": "One file per component; a task — a fenced block to give an agent in that component's repository: "
+                       "`/jdi-fix` — a defect at a place ([SECURITY], [ERROR]: a failing test first, then the fix), `/jdi` "
+                       "— an improvement (it picks the route itself). The source — the same tasks as `tasks.md` and "
+                       "`tasks.csv`.",
+           "ai_order": "Order: every component's «{u}» first, then «{b}», then «{o}»; a task between services — agree it "
+                       "with the other side first.",
+           "ai_cols": "| Component | File |", "apart": "Not one repository — agree between the teams first",
+           "apart_about": "These tasks touch several services or the system as a whole: no agent block — decide who "
+                          "changes what, then give each side its part as a task in its repository."},
+}
+
+
+def task_tx(lang: str) -> dict:
+    return TASK_TEXT.get(lang, TASK_TEXT["en"])
 
 
 AI_DIR = "ai"  # instructions for an AI agent next to the tasks: README.md and one file per component
 FIX_LEVELS = ("[SECURITY]", "[ERROR]")  # a defect at a place — `/jdi-fix` (a failing test first); the rest — `/jdi`
 
 
-def ai_prompt(t: dict, repo: dict) -> list[str]:
-    """One task as a self-contained instruction for an agent in the component's repository: the command, the audited
-    commit, the findings with the file from the repository root, the acceptance criteria and the limits."""
+def ai_prompt(t: dict, repo: dict, lang: str = "en") -> list[str]:
+    """One task as a self-contained instruction for an agent in the component's repository, in the run's language: the
+    command, the audited commit, the findings with the file from the repository root, the acceptance criteria and the
+    limits."""
+    x = task_tx(lang)
     cmd = "/jdi-fix" if t["level"] in FIX_LEVELS else "/jdi"
     commit = str(repo.get("commit", ""))[:12] or "?"
     lines = [f"{cmd} {t['id']} {t['summary']}", "",
-             f"Repository: {repo.get('repo', t['component'])} (component `{t['component']}`), audited at commit {commit}"
-             + (f", branch {repo['ref']}" if repo.get("ref") else "") + ".",
-             f"Problem: tag `{t['tag']}`, level {t['level']}, priority {t['priority']}"
-             + (", a link between services — agree the change with the other side" if t["edge"] else "") + ".", "",
-             "Findings (paths from the repository root):"]
+             x["repo"].format(repo=repo.get("repo", t["component"]), cid=t["component"], commit=commit)
+             + (x["branch"].format(ref=repo["ref"]) if repo.get("ref") else "") + ".",
+             x["problem"].format(tag=t["tag"], level=t["level"], priority=t["priority"])
+             + (x["agree"] if t["edge"] else "") + ".", "", x["places"]]
     for f in t["findings"]:
         path = str(f.get("file", "")).removeprefix(f"{t['component']}/")
         lines.append(f"- {f['level']} `{path}" + (f":{f['line']}" if f.get("line") else "") + f"` — {f.get('what', '')}"
-                     + (f" Fix: {f['fix']}" if f.get("fix") else ""))
+                     + (f" {x['fix']} {f['fix']}" if f.get("fix") else ""))
     prefix = f"`{t['component']}/"
-    lines += ["", "Done when (with the fix):", *[f"- {x.replace(prefix, '`', 1)}" for x in t.get("acceptance", [])], "",
-              "Limits: first check each finding still holds in the current code (the audit saw commit "
-              f"{commit}; a finding already gone — report it, change nothing); only this task's findings — other "
-              "problems seen on the way go to the report, not into this change; no commit or push without the user's "
-              "«yes»."]
+    lines += ["", x["done"], *[f"- {a.replace(prefix, '`', 1)}" for a in t.get("acceptance", [])], "",
+              x["limits"].format(commit=commit)]
     return lines
 
 
@@ -1711,6 +2023,8 @@ def write_ai(run: Path, tasks: list[dict], state: dict, names: dict) -> list[str
     («system») — a list in `README.md` «agree between the teams first», no agent block; a task outside the component
     (bucket «outside»: the platform, a question to the product) — not for the team's agent. Returns the written paths."""
     tasks = [t for t in tasks if t.get("bucket") != "outside"]
+    lang = state.get("lang", "ru")
+    x = task_tx(lang)
     out = run / AI_DIR
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir()
@@ -1724,28 +2038,22 @@ def write_ai(run: Path, tasks: list[dict], state: dict, names: dict) -> list[str
         if cid not in repos:  # «system», a link between services without one repository: no agent block — agree first
             apart[cid] = items
             continue
-        md = [f"# {cid} — tasks for an AI agent", "",
-              f"Run each block in the repository of `{cid}` (its own session): the first line is the command, the rest — "
-              "its text. Order — as listed: urgent, then backlog, then optional.", ""]
+        md = [f"# {x['ai_title'].format(cid=cid)}", "", x["ai_how"].format(cid=cid), ""]
         for bucket in BUCKETS:
             group = [t for t in items if t.get("bucket", "backlog") == bucket]
             if not group:
                 continue
             md += [f"## {names[bucket]}", ""]
             for t in group:
-                body = ai_prompt(t, repos[cid])
+                body = ai_prompt(t, repos[cid], lang)
                 fence = "`" * max(3, 1 + max((len(m) for m in re.findall(r"`{3,}", "\n".join(body))), default=0))
                 md += [f"### {t['id']} — {t['summary']}", "", fence + "text", *body, fence, ""]
         f = out / f"{re.sub(r'[^A-Za-z0-9._-]+', '-', cid)}.md"
         f.write_text(masked("\n".join(md)), encoding="utf-8")
         written.append(f.name)
-    readme = [f"# Tasks for an AI agent — {run.name}", "",
-              "One file per component; a task — a fenced block to give an agent in that component's repository: "
-              "`/jdi-fix` — a defect at a place ([SECURITY], [ERROR]: a failing test first, then the fix), `/jdi` — an "
-              "improvement (it picks the route itself). The source — the same tasks as `tasks.md` and `tasks.csv`.", "",
-              "Order: every component's «" + names["urgent"] + "» first, then «" + names["backlog"] + "», then «"
-              + names["optional"] + "»; a task between services — agree it with the other side first.", "",
-              "| Component | File | " + " | ".join(names[b] for b in BUCKETS) + " |", "|---|---|" + "---|" * len(BUCKETS)]
+    readme = [f"# {x['ai_readme'].format(run=run.name)}", "", x["ai_about"], "",
+              x["ai_order"].format(u=names["urgent"], b=names["backlog"], o=names["optional"]), "",
+              x["ai_cols"] + " " + " | ".join(names[b] for b in BUCKETS) + " |", "|---|---|" + "---|" * len(BUCKETS)]
     for cid, items in by_comp.items():
         if cid in apart:
             continue
@@ -1753,9 +2061,7 @@ def write_ai(run: Path, tasks: list[dict], state: dict, names: dict) -> list[str
         readme.append(f"| {cid} | [{f}]({f}) | " + " | ".join(str(sum(1 for t in items if t.get('bucket') == b))
                                                          for b in BUCKETS) + " |")
     if apart:
-        readme += ["", "## Not one repository — agree between the teams first", "",
-                   "These tasks touch several services or the system as a whole: no agent block — decide who changes what, "
-                   "then give each side its part as a task in its repository.", ""]
+        readme += ["", f"## {x['apart']}", "", x["apart_about"], ""]
         for cid, items in apart.items():
             readme += [f"- {t['id']} {t['level']} — {t['summary']} (`{t['tag']}`)" for t in items]
     (out / "README.md").write_text(masked("\n".join(readme) + "\n"), encoding="utf-8")
@@ -1787,52 +2093,79 @@ def cmd_tasks(ws: Path, a) -> int:
     if not (run / "findings.jsonl").is_file():
         raise LookupError(f"{run.name}: no findings.jsonl — audit.py merge first")
     old = {}
+    lang = state.get("lang", "ru")
     if (run / "tasks.json").is_file():
-        old = {t["key"]: {k: t[k] for k in ("effort", "title", "join", "joined", "needs", "owner") if t.get(k)}
-               for t in json.loads((run / "tasks.json").read_text(encoding="utf-8"))}
+        was = json.loads((run / "tasks.json").read_text(encoding="utf-8"))
+        old = {t["key"]: {k: t[k] for k in ("effort", "title", "join", "joined", "needs", "owner") if t.get(k)
+                          and not (k == "effort" and (t.get("effort_by") == "rule" or t[k] == "?"))} for t in was}
+        set_fields(old, {t["id"]: t["key"] for t in was}, getattr(a, "set", None) or [])
+    elif getattr(a, "set", None):
+        raise LookupError(f"{run.name}: no tasks.json — audit.py tasks first, then --set")
     rows, comps = json_rows(run / "findings.jsonl"), components(ws, state)
-    tasks = build_tasks(rows, comps, old, ws, state.get("lang", "ru"))
+    tasks = build_tasks(rows, comps, old, ws, lang)
     task_buckets(tasks, triage(rows, comps, tasks, load_summary(run), sc.conf()), sc.conf())
-    names = TEXT[state.get("lang", "ru")]["buckets"]
+    names, x = TEXT[lang]["buckets"], task_tx(lang)
     (run / "tasks.json").write_text(json.dumps(tasks, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    md = [f"# Tasks — {run.name}", "",
-          "A draft for the tracker from the open findings of `findings.jsonl`: one task per component and tag, priority — "
-          "by the highest level, order — [SECURITY], the links between services, then by level; owner — `CODEOWNERS` of "
-          "the repository, else the component. Effort S/M/L — the coordinator, the field `effort` of `tasks.json`; "
-          "`title` — the problem's essence when the tag's name is wider; `join` — the key of another task with the same "
-          "cause (its findings move there); `needs` — what the other side of a link outside the audit must confirm; "
-          "`audit.py tasks` again keeps them. Zone — who fixes it: the team, DevOps, the platform, a question to the "
-          "product (`audit.py decide`). Import — `tasks.csv` (Jira CSV: Summary, Description, Priority, Labels — the "
-          "tag, Labels — the axis, Component); nothing is written to a tracker.", ""]
+    md = [f"# {x['title'].format(run=run.name)}", "", x["head"].format(m=sc.conf().get("effort_rule", {}).get("M", 5)), ""]
     quick = [t for t in tasks if t["quick"]]
-    md += ["## Quick fixes", "", "Effort S, level [ERROR] or higher or bucket «urgent» (`score.json` `quick_fix`)." if quick
-           else "None yet: effort S and level [ERROR] or higher or bucket «urgent» (`score.json` `quick_fix`).", ""]
+    md += [f"## {x['quick_head']}", "", x["quick_rule"] if quick else x["quick_none"], ""]
     md += [f"- {t['id']} {t['priority']} {t['summary']} — {t['owner']}" for t in quick] + ([""] if quick else [])
     for name, items in stack_sections(tasks).items():
-        md += [f"## {name}", "", "| # | Task | Bucket | Priority | Effort | Owner | Zone | Findings |",
-               "|---|---|---|---|---|---|---|---|"]
+        md += [f"## {name}", "", x["columns"], "|---|---|---|---|---|---|---|---|"]
         md += [f"| {t['id']} | {t['summary'].replace('|', '/')} | {names[t['bucket']]} | {t['priority']} | "
-               f"{t['effort']}{'*' if t.get('needs') else ''} | {t['owner'].replace('|', '/')} | {t.get('zone', 'team')} | "
-               f"{len(t['findings'])} |" for t in items]
+               f"{t['effort']}{'*' if t.get('needs') else ''} | {t['owner'].replace('|', '/')} | "
+               f"{x['zones'].get(t.get('zone', 'team'), t.get('zone', 'team'))} | {len(t['findings'])} |" for t in items]
         for t in items:
-            md += ["", f"### {t['id']} — {t['summary']}", "", *task_text(t)]
+            md += ["", f"### {t['id']} — {t['summary']}", "", *task_text(t, lang, names)]
         md.append("")
     (run / "tasks.md").write_text(masked("\n".join(md)), encoding="utf-8")
     with (run / "tasks.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["Summary", "Description", "Priority", "Labels", "Labels", "Component", "Bucket", "Zone"])
         for t in tasks:
-            w.writerow([masked(str(x)) for x in (t["summary"], "\n".join(task_text(t)), t["priority"], t["tag"], t["axis"],
-                                                 t["component"], names[t["bucket"]], t.get("zone", "team"))])
+            w.writerow([masked(str(v)) for v in (t["summary"], "\n".join(task_text(t, lang, names)), t["priority"], t["tag"],
+                                                 t["axis"], t["component"], names[t["bucket"]], t.get("zone", "team"))])
     ai = write_ai(run, tasks, state, names)
     save_state(run, state, "tasks")
     print(f"ai: {run / AI_DIR} — {len(ai) - 1} component file(s) of instructions for an agent")
     print("buckets: " + " · ".join(f"{names[k]}: {sum(1 for t in tasks if t['bucket'] == k)}" for k in (*BUCKETS, "outside"))
           + " (tasks)")
-    print(f"tasks: {len(tasks)} ({sum(1 for t in tasks if t['effort'] == '?')} without effort, {len(quick)} quick fixes) — "
+    print(f"tasks: {len(tasks)} (effort by the rule {sum(1 for t in tasks if t['effort_by'] == 'rule')}, by the coordinator "
+          f"{sum(1 for t in tasks if t['effort_by'] == 'coordinator')}; {len(quick)} quick fixes) — "
           f"{run / 'tasks.md'}, {run / 'tasks.csv'}")
-    print("\n".join(bounded([f"- {t['id']} {t['priority']} {t['summary']}" for t in tasks], str(run / "tasks.md"))))
+    print("\n".join(bounded([f"- {t['id']} {t['priority']} {t['effort']} {t['summary']}" for t in tasks], str(run / "tasks.md"))))
+    urgent = [t for t in tasks if t["bucket"] == "urgent"]
+    if urgent:  # why each is urgent: a risk of summary.json moves a task here — the link is seen, not a side effect
+        print("urgent because:")
+        print("\n".join(bounded([f"- {t['id']} → {t.get('why', 'coordinator')}" for t in urgent], str(run / "tasks.json"))))
+    if state.get("level_questions"):
+        print(f"WARNING: {len(state['level_questions'])} level question(s) of merge not decided — retag or "
+              "`merge --level <id>=catalog|<tag>`, then merge and tasks again")
     return 0
+
+
+TASK_FIELDS = ("effort", "title", "join", "needs")  # `tasks --set`: the coordinator's fields, kept on a rerun
+
+
+def set_fields(old: dict, keys: dict, sets: list[list[str]]) -> None:
+    """`tasks --set T<n>|<key> field=value …` into `old` (by the task key): effort S/M/L, title, join (T<n> or a key of
+    the target task), needs; an empty value — the field dropped (effort — back to the rule)."""
+    for item in sets:
+        task, *pairs = item
+        key = keys.get(task, task)
+        if key not in keys.values():
+            raise LookupError(f"tasks --set: no task {task} (ids and keys of tasks.json)")
+        for pair in pairs:
+            k, sep, v = pair.partition("=")
+            if not sep or k not in TASK_FIELDS:
+                raise ValueError(f"tasks --set {task}: «{pair}» — field=value, field one of {', '.join(TASK_FIELDS)}")
+            if k == "effort" and v not in ("S", "M", "L", ""):
+                raise ValueError(f"tasks --set {task}: effort S, M or L")
+            v = keys.get(v, v) if k == "join" else v
+            if v:
+                old.setdefault(key, {})[k] = v
+            else:
+                old.get(key, {}).pop(k, None)
 
 
 # ---- report
@@ -1986,6 +2319,8 @@ TEXT = {
            "tests_col": "Тесты", "tests_fact": {"none": "тестов нет", "not_in_ci": "есть, в CI не запускаются",
                                                 "in_ci": "запускаются в CI", "unknown": "не известно"},
            "coverage": "Покрытие", "no_cov": "не измерено", "cov_red": "упали тесты: {x}", "cov_red0": "упали тесты", "cov_part": "часть не измерена", "axis_tests": "Оценка тестов",
+           "tests_by": {"coverage": "ограничена покрытием", "failed": "ограничена: упали тесты",
+                        "coverage unknown": "покрытие неизвестно"},
            "pd": "Карта персональных данных", "pd_none": "Не построено: нет карты персональных данных.",
            "pd_note": "Кандидат — имя поля из словаря персональных данных, не доказательство: где данные хранятся, "
                       "куда уходят, пишутся ли в журнал и шифруются ли — подтверждает проверка связей.",
@@ -2028,7 +2363,8 @@ TEXT = {
            "chart_findings": "Открытые находки по компонентам и уровням", "delta": "Изменения с прошлого аудита",
            "no_delta": "Сравнения нет: {why}.", "first_run": "первый прогон", "no_delta_file": "сравнение не построено",
            "before": "До", "after": "После", "new": "Новые", "fixed": "Исправлены", "still": "Остались",
-           "moved": "Сдвинулись", "none": "нет", "scanners": "Сканеры", "scanner": "Сканер",
+           "moved": "Сдвинулись репозитории", "relocated": "Из них сменили файл или строку",
+           "relevel": "Из них уровень сменила методика", "scope": "Ушли со сменой охвата (не исправлены)", "none": "нет", "scanners": "Сканеры", "scanner": "Сканер",
            "not_checked": "Не проверено (полный список)",
            "evidence": "Доказательства",
            "evidence_note": "Каждая находка с id, коммитом, файлом, строкой, источником и подтверждением — в файле "
@@ -2039,6 +2375,9 @@ TEXT = {
            "precision_val": "{p}% — {fp} из {n} находок прогона {prev} команда признала ложными",
            "precision_none": "недостаточно данных — нет прошлого прогона", "spend": "Фактический расход",
            "spend_none": "расход не записан",
+           "spend_total": "всего {total} токенов (агенты и оркестратор), из них вывод — не меньше {out}; стоимость — {cost} "
+                          "единиц цены ввода, доля оркестратора — {share}",
+           "spend_agents": "все агенты: {n}, всего {tok} токенов, стоимость {cost}", "na": "нет данных",
            "kinds": {"scanner": "Сканеры", "map": "Карта", "pin": "Репозитории", "coverage": "Покрытие",
                      "cut": "Направления", "design": "UX/UI", "phase": "Этапы"},
            "kind_line": "{kind}: {reason} ({subjects})", "more_gaps": "и ещё {n} ограничений",
@@ -2068,9 +2407,17 @@ TEXT = {
                (r"^([\w.-]+): not run: running the repository's code not allowed$",
                 r"\1: не запускался — запуск кода репозитория не разрешён"),
                (r"^([\w.-]+): not run: no network permission$", r"\1: не запускался — нет разрешения на сеть"),
+               (r"^([\w.-]+): not run: no permission to download the vulnerability database.*$",
+                r"\1: не запускался — нет разрешения на загрузку базы уязвимостей"),
+               (r"^([\w.-]+): not run: no permission to fetch rules.*$", r"\1: не запускался — нет разрешения на загрузку правил"),
+               (r"^([\w.-]+): the repository's \.semgrepignore is honoured.*$",
+                r"\1: учтён .semgrepignore репозитория — названные в нём файлы не проверены"),
                (r"^([\w.-]+): partial: (\d+) files or packages not loaded.*$",
                 r"\1: проверено частично — не загружено файлов или пакетов: \2"),
                (r"^([\w.-]+): partial: (\d+) general errors.*$", r"\1: проверено частично — общих ошибок: \2"),
+               (r"^([\w.-]+): partial: ([^\s:]+): .*$", r"\1: проверено частично — не проверена папка \2"),
+               (r"^([\w.-]+): partial: (\d+) workspaces not analysed.*$",
+                r"\1: проверено частично — не проверено рабочих областей: \2"),
                (r"^not checked: go — no module cache$", "go не проверен — нет кэша модулей"),
                (r"^partial: go — (\d+) of (\d+) modules not in the module cache$",
                 r"проверено частично: go — \1 из \2 модулей нет в кэше"),
@@ -2094,6 +2441,8 @@ TEXT = {
                (r"^personal data map — not built.*$", "карта персональных данных не построена"),
                (r"^old clients against \S+ — not checked.*$", "старые версии клиентов не проверены"),
                (r"^system map failed.*$", "карта системы не построена"),
+               (r"^C3 — not built.*$", "C3 не построена: в карте нет модулей со слоем предметной области"),
+               (r"^the clone has test files not in the commit.*$", "в клоне тесты фазы 8 — покрытие меряется до них"),
                (r"^running the repository's code on this machine not allowed.*$", "запуск кода репозитория не разрешён"),
                (r"^coverage not measured: running allowed only in (.+)$", r"запуск разрешён только в среде \1"),
                (r"^no slot test\.coverage(?:\.docker)? in the repository's modules.*$", "нет команды покрытия для стека"),
@@ -2218,6 +2567,8 @@ TEXT = {
            "tests_col": "Tests", "tests_fact": {"none": "no tests", "not_in_ci": "present, not run in CI",
                                                 "in_ci": "run in CI", "unknown": "not known"},
            "coverage": "Coverage", "no_cov": "not measured", "cov_red": "tests failed: {x}", "cov_red0": "tests failed", "cov_part": "partly not measured", "axis_tests": "Tests score",
+           "tests_by": {"coverage": "capped by the coverage", "failed": "capped: tests failed",
+                        "coverage unknown": "coverage unknown"},
            "pd": "Personal data map", "pd_none": "Not built: no personal data map.",
            "pd_note": "A candidate is a field name from the personal data dictionary, not proof: where the data is "
                       "stored, sent, logged and encrypted — confirmed by the link check.",
@@ -2252,7 +2603,8 @@ TEXT = {
            "not_pinned": "not pinned", "chart_findings": "Open findings by component and level",
            "delta": "Changes since the last audit", "no_delta": "No comparison: {why}.", "first_run": "the first run",
            "no_delta_file": "no comparison built", "before": "Before", "after": "After", "new": "New", "fixed": "Fixed",
-           "still": "Still open", "moved": "Repositories moved", "none": "none", "scanners": "Scanners",
+           "still": "Still open", "moved": "Repositories moved", "relocated": "Of them, the file or line moved",
+           "relevel": "Of them, the level changed by the method", "scope": "Gone with the scope (not fixed)", "none": "none", "scanners": "Scanners",
            "scanner": "Scanner", "not_checked": "Not checked (the full list)", "evidence": "Evidence",
            "evidence_note": "Each finding with its id, commit, file, line, source and confirmation — findings.jsonl of "
                             "the run; the full finding texts and the tracker tasks — tasks.csv. The appendix tables "
@@ -2262,6 +2614,9 @@ TEXT = {
            "precision_val": "{p}% — {fp} of {n} findings of {prev} judged false by the team",
            "precision_none": "not enough data — no previous run", "spend": "Actual cost",
            "spend_none": "cost not recorded",
+           "spend_total": "{total} tokens in all (agents and orchestrator), of it output — at least {out}; cost — {cost} "
+                          "input price units, orchestrator — {share}",
+           "spend_agents": "all agents: {n}, total {tok} tok, cost {cost}", "na": "n/a",
            "kinds": {"scanner": "Scanners", "map": "Map", "pin": "Repositories", "coverage": "Coverage",
                      "cut": "Directions", "design": "UX/UI", "phase": "Phases"},
            "kind_line": "{kind}: {reason} ({subjects})", "more_gaps": "and {n} more limits",
@@ -2287,11 +2642,17 @@ CODE = re.compile(r"`[^`]*`")
 LATIN, CYRILLIC = re.compile(r"[A-Za-z]"), re.compile(r"[А-Яа-яЁё]")
 
 
+IDENT = re.compile(r"\w+\(\)|[a-z]+[A-Z]\w*|[A-Z][a-z0-9]+[A-Z]\w*|[A-Z0-9]{2,}s?|<\w+>?")  # code names: call(), camelCase,
+# PascalCase, ACRONYM(s), <Tag>
+
+
 def latin_heavy(text: str, ids=()) -> bool:
     """Over half of the letters Latin (at least 8 letters) — a cell not in Russian; not counted: code spans, the
-    component ids `ids`, paths and ids (a word with `/`, `.`, `_`, `-` or a digit inside)."""
+    component ids `ids`, paths and ids (a word with `/`, `.`, `_`, `-` or a digit inside), code names (`IDENT`: a call
+    `name()`, camelCase, PascalCase, an acronym, a `<Tag>`)."""
     plain = " ".join(w for w in CODE.sub("", str(text)).split()
-                     if w.strip(":,;()«»") not in ids and not re.search(r"\w[/._\-\d]|[/._\-\d]\w", w))
+                     if w.strip(":,;()«»") not in ids and not re.search(r"\w[/._\-\d]|[/._\-\d]\w", w)
+                     and not IDENT.fullmatch(w.strip(":,;«»!?").removesuffix(",")))
     lat = len(LATIN.findall(plain))
     return lat >= 8 and lat > len(CYRILLIC.findall(plain))
 
@@ -2391,17 +2752,17 @@ def gaps(ws: Path, run: Path, state: dict, t: dict) -> list[tuple[str, str, str]
         m = re.match(r"([\w.-]+): (.+?) — (.*)$", x)
         if m:
             name = t["scanner_names"].get(m.group(2), m.group(2))
-            out.append(("scanner", m.group(1), f"{name} — {ru(m.group(3), t)}"))
+            out.append(("scanner", m.group(1), f"{name} — {ru(brief(m.group(3), ws), t)}"))
         else:
-            out.append(("scanner", "", ru(x, t)))
+            out.append(("scanner", "", ru(brief(x, ws), t)))
     for x in lines_of(run / "map" / "not-mapped.txt"):
         m = re.match(r"([\w.-]+): (.*)$", x)
-        out.append(("map", m.group(1), ru(m.group(2), t)) if m and m.group(1) in {r["id"] for r in state["repos"]}
-                   else ("map", "", ru(x, t)))
-    out += [("pin", r["id"], ru(str(r["error"]), t)) for r in state["repos"] if r.get("error")]
+        out.append(("map", m.group(1), ru(brief(m.group(2), ws), t)) if m and m.group(1) in {r["id"] for r in state["repos"]}
+                   else ("map", "", ru(brief(x, ws), t)))
+    out += [("pin", r["id"], ru(brief(str(r["error"]), ws), t)) for r in state["repos"] if r.get("error")]
     try:
         cov = json.loads((run / COVERAGE).read_text(encoding="utf-8"))
-        out += [("coverage", k, ru(str(v.get("reason", "")), t)) for k, v in cov.items()
+        out += [("coverage", k, ru(brief(str(v.get("reason", "")), ws), t)) for k, v in cov.items()
                 if isinstance(v, dict) and v.get("status") != "ok"]
     except (OSError, ValueError):
         out.append(("coverage", "", t["no_cov"]))
@@ -2561,6 +2922,17 @@ def light(found: list[dict], buckets: dict, broken: int = 0) -> str:
     business invariant — red, a backlog one — yellow, else green."""
     got = {buckets[f["id"]][0] for f in found if f["id"] in buckets}
     return "red" if broken or "urgent" in got else "yellow" if "backlog" in got else "green"
+
+
+def coverage_facts(run: Path) -> dict:
+    """{component: {percent, failed}} of the measured ones in `coverage.json` — for the tests axis (`score.py` `scores`):
+    the lowest percent of its runs; failed — its tests failed."""
+    try:
+        cov = json.loads((run / COVERAGE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: {"percent": min(v.get("percent") or [100.0]), "failed": "tests failed" in str(v.get("reason", ""))}
+            for k, v in cov.items() if isinstance(v, dict) and v.get("status") == "ok"}
 
 
 def coverage_cells(run: Path, ids: list[str], t: dict) -> dict:
@@ -3172,12 +3544,15 @@ def confirmation_of(fs: list[dict], t: dict) -> str:
 def fold(items: list[dict], t: dict, by_tag: bool = False) -> list[list[tuple]]:
     """The findings of one table folded — one group of (finding, what, fix), the highest level first: one problem
     (`problem_key`: a dependency's advisories, a file from several scanners) or the same tag and text in several
-    places; `by_tag` (the blocks «Backlog» and «Optional») — a [WARNING] or [INFO] by its tag alone."""
+    places; `by_tag` (the blocks «Backlog» and «Optional») — a [WARNING] or [INFO] by its tag alone, except a vulnerable
+    dependency: by its package, a row without a package (an agent's) — by its text (advisories of several packages are
+    not one row)."""
     groups: dict = {}
     for f in sorted(items, key=lambda f: (LEVELS.index(f["level"]), f.get("tag", ""), f.get("file", ""), f.get("line") or 0)):
         what, fix = scanner_text(f, t)
         k = problem_key(f)
-        key = ("tag", f["tag"]) if by_tag and f["level"] in ("[WARNING]", "[INFO]") else k if k[0] != "id" \
+        dep = f.get("tag") == "dependency-risk"
+        key = ("tag", f["tag"]) if by_tag and f["level"] in ("[WARNING]", "[INFO]") and not dep else k if k[0] != "id" \
             else (f["tag"], norm(what))
         groups.setdefault(key, []).append((f, what, fix))
     return list(groups.values())
@@ -3188,7 +3563,7 @@ def group_what(fs: list[tuple], t: dict) -> str:
     under one tag — the first and «and N more»; else the text."""
     f, what, _ = fs[0]
     advs = list(dict.fromkeys(dep_of(y[0])[2] for y in fs if y[0].get("tag") == "dependency-risk" and dep_of(y[0])[2]))
-    if len(advs) > 1:
+    if len(advs) > 1 and dep_of(f)[1]:
         return t["dep_group"].format(pkg=dep_of(f)[1], n=len(advs), advs=", ".join(adv_ref(a) for a in advs[:3])
                                      + (", …" if len(advs) > 3 else "")) + dep_notes(f, t)
     more = len({norm(y[1]) for y in fs}) - 1
@@ -3356,7 +3731,9 @@ def extra_blocks(reader: str, x) -> list:
         cov, cr = coverage_cells(x.run, list(x.comps), t), x.res["components"]
         return [{"type": "table", "columns": [t["component"], t["tests_col"], t["coverage"], t["axis_tests"]],
                  "rows": [[k, t["tests_fact"].get(v.get("tests", "unknown"), t["tests_fact"]["unknown"]), cov[k],
-                           cr[k]["axes"].get("tests", t["no_cov"])] for k, v in x.comps.items()]}]
+                           f"{cr[k]['axes'].get('tests', t['no_cov'])}"
+                           + (f" ({t['tests_by'][cr[k]['tests_by']]})" if cr[k].get("tests_by") in t["tests_by"] else "")]
+                          for k, v in x.comps.items()]}]
     return [h(t["pd"]), *pd_blocks(x.run, t)]
 
 
@@ -3508,16 +3885,23 @@ def precision(ws: Path, run: Path, t: dict) -> str:
     return t["precision_val"].format(p=round(100 * (len(rows) - fp) / len(rows)), fp=fp, n=len(rows), prev=prev.name)
 
 
+SPEND_TOTAL = re.compile(r"Task total \(agents \+ orchestrator\): (?P<total>[^,]+?), of it output — at least "
+                         r"(?P<out>[^;]+?); cost — (?P<cost>[^;]+?) input price units, orchestrator — (?P<share>[^;.]+)")
+
+
 def spend_line(run: Path, t: dict) -> str:
     """The run's spend from `usage.md` (`tools/usage/session.py spend`): the task total, else the all-agents row."""
     text = run / "usage.md"
     for line in lines_of(text):
-        if "Task total" in line:
+        m = SPEND_TOTAL.search(line.replace("**", ""))
+        if m:
+            return t["spend_total"].format(**{k: v.replace("n/a", t["na"]) for k, v in m.groupdict().items()})
+        if "Task total" in line:  # another form of the line — as it is
             return line.replace("**", "")
     for line in lines_of(text):
         if line.startswith("| **all agents** |"):
             cells = [x.strip().replace("**", "") for x in line.strip("|").split("|")]
-            return f"all agents: {cells[1]}, total {cells[3]} tok, cost {cells[7]}" if len(cells) > 7 else line
+            return t["spend_agents"].format(n=cells[1], tok=cells[3], cost=cells[7]) if len(cells) > 7 else line
     return t["spend_none"]
 
 
@@ -3529,7 +3913,8 @@ def report_context(ws: Path, run: Path, state: dict, lang: str, draft: bool):
     comps = components(ws, state)
     c, axes = sc.conf(), sc.tag_axes()
     res = sc.scores(rows, {k: v["role"] for k, v in comps.items()}, c, axes,
-                    {k: v["zone"] for k, v in comps.items() if v.get("zone")}, {k: v["tests"] for k, v in comps.items()})
+                    {k: v["zone"] for k, v in comps.items() if v.get("zone")}, {k: v["tests"] for k, v in comps.items()},
+                    coverage_facts(run))
     outside = [f for f in rows if f.get("status", "open") == "open" and f.get("owner") in c.get("outside_owners", [])]
     opened = [f for f in rows if f.get("status", "open") == "open" and f not in outside]
     tasks = json.loads((run / "tasks.json").read_text(encoding="utf-8")) if (run / "tasks.json").is_file() \
@@ -3676,7 +4061,11 @@ def delta_blocks(run: Path, state: dict, t: dict) -> list:
     blocks = [{"type": "kv", "items": [[t["before"], d.get("before", "")], [t["after"], d.get("after", "")],
                                        [t["new"], len(d.get("new", []))], [t["fixed"], len(d.get("fixed", []))],
                                        [t["still"], len(d.get("open", []))],
-                                       [t["moved"], ", ".join(m["id"] for m in d.get("moved", [])) or t["none"]]]}]
+                                       [t["relocated"], len(d.get("moved", [])) if "repos_moved" in d else t["none"]],
+                                       [t["relevel"], len(d.get("relevel", []))],
+                                       [t["scope"], len(d.get("scope", []))],
+                                       [t["moved"], ", ".join(m["id"] for m in d.get("repos_moved", d.get("moved", []))
+                                                              if "before" in m) or t["none"]]]}]
     for k in ("new", "fixed"):
         if d.get(k):
             blocks.append({"type": "table", "caption": t[k], "columns": [t["level"], t["problem"], t["where"]],
@@ -3726,7 +4115,8 @@ def size_lines(pdf: Path, spec: dict, x) -> list[str]:
     if got:
         out.append(f"pages: {got['total']}" + "".join(f"; {k} {got[k]} (guide {lo}–{hi})" for k, (lo, hi) in PAGES.items()
                                                        if k in got))
-        out += [f"WARNING: {k} — {got[k]} pages, over {hi}: shorten the texts or move detail to the appendices"
+        out += [f"WARNING: {k} — {got[k]} pages, over {hi}: shorten it by the guide (`assessment.md#limits`) — fold the "
+                "[INFO] and [WARNING] rows by kind, move detail to the appendices, cut the evidence to sums; build again"
                 for k, (_, hi) in PAGES.items() if got.get(k, 0) > hi]
     n = len(risks_of(x))
     if x.opened and not x.draft and not RISKS[0] <= n <= RISKS[1]:
@@ -3757,8 +4147,13 @@ def cmd_report(ws: Path, a) -> int:
                        timeout=TIMEOUT)
     print("\n".join(bounded((p.stdout + p.stderr).strip().splitlines(), str(out))))
     print(("draft — " if a.draft else "") + x.ck.line())
-    print("problems by bucket: " + " · ".join(f"{x.t['buckets'][k]}: {len(problems(x.in_bucket[k]))}" for k in BUCKETS))
+    print("problems by bucket (a problem — findings of one cause, `assessment.md#numbers`): "
+          + " · ".join(f"{x.t['buckets'][k]}: {len(problems(x.in_bucket[k]))} (of {len(x.in_bucket[k])} findings)"
+                       for k in BUCKETS) + f"; open findings {len(x.opened)}")
     print("\n".join(size_lines(out / "report.pdf", spec, x)))
+    if state.get("level_questions"):
+        print(f"WARNING: {len(state['level_questions'])} level question(s) of merge not decided — the report keeps the "
+              "agents' levels; retag or `merge --level <id>=catalog|<tag>`")
     if p.returncode in (0, 2) and (out / "report.html").is_file() and not a.draft:
         save_state(run, state, "report", "" if p.returncode == 0 and not a.html_only else "HTML only — no PDF")
     return p.returncode
@@ -3812,6 +4207,25 @@ def cmd_mark(ws: Path, a) -> int:
     return 0
 
 
+def stale_copy(ws: Path) -> str:
+    """The framework copy of the workspace (`.jdi/framework/VERSION`: `source` commit, `clone` path) behind its clone's
+    HEAD — a line to update before `pin`; '' — current, a symlink or the clone not on this machine."""
+    try:
+        ver = json.loads((ws / ".jdi" / "framework" / "VERSION").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    src, clone = str(ver.get("source") or ""), Path(str(ver.get("clone") or ""))
+    src = src.split("+")[0]  # «<sha>+local» — installed from a clone with local edits: the commit is what counts
+    if not re.fullmatch(r"[0-9a-f]{7,40}", src) or not (clone / ".git").exists():
+        return ""
+    head = git(["rev-parse", "HEAD"], clone).stdout.strip()
+    if not head or head.startswith(src):
+        return ""
+    n = git(["rev-list", "--count", f"{src}..HEAD"], clone).stdout.strip()
+    return (f"WARNING: the framework copy is behind its clone ({src} → {head[:7]}, {n or '?'} commit(s)): "
+            f"`install.sh --update {ws}` from {clone} before `pin` (a run on two versions mixes its phases)")
+
+
 def cmd_status(ws: Path, a) -> int:
     run = run_dir(ws, a.key)
     state = {}
@@ -3829,6 +4243,9 @@ def cmd_status(ws: Path, a) -> int:
         print(f"- {name}: " + ("—" if not m else m["status"] + (f" ({m['reason']})" if m.get("reason") else "")))
     nxt = next((p for p in PHASES if not marks.get(p)), None)
     print(f"next: {nxt} — {NEXT[nxt].replace('<ws>', str(ws))}" if nxt else "all phases done")
+    stale = stale_copy(ws) if nxt else ""
+    if stale:
+        print(stale)
     return 0
 
 
@@ -3843,6 +4260,8 @@ def main() -> int:
         p.add_argument("ws")
         p.add_argument("--key")
     parsers[4].add_argument("--prev")
+    parsers[3].add_argument("--level", nargs="*", metavar="ID=catalog|TAG")
+    parsers[7].add_argument("--set", nargs="+", action="append", metavar="T<n>|KEY FIELD=VALUE")
     parsers[6].add_argument("phase", choices=PHASES)
     how = parsers[6].add_mutually_exclusive_group()
     how.add_argument("--skipped", metavar="REASON")
@@ -3852,6 +4271,7 @@ def main() -> int:
     parsers[8].add_argument("--draft", action="store_true")
     parsers[9].add_argument("--keep", nargs="*", metavar="ID")
     parsers[0].add_argument("--allow-local", action="store_true")
+    parsers[0].add_argument("--ref", nargs="*", metavar="ID=BRANCH")
     parsers[0].add_argument("--only", metavar="DIM,DIM")
     parsers[0].add_argument("--lang", choices=tuple(TEXT))
     parsers[1].add_argument("--scanners-network", action="store_true")
@@ -3861,6 +4281,7 @@ def main() -> int:
     parsers[10].add_argument("--elsewhere", nargs="*", metavar="ID=ENV")
     parsers[10].add_argument("--docker", nargs="*", metavar="ID")
     parsers[10].add_argument("--host-keys", nargs="*", metavar="ID")
+    parsers[10].add_argument("--timeout", type=int, default=TIMEOUT, metavar="S")
     parsers[11].add_argument("--declined", metavar="NAME,NAME")
     parsers[12].add_argument("--task", nargs="+", required=True, metavar="T")
     parsers[12].add_argument("--status", choices=STATUSES)

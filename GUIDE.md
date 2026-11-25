@@ -7,7 +7,7 @@ Everything specific plugs in as modules (`modules/`); the core knows none of the
 | Kind | Modules |
 |---|---|
 | Direction — what the task is | Backend, Frontend, Mobile development (shared base `software`), DevOps (delivery and operation); Business analysis, Product (requirements), Documentation, Data analysis, Marketing (copy), Research, Legal documents, Books & courses |
-| Stack — language and framework | Go, Go SDK (`gosdk-*`), PHP, Laravel; SDK and organization modules of other sources plug into the same chains; frontend and mobile — general rules of the direction until a stack module exists |
+| Stack — language and framework | Go, Go SDK (`gosdk-*`), PHP, Laravel, Vue, Nuxt; SDK and organization modules of other sources plug into the same chains; mobile and other web frameworks — general rules of the direction until a stack module exists |
 | Environment — where the agents run | Claude Code, opencode (any model: cloud or local via Ollama / OpenAI-compatible API) |
 | Organization, hosting, IDE, tests | organization module (template `modules/_template/org/`), GitLab, IntelliJ IDEA (MCP), Playwright, visual check of screens (`ui-look`) |
 
@@ -115,8 +115,8 @@ Scenarios:
 | Level | Needs in the chain | What roles get | Stacks |
 |---|---|---|---|
 | full | basic + `lint`, `module.selfcheck`, `ab.task` | architecture analyzer, self-check of the module, A/B | Go, Go SDK (`gosdk-*`), Laravel |
-| basic | `checklist`, `structure`, `review.tags`, `example` | layers, paths and a reference example to compare with | — |
-| incomplete | `checklist`, `structure` | the form is taken from neighbouring project code, «no reference example» in the result | PHP without a framework (`php`): backend architecture and PHP rules apply; no layer tree and paths, reference example or architecture analyzer |
+| basic | `checklist`, `structure`, `review.tags`, `example` | layers, paths and a reference example to compare with | Nuxt (analyzer and stand already there; no `ab.task`) |
+| incomplete | `checklist`, `structure` | the form is taken from neighbouring project code, «no reference example» in the result | PHP without a framework (`php`): backend architecture and PHP rules apply; no layer tree and paths, reference example or architecture analyzer; Vue without Nuxt (`vue`): rules and analyzer; no own reference example (the Nuxt one is for reading, not in the slot) |
 | no stack module | — | core and direction checklists, gates — the project's commands | other languages |
 
 - **Legacy refactor:** `/jdi refactor <module>` — `approaches/process/legacy-refactor.md`.
@@ -189,9 +189,13 @@ modules/         modules (core/modules.md): each has a module.json manifest with
   php/, laravel/  PHP stacks (backend → php → laravel → an SDK module): the same, reference example in laravel/examples/tariff/
                  the chain's checklist, conventions, style, tags, review checks, security, structure — assembled from
                  direction to SDK (layers assembly)
+  vue/, nuxt/    web client stacks (frontend → vue → nuxt): checklist, conventions, tags, security, structure;
+                 nuxt — FSD layers in src/ with thin app/pages, server routes server/api/, deploy image
   claude-code/, opencode/  runtimes: separate context, background, restart, usage, stops
   idea/          code navigation via the IntelliJ IDEA index (MCP); playwright/ — UI autotests (code directions only);
                  ui-look/ — visual check of screens: screenshots at 3 widths and mechanical findings (look.py)
+  design/        UI/UX design (kind design): roles jdi-ux, jdi-ui, practices, result forms, verify.py, assessment of a built
+                 product; design-web/, design-mobile/ — one surface's practices on it (slot design.surface)
   jira/          task tracker (kind tracker, any direction): a task by key issue.py (slot tracker.issue), API and objects
                  of Jira, read-only board snapshot fetch.py (slot tracker.api); writes — only on the user's «yes»
   jira-reports/  team reports stack (data → jira-reports, with jira): report layout, checklist, tags, training example

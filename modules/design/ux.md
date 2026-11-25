@@ -47,7 +47,7 @@ Every screen and every data block has all its states designed, not only the happ
 WCAG 2.2 level AA is the floor, designed in, not added later:
 - every action reachable and operable by keyboard in a logical order; focus always visible and never hidden under sticky elements (2.4.11);
 - content reflows at 320 CSS px wide (1.4.10), text resizes to 200 % (1.4.4) and survives user text spacing (1.4.12) — no fixed text containers; usable in forced colors and high contrast;
-- targets at least 24×24 px (2.5.8), 44×44 px for primary touch actions;
+- targets at least the surface's minimum (slot `design.surface`);
 - dragging has a single-pointer alternative (2.5.7); help and contact are in the same place on every screen (3.2.6);
 - authentication without a cognitive test — paste and password managers allowed (3.3.8); information already given is not asked again in the same flow (3.3.7);
 - meaning never by color alone; motion — respects reduced motion, nothing flashes more than 3 times a second;

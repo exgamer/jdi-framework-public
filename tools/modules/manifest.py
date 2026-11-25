@@ -199,6 +199,12 @@ def detected(manifest, project):
     return False
 
 
+def suggested(manifest, project):
+    """A `suggest` glob of the module (a direction or a design module — the wizard's preselect) matches in the project root."""
+    return any(any(Path(project).glob(r["file"])) for r in manifest.get("suggest", [])
+               if isinstance(r, dict) and r.get("file"))
+
+
 def compatible(module_contract, core_contract):
     """None — a module built for `module_contract` works on a core with `core_contract`, else the reason (one line).
     The one compatibility rule (core/modules.md, «Contract version»): 0.x — only the same version (0.x may break in any
@@ -412,11 +418,13 @@ def stack_lint_dirs(all_manifests, stack):
     return list(dict.fromkeys(out))
 
 
-def project_slot(project, slot):
+def project_slot(project, slot, add=()):
     """Values of a list slot (commands, markers) over every project module and its chain, general to specific, each once —
-    a «layers» slot of a mixed project (a web client next to a service); a broken chain — that module skipped."""
+    a «layers» slot of a mixed project (a web client next to a service); a broken chain — that module skipped; `add` —
+    modules beyond the found ones (an audit component's direction by its role: a direction has no detection)."""
     allm = manifests()
     names, _ = project_modules(project, allm)
+    names = [*names, *(n for n in add if n in allm and n not in names)]
     out = []
     for n in names:
         try:

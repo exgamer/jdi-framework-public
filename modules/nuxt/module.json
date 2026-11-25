@@ -1,0 +1,70 @@
+{
+  "name": "nuxt",
+  "version": "0.1.0",
+  "contract": "0.21",
+  "kind": "stack",
+  "title": "Nuxt",
+  "description": "Nuxt — Vue meta-framework: SSR, server routes, layers",
+  "requires": [
+    "vue"
+  ],
+  "detect": [
+    {
+      "file": "nuxt.config.ts"
+    },
+    {
+      "file": "package.json",
+      "contains": "\"nuxt\""
+    }
+  ],
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "conventions": "conventions.md",
+    "structure": "structure.md",
+    "structure.paths": [
+      "structure.md#paths",
+      "structure.md#existing-layout"
+    ],
+    "structure.tests": "structure.md#tests",
+    "structure.rebuildable": [".nuxt", ".output"],
+    "review.tags": "review-tags.md",
+    "security": "security.md",
+    "example": [
+      "examples/tariff/",
+      "examples/tariff/README.md"
+    ],
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py vue <project root> --base <base>",
+      "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>"
+    ],
+    "lint.engine": {
+      "nuxt": "lint/profile.py"
+    },
+    "module.selfcheck": [
+      "{DF}/modules/nuxt/node-check/run.sh",
+      "python3 {DF}/maintain/tools/check/lint-proof/vue.py"
+    ],
+    "verify.commands": [
+      "npx nuxi typecheck",
+      "npx eslint .",
+      "npx vitest run",
+      "if { git diff --name-only HEAD; git ls-files -o --exclude-standard; } 2>/dev/null | grep -qE '(^|/)(server/|app/plugins/|nuxt\\.config\\.|app\\.config\\.)'; then npx nuxi build; else echo 'nuxi build: skipped — no change in server/, app/plugins/, nuxt.config, app.config'; fi  # conventions.md item 23"
+    ]
+  },
+  "vocab": ["useAsyncData", "definePageMeta", "useNuxtApp", "useRuntimeConfig", "runtimeConfig.public", "nuxi", "nuxt.config", "import.meta.client", "abortNavigation", "useSeoMeta", "server/api"],
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "structure.md",
+      "security.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "security.md"
+    ]
+  }
+}

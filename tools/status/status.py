@@ -17,7 +17,7 @@ is returned.
 Sources (each — its own tool's parser where one exists):
 - `framework` — `.jdi/framework/VERSION` (install), in the framework repository itself — its git HEAD;
   `modules` — the project list (`tools/modules/manifest.py`), kind from each module's `module.json`;
-  `autonomy` — `tools/guard/guard.py` autonomy; `stops` — `.jdi/stops.jsonl` (`guard.record`: fired stops, ids only);
+  `autonomy` — `tools/guard/guard.py` autonomy; `stops` — `.jdi/stops.jsonl` (`guard.record`: fired stops — ids, the runtime's own with context and threshold numbers);
 - `tasks` — `docs/tasks/<key>/`: status and «Now» — `tools/journal/journal.py`; plan waves — `plan.md` task table;
   checks — `checks.jsonl` of the project and of nested repositories (`journal.check_rows`, `tools/selfcheck/selfcheck.py`); review — `review.md` Summary tables (one per round);
   open rules-log rows — journal.py, the review date — the line `Review: <date>`; role acceptance — `attempt`/`next` rows of `checks.jsonl`; usage — agent rows of

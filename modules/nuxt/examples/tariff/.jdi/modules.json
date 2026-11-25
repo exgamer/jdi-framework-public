@@ -1,0 +1,20 @@
+{
+  "modules": [
+    {
+      "name": "claude-code",
+      "source": "{DF}/modules/claude-code"
+    },
+    {
+      "name": "nuxt",
+      "source": "{DF}/modules/nuxt"
+    },
+    {
+      "name": "ui-look",
+      "source": "{DF}/modules/ui-look"
+    },
+    {
+      "name": "vue",
+      "source": "{DF}/modules/vue"
+    }
+  ]
+}

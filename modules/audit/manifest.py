@@ -609,14 +609,21 @@ def org_of(ws: Path) -> str | None:
 def added_modules(ws: Path, r: dict) -> list[str]:
     """Modules a component's slot table gets beyond detection: the direction of its role (confirmed in the manifest,
     else detected — a component without a stack module still gets its direction's checklist; `edge` — the delivery
-    direction, ROLE_AS), for a client role (CLIENT_ROLES) — the design modules (kind `design`) and the screen check (slot
-    `ui.look`), and the workspace's organization module."""
-    role = r.get("role") or detect(source_of(ws, r))["role"]
+    direction, ROLE_AS), for a client role (CLIENT_ROLES) — the design modules (kind `design`; a surface one (slot `design.surface`)
+    — by `recommends` of the direction's chain (`design-web` by frontend) or by its `suggest` file in the component root
+    (`design-mobile` by pubspec.yaml)) and the screen check (slot `ui.look`), and the
+    workspace's organization module."""
+    src = source_of(ws, r)
+    role = r.get("role") or detect(src)["role"]
     direction = next((d for d, x in ROLE_OF.items() if x == ROLE_AS.get(role, role)), None)
     ui = []
     if role in CLIENT_ROLES:
         allm = module_names()
-        ui = sorted(n for n, m in allm.items() if m.get("kind") == "design" or "ui.look" in (m.get("slots") or {}))
+        rec = {r for d in ([direction] if direction in allm else []) for c in _lib().chain(d, allm)
+               for r in allm[c].get("recommends", [])}
+        ui = sorted(n for n, m in allm.items() if m.get("kind") == "design" and (
+            "design.surface" not in (m.get("slots") or {}) or n in rec or src is not None and m.get("suggest")
+            and _lib().suggested(m, src)) or "ui.look" in (m.get("slots") or {}))
     org = org_of(ws)
     return [m for m in (direction, *ui, org) if m]
 

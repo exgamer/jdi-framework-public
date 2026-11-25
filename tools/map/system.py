@@ -34,6 +34,7 @@
         routes (a map built before route tracking) — exit 2, not checked. A node keeps its
         routes (`http`) and an edge its route (`hit`) for this; a client without a project map part (a mobile stack
         without one) — not seen.
+`--lang ru|en` (build, delta) — the language of the findings' `what` and `fix` (`WHAT`), default en.
 Values of env variables are read only from example files and only for the host; nothing is stored but the host match.
 Exit: 0; 1 — a repository has no map (no stack part with `map.build`, or its build failed); 2 — bad arguments, or `delta` not checked (the earlier map keeps no routes).
 """
@@ -53,6 +54,35 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "findings"))
 import map as project_map  # noqa: E402
 from findings import code_line, finding_id, make, write  # noqa: E402
+
+WHAT = {  # the findings' texts by the run's language (`--lang`): the report quotes `what` and `fix` as they are
+    "en": {"no_route": "{rid} calls {method} {path} of {to} ({var}): {to} has no such route",
+           "no_cred": "{rid} calls {method} {path} of {to} ({base}) and sends no credentials, the route requires {auth}",
+           "open": "route {name} of {to}, called by {rid}, accepts requests without authentication while other routes of "
+                   "{to} require it; verify the handler does not authenticate the request itself; if it does — a "
+                   "suppression with the reason",
+           "gone": "is gone", "closed": "now requires {auth} and the call sent no credentials",
+           "old": "route {name} of {to} {why}; {client} called it{prev} — its released versions still make this call",
+           "in_prev": " in {prev}",
+           "old_fix": "keep the route (or a compatible alias) until no supported client version calls it; retire a "
+                      "version through the minimum-version mechanism, not by breakage"},
+    "ru": {"no_route": "{rid} вызывает {method} {path} у {to} ({var}): у {to} нет такого маршрута",
+           "no_cred": "{rid} вызывает {method} {path} у {to} ({base}) без учётных данных, а маршрут требует {auth}",
+           "open": "маршрут {name} у {to}, который вызывает {rid}, принимает запросы без аутентификации, хотя другие "
+                   "маршруты {to} её требуют; проверьте, не проверяет ли обработчик запрос сам; если проверяет — "
+                   "исключение с причиной",
+           "gone": "удалён", "closed": "теперь требует {auth}, а вызов шёл без учётных данных",
+           "old": "маршрут {name} у {to} {why}; его вызывал {client}{prev} — выпущенные версии ещё делают этот вызов",
+           "in_prev": " в {prev}",
+           "old_fix": "оставить маршрут (или совместимый псевдоним), пока его вызывает поддерживаемая версия клиента; "
+                      "версию выводить через минимальную версию, а не поломкой"},
+}
+LANG = ["en"]  # set by `--lang`
+
+
+def tx(key: str, **kw) -> str:
+    return WHAT.get(LANG[0], WHAT["en"])[key].format(**kw)
+
 
 EXAMPLES = (".env.example", ".env.dist", ".env.sample", ".env.template")
 CLIENT_PREFIX = re.compile(r"^(?:NUXT_PUBLIC|NUXT|VITE|NEXT_PUBLIC|REACT_APP|VUE_APP|EXPO_PUBLIC)_")  # a client build's env prefix
@@ -262,8 +292,8 @@ def build(repos: dict[str, Path], targets: dict) -> tuple[dict, list[dict]]:
                 confirm.setdefault(f"{rid}:{key}", {"target": to, "how": how})
             if to != "external" and edge["route"] is False and how in ("targets", "host"):
                 key = f"{to}:{c['method']} {norm_path(c['path'])}"
-                item = make(TAG, LEVEL, "audit", f"{rid} calls {c['method']} {c['path']} of {to} ({var}): {to} has no such "
-                            "route", file=c["file"], line=edge["line"], key=key, commit=maps[rid].get("head", ""),
+                item = make(TAG, LEVEL, "audit", tx("no_route", rid=rid, method=c["method"], path=c["path"], to=to,
+                                                    var=var), file=c["file"], line=edge["line"], key=key, commit=maps[rid].get("head", ""),
                             project=repos[rid])
                 item["file"] = f"{rid}/{c['file']}"  # one findings file for the system: the repository id in the path
                 item["id"] = finding_id(TAG, item["file"], code_line(repos[rid], c["file"], edge["line"]), key)
@@ -299,8 +329,8 @@ def edge_auth(rid: str, c: dict, edge: dict, entries: list[dict], repos: dict, m
     out = []
     if state == "no-cred" and sure:
         key = f"{to}:cred:{c['method']} {norm_path(c['path'])}"
-        item = make(TAG, LEVEL, "audit", f"{rid} calls {c['method']} {c['path']} of {to} ({edge['base']}) and sends no "
-                    f"credentials, the route requires {', '.join(route['auth'])}", file=c["file"], line=edge["line"], key=key,
+        item = make(TAG, LEVEL, "audit", tx("no_cred", rid=rid, method=c["method"], path=c["path"], to=to,
+                                            base=edge["base"], auth=", ".join(route["auth"])), file=c["file"], line=edge["line"], key=key,
                     commit=maps[rid].get("head", ""), project=repos[rid])
         item["file"] = f"{rid}/{c['file']}"
         item["id"] = finding_id(TAG, item["file"], code_line(repos[rid], c["file"], edge["line"]), key)
@@ -311,9 +341,7 @@ def edge_auth(rid: str, c: dict, edge: dict, entries: list[dict], repos: dict, m
         edge["finding"] = AUTH_TAG
         if key not in seen:
             seen.add(key)
-            item = make(AUTH_TAG, AUTH_LEVEL, "audit", f"route {route['name']} of {to}, called by {rid}, accepts requests "
-                        f"without authentication while other routes of {to} require it; verify the handler does not "
-                        "authenticate the request itself; if it does — a suppression with the reason", key=key,
+            item = make(AUTH_TAG, AUTH_LEVEL, "audit", tx("open", name=route["name"], to=to, rid=rid), key=key,
                         commit=maps[to].get("head", ""))
             item["file"] = f"{to}/{route['file']}"  # the route's side: the fix is there
             item["id"] = finding_id(AUTH_TAG, item["file"], "", key)
@@ -357,20 +385,18 @@ def client_breaks(before: dict, after: dict, clients: list[str], prev: str = "")
         cur = next((r for r in node["http"] if r["route"] == hit["route"]), None)
         old = next((r for r in was.get(to, {}).get("http", []) if r["route"] == hit["route"]), None)
         if cur is None:
-            why = "is gone"
+            why = tx("gone")
         elif cur.get("auth") and e.get("cred") == [] and old is not None and old.get("auth") == []:
-            why = f"now requires {', '.join(cur['auth'])} and the call sent no credentials"
+            why = tx("closed", auth=", ".join(cur["auth"]))
         else:
             continue
         key = f"{to}:{hit['route']}:{client}"
         if key in seen:
             continue
         seen.add(key)
-        item = make(OLD_TAG, OLD_LEVEL, "audit", f"route {hit['name']} of {to} {why}; {client} called it"
-                    + (f" in {prev}" if prev else "") + " — its released versions still make this call",
-                    key=key, commit=node.get("commit", ""),
-                    fix="keep the route (or a compatible alias) until no supported client version calls it; retire a "
-                        "version through the minimum-version mechanism, not by breakage")
+        item = make(OLD_TAG, OLD_LEVEL, "audit", tx("old", name=hit["name"], to=to, why=why, client=client,
+                                                    prev=tx("in_prev", prev=prev) if prev else ""),
+                    key=key, commit=node.get("commit", ""), fix=tx("old_fix"))
         item["file"] = f"{to}/{hit['file']}"
         item["id"] = finding_id(OLD_TAG, item["file"], "", key)
         out.append(item)
@@ -430,7 +456,10 @@ def main() -> int:
     d.add_argument("--clients", default="", help="ID,ID — the client components (web, mobile)")
     d.add_argument("--prev", default="", help="the name of the earlier run, for the text")
     d.add_argument("--append", help="a findings file to append to")
+    for x in (b, d):
+        x.add_argument("--lang", choices=tuple(WHAT), default="en")
     a = ap.parse_args()
+    LANG[0] = getattr(a, "lang", "en")
     if a.cmd == "delta":
         try:
             before, after = (json.loads(Path(x).read_text(encoding="utf-8")) for x in (a.before, a.after))

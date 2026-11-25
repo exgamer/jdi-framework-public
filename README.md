@@ -51,7 +51,7 @@ The installer copies only what your project needs into `<project>/.jdi/framework
 
 | | |
 |---|---|
-| **Stacks** | Go, Go SDK, Laravel and SDK modules on it — in full; PHP without a framework — backend and PHP rules, no layout or reference example. Other languages work at a "no stack module" level: core rules + your project's build and test commands |
+| **Stacks** | Go, Go SDK, Laravel and SDK modules on it — in full; PHP without a framework — backend and PHP rules, no layout or reference example. Web client: Vue (rules and analyzer) and Nuxt (FSD reference example, analyzer, stand). Other languages work at a "no stack module" level: core rules + your project's build and test commands |
 | **Directions** | Backend, Frontend (web client practices: layers, data, forms, lists, real time, accessibility, security), Mobile, DevOps (CI/CD, containers, Kubernetes and Helm, releases and rollback, observability, supply chain); Business analysis, Product, Docs, Data, Research, Marketing, Legal, Books; System audit (several repositories, `/jdi-audit`); tools — PDF documents and the base of reports |
 | **Runtimes** | Claude Code, opencode |
 | **Models** | Cloud — one model, by task size (sonnet → opus) or a model per role with your own escalation ladder; local (Ollama or any OpenAI-compatible server); hybrid — chosen roles local, the rest in the cloud |

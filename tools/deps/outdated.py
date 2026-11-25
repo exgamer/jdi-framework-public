@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Freshness of the project's direct dependencies (`approaches/process/review.md#deps-fresh`, `dependency-outdated`).
 
-  outdated.py <project> [--sub DIR] [--limit N]
-      runs the commands of slot `deps.outdated` of the project modules (`tools/modules/manifest.py`, `project_slot`) in
+  outdated.py <project> [--sub DIR] [--limit N] [--add MODULE …]
+      runs the commands of slot `deps.outdated` of the project modules (`tools/modules/manifest.py`, `project_slot`;
+      `--add` — and these: an audit component's direction by its role) in
       the project root (or DIR under it), each up to 300 s. Per package manager: direct dependencies behind the latest
       version — lag (major / minor / patch; a pre-release behind its release — patch), current → latest; an SDK package
       of a module reference (slot `sdk.reference`: the first line of a reference file `# <package> <version>`) the
@@ -20,7 +21,9 @@
       the slot form: runs the command when its manifest is in the current folder and the tool exists, parses its output
       by format and prints one JSON line {"format", "status": "ok" | "not run" | "skip", "reason", "partial",
       "replaced", "deps": [{"name", "current", "latest"}]}; formats: `go-list` (`go list -m -u -json all`; go.mod),
-      `composer` (`composer outdated --direct --locked --format=json`; composer.json), `npm` (`npm outdated --json`; package.json).
+      `composer` (`composer outdated --direct --locked --format=json`; composer.json), `npm` (`npm outdated --json`; package.json),
+      `pnpm` (`pnpm outdated --format json` — npm's shape), `yarn` (yarn classic `yarn outdated --json`) — a JS probe
+      only for the folder's own package manager (`slot.py` `js_skip`).
       Only direct dependencies. «not run»: the command failed (a non-zero exit; npm — exit 1 with JSON is its normal
       «outdated» answer), its output not parsed; Go — also `GOPROXY=off` (environment or `go env`), `-mod=vendor` in
       `GOFLAGS`, every module with `Error`; some with `Error` — `partial` (their count and the first error). The command
@@ -41,13 +44,14 @@ from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from slot import command_output, modules_api, run_cmd, slot_results  # noqa: E402 — the one slot runner
+from slot import command_output, js_skip, modules_api, run_cmd, slot_results  # noqa: E402 — the one slot runner
 sys.path.insert(0, str(DF / "tools" / "findings"))
 from findings import make, write  # noqa: E402
 LIMIT = 30
 TIMEOUT = 300
 LEVELS = ("sdk", "major", "minor", "patch", "other")
-MANIFEST = {"go-list": "go.mod", "composer": "composer.json", "npm": "package.json"}
+MANIFEST = {"go-list": "go.mod", "composer": "composer.json", "npm": "package.json", "pnpm": "package.json",
+            "yarn": "package.json"}
 
 
 def version(v: str | None):
@@ -173,9 +177,22 @@ def parse_npm(out: str):
             if isinstance(v, dict)], []
 
 
-PARSE = {"go-list": parse_go, "composer": parse_composer, "npm": parse_npm}
-LOCAL = {"go-list": local_go, "composer": local_composer, "npm": local_npm}
-EXIT_OK = {"npm": (0, 1)}  # npm outdated: exit 1 — outdated packages found
+def parse_yarn(out: str):
+    """yarn classic `outdated --json` — JSON lines, the `table` row: head (Package, Current, Wanted, Latest…), body."""
+    for x in out.splitlines():
+        row = json.loads(x) if x.strip().startswith("{") else {}
+        if row.get("type") == "table":
+            head = [h.lower() for h in row["data"]["head"]]
+            return [{"name": b[head.index("package")], "current": b[head.index("current")],
+                     "latest": b[head.index("latest")]} for b in row["data"]["body"]], []
+    if not out.strip():
+        return [], []  # nothing behind: yarn prints no table
+    raise ValueError("yarn outdated: no table row (yarn 2+ is not supported)")
+
+
+PARSE = {"go-list": parse_go, "composer": parse_composer, "npm": parse_npm, "pnpm": parse_npm, "yarn": parse_yarn}
+LOCAL = {"go-list": local_go, "composer": local_composer, "npm": local_npm, "pnpm": local_npm, "yarn": local_npm}
+EXIT_OK = {"npm": (0, 1), "pnpm": (0, 1), "yarn": (0, 1)}  # exit 1 — outdated packages found
 
 
 def go_offline(fake: bool) -> str:
@@ -196,6 +213,8 @@ def go_offline(fake: bool) -> str:
 def probe(fmt: str, cmd: list[str]) -> dict:
     root = Path.cwd()
     res = {"format": fmt, "status": "ok", "reason": "", "partial": "", "replaced": 0, "deps": []}
+    if (quiet := js_skip(fmt, root)) is not None:
+        return {**res, **quiet}
     if not (root / MANIFEST[fmt]).is_file():
         return {**res, "status": "skip", "reason": f"no {MANIFEST[fmt]}"}
     replaced = set()
@@ -279,9 +298,9 @@ def folded(rows: list[tuple], sub: str) -> list[dict]:
     return out
 
 
-def run(project: Path, sub: str, limit: int, as_json: bool = False) -> int:
+def run(project: Path, sub: str, limit: int, as_json: bool = False, add: tuple = ()) -> int:
     manifest, _ = modules_api()
-    results, notes = slot_results(project, sub, "deps.outdated", MANIFEST, TIMEOUT)
+    results, notes = slot_results(project, sub, "deps.outdated", MANIFEST, TIMEOUT, tuple(add))
     if results is None:
         if as_json:
             print(f"deps outdated: {notes[0]}", file=sys.stderr)
@@ -344,12 +363,14 @@ def main() -> int:
     ap.add_argument("--sub", default="", help="folder under the project holding the manifest (web, services/api)")
     ap.add_argument("--limit", type=int, default=LIMIT)
     ap.add_argument("--json", action="store_true", help="folded findings as JSONL for an audit")
+    ap.add_argument("--add", action="append", default=[], metavar="MODULE",
+                    help="a module beyond the project's (an audit component's direction by its role)")
     a = ap.parse_args(argv)
     p = Path(a.project).resolve()
     if not p.is_dir() or (a.sub and not (p / a.sub).is_dir()):
         print(f"no folder {shlex.quote(str(p / a.sub))}", file=sys.stderr)
         return 2
-    return run(p, a.sub.strip("/"), max(1, a.limit), a.json)
+    return run(p, a.sub.strip("/"), max(1, a.limit), a.json, tuple(a.add))
 
 
 if __name__ == "__main__":

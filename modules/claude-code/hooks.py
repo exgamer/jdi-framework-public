@@ -258,7 +258,7 @@ def reread_stop(data):
     sys.path.insert(0, str(DF / "tools" / "guard"))
     from reread import decide
     why = decide(ti["file_path"], ti.get("offset"), ti.get("limit"), earlier, ti.get("pages"))
-    return ("deny", why) if why else None
+    return ("deny", why, {"id": "reread"}) if why else None
 
 
 def command_events(raw_all: bytes, commands):
@@ -318,7 +318,7 @@ def restart_stop(data, project: Path):
     """Runtime part of the core restart stops (`tools/usage/session.py`) for the main session: a role launch (Agent/Task)
     — `restart_stop` by its context from the transcript and compaction; any action after a compaction that caught a
     framework command — `compact_stop` (Read — allowed; Edit/MultiEdit/Write — by path, Bash — by command). Decision and text —
-    the core."""
+    the core; (decision, reason, journal fields: `id` and numbers) or None."""
     if data.get("agent_type"):
         return None
     transcript = Path(str(data.get("transcript_path") or ""))
@@ -328,29 +328,39 @@ def restart_stop(data, project: Path):
     from session import compact_stop, framework_commands, restart_stop as core_stop
     tool, ti = data.get("tool_name"), data.get("tool_input") or {}
     if tool in AGENT_TOOLS:
+        info = {}
         why = core_stop(project, lambda: last_context(transcript), lambda: compacted(transcript),
-                        lambda cmds: runs_command(transcript, set(cmds)), started=lambda: transcript_start(transcript))
+                        lambda cmds: runs_command(transcript, set(cmds)), started=lambda: transcript_start(transcript),
+                        info=info)
         if why:
-            return ("deny", why)
+            return ("deny", why, info)
     kind, target = ("read", None) if tool == "Read" else ("edit", ti.get("file_path")) if tool in ("Edit", "MultiEdit", "Write") \
         else ("command", ti.get("command")) if tool in BASH_TOOLS else ("other", tool)
     if kind == "read":
         return None
     why = compact_stop(retold_commands(transcript, framework_commands()), kind, target)
-    return ("deny", why) if why else None
+    return ("deny", why, {"id": "compact-retold", "kind": kind}) if why else None
+
+
+CHECK_SESSION = "jdi-check"  # the session id of `check`'s test calls: their stops are not recorded
 
 
 def decide(data, log=False):
-    """(decision, reason) or None; `log` — a real call: a fired stop goes to `.jdi/stops.jsonl` (`guard.record`)."""
+    """(decision, reason) or None; `log` — a real call: a fired stop goes to `.jdi/stops.jsonl` (`guard.record`);
+    a `check` call (`CHECK_SESSION`) — not recorded."""
     tool, tool_input = data.get("tool_name"), data.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
-    stop = restart_stop(data, project) or reread_stop(data)
-    if stop:
-        return stop
-    items = [x for x in subjects(tool, tool_input, project) + [("Tool", "name", tool)] if isinstance(x[2], str)]
     agent = data.get("agent_type") if isinstance(data.get("agent_type"), str) else None
+    log = log and data.get("session_id") != CHECK_SESSION
+    stop = restart_stop(data, project) or reread_stop(data)
+    if stop:  # the runtime's own stop: recorded too — a broken phase is analysed by its rows
+        fields = dict(stop[2])
+        if log:
+            record(project, agent, tool, stop[:2], ids=[fields.pop("id", "own")], extra=fields)
+        return stop[:2]
+    items = [x for x in subjects(tool, tool_input, project) + [("Tool", "name", tool)] if isinstance(x[2], str)]
     result = decide_items(project, agent, items) if items else None
     if log:
         record(project, agent, tool, result)
@@ -981,7 +991,7 @@ def cmd_check(args):
             rows.append(("FAIL", "warn line installed though `warn_line: false` — install.sh --update"))
         elif ours:
             rows.append(("ok", "warn line (statusLine)"))
-    base = {"session_id": "jdi-check", "transcript_path": str(project / ".jdi" / "tmp" / "jdi-check-none.jsonl"),
+    base = {"session_id": CHECK_SESSION, "transcript_path": str(project / ".jdi" / "tmp" / "jdi-check-none.jsonl"),
             "cwd": str(project), "hook_event_name": "PreToolUse"}
     bash = lambda c: {**base, "tool_name": "Bash", "tool_input": {"command": c}}  # noqa: E731
     auto = autonomy(project)  # permissions full: a stop not in its «ask» list passes («allow»)
@@ -1026,7 +1036,7 @@ def cmd_check(args):
     out = smoke(script, "compact", {**base, "hook_event_name": "SessionStart", "source": "compact"}, project)
     rows.append(("ok", "after compaction — restart reminder") if "additionalContext" in out else ("FAIL", f"after compaction — {out[:80] or 'silent'}"))
     if settings is not None and isinstance(settings.get("statusLine"), dict) and settings["statusLine"].get("command") == STATUS_CMD:
-        out = smoke(script, "statusline", {"session_id": "jdi-check", "cwd": str(project)}, project)
+        out = smoke(script, "statusline", {"session_id": CHECK_SESSION, "cwd": str(project)}, project)
         rows.append(("ok", "warn line prints") if "⚠" in out else ("FAIL", f"warn line prints nothing — {out[:80]}"))
     for state, text in rows:
         print(f"{state:<7} {text}")

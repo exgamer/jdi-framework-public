@@ -22,7 +22,10 @@ A finding — a JSON object, one per line (`.jsonl`):
               `product` (the fix is a choice of behaviour, not a defect); the reason — `owner_note`
 
   findings.py apply <project> <file.jsonl>      — the project's exceptions applied, the findings printed back as JSONL
-  findings.py delta <before.jsonl> <after.jsonl> — new / fixed / still open, by id or an alias
+  findings.py delta <before.jsonl> <after.jsonl> — new / fixed / still open, by id or an alias; an unmatched pair — by
+                                                  the tag, the file name and a similar text (`moved`: the file or line
+                                                  changed); `relevel` — open with another level; `scope` — gone from a
+                                                  dependency folder (the audit also passes the tools not run)
   findings.py suppress <project> --id ID (--status false-positive|accepted-risk|wont-fix --until YYYY-MM-DD |
                        --owner devops|platform|product) --reason TEXT --by WHO
                                                 — writes one exception into `.jdi/suppressions.json` (committed: the team
@@ -37,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import difflib
 import hashlib
 import json
 import re
@@ -137,13 +141,52 @@ def apply(findings: list[dict], project: Path, today: dt.date | None = None) -> 
     return out
 
 
-def delta(before: list[dict], after: list[dict]) -> dict[str, list[dict]]:
-    """By id or an alias (`aliases` — ids of rows merged into it): new (only after), fixed (only before), open (both)."""
+SIMILAR, SIMILAR_MOVED = 0.6, 0.8  # text likeness of one finding across runs: the same file name / another file
+DEP_DIRS = {"vendor", "node_modules"}  # a finding gone from here — the scope changed, not a fix
+
+
+def similar(a: dict, b: dict) -> float:
+    norm = lambda f: re.sub(r"\W+", " ", str(f.get("what", "")).lower()).strip()  # noqa: E731
+    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio() if norm(a) and norm(b) else 0.0
+
+
+def delta(before: list[dict], after: list[dict], gone=None) -> dict[str, list[dict]]:
+    """By id or an alias (`aliases` — ids of rows merged into it): new (only after), fixed (only before), open (both).
+    An id lost when lines or files moved: a new and a fixed row of one tag with the same file name and a text alike
+    (`SIMILAR`), or another file and a text more alike (`SIMILAR_MOVED`) — one finding, open, also in `moved` (a row with
+    a `key` — never by text). `relevel` —
+    open with another level (the method's catalog changed it, not the code). `scope` — out of fixed: `gone(row)` is true
+    (its tool did not run this time — the caller knows it), or its file is in a dependency folder (`DEP_DIRS`); a tool
+    that ran and found nothing — its rows are fixed."""
     ids = lambda f: {f["id"], *f.get("aliases", [])}  # noqa: E731
     b_ids = set().union(*map(ids, before)) if before else set()
     a_ids = set().union(*map(ids, after)) if after else set()
-    return {"new": [f for f in after if not ids(f) & b_ids], "fixed": [f for f in before if not ids(f) & a_ids],
-            "open": [f for f in after if ids(f) & b_ids]}
+    new = [f for f in after if not ids(f) & b_ids]
+    fixed = [f for f in before if not ids(f) & a_ids]
+    was = {i: f for f in before for i in ids(f)}
+    opened = [f for f in after if ids(f) & b_ids]
+    moved, used = [], set()
+    name = lambda f: str(f.get("file", "")).rsplit("/", 1)[-1]  # noqa: E731
+    for f in list(new):
+        if f.get("key"):
+            continue  # a package and advisory, a history secret: the key is the identity, not the text
+        best = max(((similar(f, b), b) for b in fixed if id(b) not in used and b.get("tag") == f.get("tag")
+                    and not b.get("key")),
+                   key=lambda x: x[0], default=(0.0, None))
+        r, b = best
+        if b is not None and r >= (SIMILAR if name(b) == name(f) else SIMILAR_MOVED):
+            used.add(id(b))
+            new.remove(f)
+            opened.append(f)
+            moved.append({**f, "was": {"id": b["id"], "file": b.get("file", ""), "line": b.get("line")}})
+            was[f["id"]] = b
+    fixed = [b for b in fixed if id(b) not in used]
+    scope = [b for b in fixed if (gone and gone(b)) or DEP_DIRS & set(str(b.get("file", "")).split("/"))]
+    fixed = [b for b in fixed if b not in scope]
+    prior = lambda f: next((was[i] for i in [f["id"], *f.get("aliases", [])] if i in was), {})  # noqa: E731
+    relevel = [{**f, "was_level": prior(f).get("level")} for f in opened
+               if prior(f).get("level") not in (None, f.get("level"))]
+    return {"new": new, "fixed": fixed, "open": opened, "moved": moved, "relevel": relevel, "scope": scope}
 
 
 def suppress(project: Path, fid: str, status: str, reason: str, by: str, until: str, owner: str = "") -> None:
@@ -194,7 +237,7 @@ def run(o) -> int:
         write(apply(read(Path(o.file)), Path(o.project)))
     elif o.cmd == "delta":
         res = delta(read(Path(o.before)), read(Path(o.after)))
-        for k in ("new", "fixed", "open"):
+        for k in ("new", "fixed", "open", "moved", "relevel", "scope"):
             print(f"{k}: {len(res[k])}" + "".join(f"\n  {f['id']} {f['tag']} {f.get('file') or f.get('key')}" for f in res[k][:20]))
     else:
         suppress(Path(o.project), o.id, o.status, o.reason, o.by, o.until, o.owner)

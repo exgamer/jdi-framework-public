@@ -8,6 +8,7 @@ How a test is built, any development. What to test, levels, who writes, fakes at
 
 - Most tests are unit tests: fast, many, one rule each. Integration tests — one or a few per boundary (storage, queue, external adapter, platform API). End-to-end — only the few scenarios whose break stops the user or the money.
 - A rule checked by a unit test is not checked again at a higher level; a higher level checks the wiring, not every branch. Why: slow tests repeating fast ones make the suite slow and add no safety.
+- Only unit and end-to-end tests, a boundary without an integration test, or more end-to-end than unit tests — `test-pyramid-inverted`. Why: a boundary break shows only in a slow, flaky end-to-end run.
 
 ## <a id="what"></a>What a unit test covers
 

@@ -542,6 +542,7 @@
     "test-fixed-sleep": "Тест ждёт фиксированную паузу",
     "test-global-state-leak": "Тест меняет глобальное состояние",
     "test-name-not-by-rule": "Тест назван не по правилу",
+    "test-pyramid-inverted": "Перевёрнутая пирамида тестов",
     "test-redundant": "Лишний тест",
     "test-weak-assertion": "Слабая проверка в тесте",
     "tests-failing": "Тесты падают",

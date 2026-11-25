@@ -18,7 +18,8 @@
                                          then the external systems with the containers that call them
   c4.py c3 <project>                   — components (C3) of one repository from its project map (`tools/map/map.py`):
                                          map modules with a main-layer (domain) file, up to 30 (the rest — a count in the
-                                         title), relations — the modules' `uses` between them
+                                         title), relations — the modules' `uses` between them; no such module —
+                                         nothing drawn, «not built: <reason>» on stderr, exit 3
   c4.py dynamic <system.json> <scenario.json> [--context context.json]
                                        — a scenario, a numbered sequence diagram (`autonumber`), from the JSON an audit
                                          agent writes: `{"title": str, "steps": [{"from": "<repository id | outside
@@ -56,7 +57,7 @@ Context (`--context`, optional; the audit's Phase 7 writes it — names and text
 stdout — a ```mermaid block (flowchart for C1 and C2, sequenceDiagram for a scenario, C4Component / C4Deployment), ready
 for the report or a .md file. Exit: 0; 1 — no map, system, scenario or context file; 2 — bad arguments, a scenario
 without steps; 3 — drawn with steps not confirmed by the map (dynamic), not drawn: no deployment description
-(deployment, the line on stderr).
+(deployment) or no module with a main-layer file (c3) — the line on stderr.
 """
 from __future__ import annotations
 
@@ -508,9 +509,12 @@ def deployment(folders: list[Path], title: str, notes: list[str] | None = None, 
 
 
 def c3(data: dict, name: str, title: str, t: dict | None = None) -> list[str]:
+    """No module with a main-layer file — [] (an empty boundary is not drawn)."""
     t = t or TEXT["en"]
     main = data.get("main_layer") or "domain"
     mods = {mid: m for mid, m in data.get("modules", {}).items() if main in (m.get("layers") or {})}
+    if not mods:
+        return []
     shown = sorted(mods)[:MAX_COMPONENTS]
     rest = len(mods) - len(shown)
     ident = Ids()
@@ -601,6 +605,10 @@ def main() -> int:
             print(f"no map: {project} — map.py build <project>", file=sys.stderr)
             return 1
         lines = c3(data, project.name, a.title or t["components"].format(name=project.name), t)
+        if not lines:
+            print(f"not built: no map module has a «{data.get('main_layer') or 'domain'}» layer file "
+                  f"(modules in the map: {len(data.get('modules') or {})})", file=sys.stderr)
+            return 3
     print("```mermaid\n" + "\n".join(lines) + "\n```")
     return code
 

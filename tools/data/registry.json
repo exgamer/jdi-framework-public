@@ -26,7 +26,7 @@
         "tools/guard/guard.py"
       ],
       "merge_on_cleanup": true,
-      "fields": "time, decision (ask | deny), stops [ids]"
+      "fields": "time, decision (ask | deny), stops [ids], agent, tool; a runtime's own stop — context_k, limit_k (restart-context), kind (compact-retold)"
     },
     "guard.log": {
       "where": ".jdi/",
