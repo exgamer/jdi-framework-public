@@ -5,8 +5,10 @@ Slot `product.results`. Result — a file in `docs/tasks/<key>/` named as below;
 | Task file | Template | Content |
 |---|---|---|
 | `prd.md` | `results/prd.md` | goals, out of scope, stories with priority and acceptance |
-| `task.md` | `results/task.md` | task ready for development (also slot `task.ready`) |
-| `decomposition.md` | `results/decomposition.md` | epic → tasks |
+| `task.md` | `results/task.md` | story ready for refinement and development (also slot `task.ready`) |
+| `tech-task.md` | `results/tech-task.md` | technical task: one performer, one sprint |
+| `bug-report.md` | `results/bug-report.md` | bug report for the tracker, severity scale |
+| `decomposition.md` | `results/decomposition.md` | epic header → tasks |
 | `estimate.md` | `results/estimate.md` | estimate proposal per task |
 | `prioritization.md` | `results/prioritization.md` | MoSCoW + capacity |
 | `release-notes.md` | `results/release-notes.md` | done tasks, user change, config, migrations, rollback |

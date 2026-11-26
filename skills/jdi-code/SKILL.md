@@ -27,7 +27,7 @@ The slot table comes in the `/jdi` brief; run directly — `python3 {DF}/tools/m
    - entry point, config, build, middleware, logging, metrics, healthcheck, Dockerfile — slot `architecture` (`service`) and slot `org.service`: the task does not lose what is mandatory in a service;
    - the task touches CI, images, manifests or deploy config — the `ops-*` topics it touches; mobile app code — the `mobile-*` topics it touches.
 
-The project rules («Project rules» of `AGENTS.md`) take precedence (except a rule with [SECURITY] — `core/contract.md`, «Rule override»).
+The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Task
 

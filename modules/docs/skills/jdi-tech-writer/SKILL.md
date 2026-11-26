@@ -10,7 +10,7 @@ trigger: /jdi-tech-writer
 
 ## Step 1 — Rules
 
-Direction checklist (slot `checklist`), tags (slot `review.tags`), result form (slot `docs.result`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Guides — slot `docs.guides`: always (`doc-types`), (`doc-style`), (`doc-structure`); then the key of each document kind you write (table «Document kinds» in `doc-types`) and the template it names. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except a rule with [SECURITY] — `core/contract.md`, «Rule override»).
+Direction checklist (slot `checklist`), tags (slot `review.tags`), result form (slot `docs.result`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Guides — slot `docs.guides`: always (`doc-types`), (`doc-style`), (`doc-structure`); then the key of each document kind you write (table «Document kinds» in `doc-types`) and the template it names. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Source
 

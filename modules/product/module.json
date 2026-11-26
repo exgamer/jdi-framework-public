@@ -1,10 +1,10 @@
 {
   "name": "product",
   "version": "0.1.0",
-  "contract": "0.25",
+  "contract": "0.26",
   "kind": "direction",
   "title": "Product (requirements)",
-  "description": "Direction «product»: PRD, development task, decomposition, estimate, prioritization, release, status, meeting, roadmap",
+  "description": "Direction «product»: PRD, story, technical task, bug report, decomposition, estimate, prioritization, release, status, meeting, roadmap",
   "requires": [],
   "detect": [],
   "declares": {
@@ -30,6 +30,8 @@
       "results/README.md",
       "results/prd.md",
       "results/task.md",
+      "results/tech-task.md",
+      "results/bug-report.md",
       "results/decomposition.md",
       "results/estimate.md",
       "results/prioritization.md",

@@ -1,7 +1,7 @@
 {
   "name": "jira-reports",
   "version": "0.2.0",
-  "contract": "0.25",
+  "contract": "0.26",
   "kind": "stack",
   "description": "Jira team delivery reports of the data direction: report layout, checklist and tags on the board snapshot of the tracker module jira",
   "requires": [

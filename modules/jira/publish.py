@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """A result file → Jira issues (slot `tracker.publish`, `publish.md` of module jira).
 
-  publish.py create <task.md | decomposition.md | docs/backlog.md --rows B1,B2> --project ABC [--type Task] [--epic-type Epic] [--parent KEY]
-                  [--epic-field customfield_N] [--field NAME=VALUE]… [--epic-set NAME=VALUE]… [--apply]
-                  [--env-file <path>]
-  publish.py update <task.md | decomposition.md | docs/backlog.md [--rows …]> [--apply] [--env-file <path>]
+  publish.py create <task.md | tech-task.md | decomposition.md | docs/backlog.md --rows B1,B2> --project ABC [--type Task]
+                  [--epic-type Epic] [--parent KEY] [--epic-field customfield_N] [--field NAME=VALUE]… [--epic-set NAME=VALUE]…
+                  [--link-type Blocks] [--story KEY [--story-link Implements]] [--ai-label NAME] [--apply] [--env-file <path>]
+  publish.py update <task.md | tech-task.md | decomposition.md | docs/backlog.md [--rows …]> [--apply] [--env-file <path>]
   publish.py link <KEY> <KEY> [--type Blocks] [--apply] [--env-file <path>]
 
 Without `--apply` — the plan only: what would be created, updated or linked; nothing is written — neither the tracker
 (searches are GET) nor the backlog.
 `--apply` — the writes, one by one, each result printed; a failed one does not stop the rest (exit 1).
-`task.md` — one issue: summary from «# Task: <title>», the rest of the file — the description. `decomposition.md` —
-an epic from «# Decomposition: <epic>» (not with `--parent`: the rows go under that issue) and an issue per table row
-(task, result, criterion, size, kind), the row's «depends on» — a «Blocks» link from the dependency.
+`task.md`, `tech-task.md` — one issue: summary from «# Task: <title>» / «# Tech task: <title>», the rest of the file —
+the description. `decomposition.md` — an epic from «# Decomposition: <epic>» (its header sections and the table — the
+description; not with `--parent`: the rows go under that issue) and an issue per table row (task, result, criterion,
+size, kind), the row's «depends on» — a link from the dependency of type `--link-type` (default «Blocks»).
+`--story KEY` — each created issue but the epic gets a link of type `--story-link` (default «Implements», the name as on
+the site) to that story; `--ai-label NAME` — one more label on each created issue (a model-created mark). Issues are
+created in the initial status, without a sprint and an assignee: people set those.
 `docs/backlog.md --rows B1,B2` — those backlog rows (`tools/backlog/backlog.py`): a row with children (`Part of`) — the
 epic, «Depends on» — links. A result file of `docs/tasks/<key>/` is published as its project backlog rows: with
 `--apply` it is first imported (slot `backlog.source` — a module of the project reads its form, `product` for these
@@ -68,10 +72,11 @@ def wiki(md: str) -> str:
 def items_of(path: Path):
     """(form, [{id, summary, description, depends}]) of a result file; form None — not task.md or decomposition.md."""
     text = path.read_text(encoding="utf-8")
-    m = re.search(r"^# Task:\s*(.+)$", text, re.M)
+    m = re.search(r"^# (Task|Tech task):\s*(.+)$", text, re.M)
     if m:
         body = text[m.end():].strip()
-        return "task", [{"id": "task", "summary": m.group(1).strip(), "description": wiki(body), "depends": []}]
+        rid = "task" if m.group(1) == "Task" else "tech"
+        return "task", [{"id": rid, "summary": m.group(2).strip(), "description": wiki(body), "depends": []}]
     m = re.search(r"^# Decomposition:\s*(.+)$", text, re.M)
     if not m:
         return None, []
@@ -88,7 +93,9 @@ def items_of(path: Path):
                      "description": wiki(f"*Result:* {result}\n*Criterion:* {criterion}\n*Size:* {size}\n*Kind:* {kind}"),
                      "depends": re.findall(r"T\d+", deps)})
     table = "\n".join(ln for ln in text.splitlines() if ln.startswith("|") and not re.fullmatch(r"[|\s:-]+", ln))
-    epic = {"id": "epic", "summary": m.group(1).strip(), "description": wiki(table), "depends": []}
+    head = re.split(r"^\|", text[m.end():], maxsplit=1, flags=re.M)[0]  # the epic header: Goal, Scope… before the table
+    head = "\n".join(ln for ln in head.splitlines() if not re.match(r"(?i)max size:|## tasks\s*$", ln)).strip()
+    epic = {"id": "epic", "summary": m.group(1).strip(), "description": wiki(f"{head}\n\n{table}".strip()), "depends": []}
     return "decomposition", [epic] + rows
 
 
@@ -196,7 +203,7 @@ def selected(a, bl):
     desc = {}
     for r in picked:
         key, _, item = r["source"].partition("/")
-        for name in ("task.md", "decomposition.md"):
+        for name in ("task.md", "tech-task.md", "decomposition.md"):
             f = project / "docs" / "tasks" / key / name
             if item and f.is_file():
                 desc.update({r["id"]: it["description"] for it in items_of(f)[1] if it["id"] == item})
@@ -239,7 +246,8 @@ def cmd_create(a, jira):
         print(e.args[0], file=sys.stderr)
         return 2
     if got is None:
-        print(f"{a.file}: not a task.md («# Task:») or decomposition.md («# Decomposition:») form or docs/backlog.md; "
+        print(f"{a.file}: not a task.md («# Task:»), tech-task.md («# Tech task:») or decomposition.md («# Decomposition:») "
+              "form or docs/backlog.md; "
               "other forms — not yet", file=sys.stderr)
         return 2
     project, rows, desc = got
@@ -289,7 +297,7 @@ def cmd_create(a, jira):
         tag = label(key) if item else label(f"{project.name}-backlog")
         fields = {"project": {"key": a.project}, "issuetype": {"name": typ}, "summary": r["title"],
                   "description": desc[rid], **more,
-                  "labels": [tag, lab] + extra_labels(more.get("labels"))}  # duplicate guard kept
+                  "labels": [tag, lab] + extra_labels(more.get("labels")) + ([a.ai_label] if a.ai_label else [])}  # duplicate guard kept
         if parent:
             if a.epic_field:
                 fields[a.epic_field] = parent
@@ -297,7 +305,7 @@ def cmd_create(a, jira):
                 fields["parent"] = {"key": parent}
         where = f" under {parent}" if parent else (f" under {under}" if under else "")
         if not a.apply:
-            print(f"create {rid} {typ} «{r['title']}»{where}")
+            print(f"create {rid} {typ} «{r['title']}»{where}" + (f" +label {a.ai_label}" if a.ai_label else ""))
             continue
         try:
             keys[rid] = jira.send("POST", "/rest/api/2/issue", {"fields": fields})["key"]
@@ -307,25 +315,39 @@ def cmd_create(a, jira):
         except JiraError as e:
             failed += 1
             print(f"failed {rid}: {e}", file=sys.stderr)
+    verb = a.link_type.lower()
     for r in rows:
         for dep in r["depends"]:
             if dep not in ids:
                 continue
             src, dst = keys.get(dep), keys.get(r["id"])
             if not a.apply:
-                print(f"link {dep} blocks {r['id']}")
+                print(f"link {dep} {verb} {r['id']}")
                 continue
             if not (src and dst):
-                print(f"skipped link {dep} blocks {r['id']}: an issue was not created", file=sys.stderr)
+                print(f"skipped link {dep} {verb} {r['id']}: an issue was not created", file=sys.stderr)
                 continue
             if not made & {dep, r["id"]}:
                 continue  # both existed before this run: the link was sent then
             try:
-                jira.send("POST", "/rest/api/2/issueLink", link_body(src, dst))
-                print(f"linked {src} blocks {dst}")
+                jira.send("POST", "/rest/api/2/issueLink", link_body(src, dst, a.link_type))
+                print(f"linked {src} {verb} {dst}")
             except JiraError as e:
                 failed += 1
                 print(f"failed link {dep} → {r['id']}: {e}", file=sys.stderr)
+    for r in rows if a.story else []:
+        rid, sverb = r["id"], a.story_link.lower()
+        if rid in parents or (a.apply and rid not in made) or (not a.apply and rid in keys):
+            continue  # the epic, or an issue that existed before this run: its story link was sent then
+        if not a.apply:
+            print(f"link {rid} {sverb} {a.story}")
+            continue
+        try:
+            jira.send("POST", "/rest/api/2/issueLink", link_body(keys[rid], a.story, a.story_link))
+            print(f"linked {keys[rid]} {sverb} {a.story}")
+        except JiraError as e:
+            failed += 1
+            print(f"failed link {rid} {sverb} {a.story}: {e}", file=sys.stderr)
     if a.apply:
         print(f"{bl.path_of(project)}: {len([r for r in rows if keys.get(r['id'])])} row(s) with an issue key")
     else:
@@ -385,6 +407,10 @@ def main(argv=None):
     c.add_argument("--epic-field")
     c.add_argument("--field", action="append", default=[], help="NAME=VALUE for every issue (a required field)")
     c.add_argument("--epic-set", action="append", default=[], help="NAME=VALUE for the epic only (Epic Name)")
+    c.add_argument("--link-type", default="Blocks", help="link type of «depends on», the name as on the site")
+    c.add_argument("--story", help="story key: each created issue but the epic is linked to it")
+    c.add_argument("--story-link", default="Implements", help="link type to the story, the name as on the site")
+    c.add_argument("--ai-label", help="a label added to each created issue (model-created)")
     u = sub.add_parser("update", allow_abbrev=False)
     u.add_argument("file")
     for p in (c, u):

@@ -1,7 +1,7 @@
 {
   "name": "devops",
   "version": "0.1.0",
-  "contract": "0.25",
+  "contract": "0.26",
   "kind": "direction",
   "title": "DevOps and delivery",
   "description": "DevOps direction: delivery and operation of any service — CI/CD, container images, Kubernetes and Helm, environments, config and secrets, releases and rollback, migrations in deploy, observability, reverse proxy for a web client, backups, infrastructure as code, supply chain, resources and cost",

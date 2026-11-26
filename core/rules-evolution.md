@@ -72,7 +72,7 @@ Until the review is done, decisions from the log apply **only within this task**
 | Only for one project (historical, service quirk) | «Project rules» of `AGENTS.md` in the project root |
 | A dispute not yet resolved | `core/decisions.md`, section «Open» |
 
-Project rules («Project rules» of `AGENTS.md`) override the framework within that project, except a rule with [SECURITY] (`contract.md`, «Rule override»). A local rule repeating in 2+ projects — raise it into the framework.
+Project rules («Project rules» of `AGENTS.md`) override the framework within that project, except what is not overridable (`contract.md`, «Rule override»). A local rule repeating in 2+ projects — raise it into the framework.
 
 ## Shared or specific
 

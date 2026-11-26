@@ -10,7 +10,7 @@ trigger: /jdi-copywriter
 
 ## Step 1 — Rules
 
-Direction checklist (slot `checklist`), tags (slot `review.tags`), result form (slot `marketing.result`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except a rule with [SECURITY] — `core/contract.md`, «Rule override»).
+Direction checklist (slot `checklist`), tags (slot `review.tags`), result form (slot `marketing.result`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Source
 

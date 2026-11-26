@@ -13,8 +13,11 @@
 | `prd-weak-criterion` | [WARNING] | A criterion without a measure or without a negative case | `checklist.md`, «vague», «negative» |
 | `prd-scope-unclear` | [WARNING] | Scope or story actor is vague | `checklist.md`, «scope», «story-form» |
 | `prd-priority-inflation` | [WARNING] | Must — no more than half of the stories | `checklist.md`, «must-share» |
-| `product-task-not-ready` | [ERROR] | A task without a required section of the `task.md` form | `checklist.md`, «task-ready» |
-| `product-task-scope` | [ERROR] | A task with several stories, above `Max size`, or with research inside Scope | `checklist.md`, «one-story» |
+| `product-task-not-ready` | [ERROR] | A story, technical task, bug report or epic header without a required section of its form | `checklist.md`, «task-ready» |
+| `product-story-tech` | [WARNING] | A story holds a technical decision | `checklist.md`, «story-no-tech» |
+| `product-task-flow` | [WARNING] | A technical task not ready for a sprint or closed without its done conditions | `checklist.md`, «task-dor», «task-dod» |
+| `product-title` | [WARNING] | A title off its pattern | `checklist.md`, «titles» |
+| `product-task-scope` | [ERROR] | A story (`task.md`) with several stories, above `Max size`, or with research inside Scope | `checklist.md`, «one-story» |
 | `product-decomposition` | [ERROR] | A task without a result, without a `tech` reason, above the threshold, or with research inside | `checklist.md`, «vertical» |
 | `product-dependency` | [ERROR] | Dependency missing, a cycle, unfinished in a release, a stage before its dependency | `checklist.md`, «deps» |
 | `product-estimate` | [WARNING] | Estimate off the scale or the largest without splitting | `checklist.md`, «estimate» |

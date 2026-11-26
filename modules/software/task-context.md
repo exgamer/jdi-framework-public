@@ -1,10 +1,10 @@
 # Task context from the code
 
-Slot `task.context`: «Tech notes» of a task for development (`task.md` of the `product` direction or any task form) — what a developer finds in the code before starting. Facts from the project, not a design: the architect decides how.
+Slot `task.context`: code facts of a technical task («Code» of Context in `tech-task.md` of the `product` direction, or a code section of any task form) — what a developer finds in the code before starting. Facts from the project, not a design: the architect decides how.
 
 1. Build the map: `python3 {DF}/tools/map/map.py build <project>`, then `index` (`tools/map/README.md`).
 2. Find the modules the task touches: `map.py show <project> <module>` by the task's nouns (entity, screen, report). Read only the found files' sections.
-3. Write in «Tech notes», one line each, paths from the project root:
+3. Write in the task's code part, one line each, paths from the project root:
    - Modules: `<path>` — what in it the task changes.
    - Entry points: routes, pages, consumers, commands the task adds or changes (`entries` of the map).
    - Data: tables and fields (`map.py show <project> tables`), events, external calls (`calls`) the task reads or writes.

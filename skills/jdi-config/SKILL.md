@@ -25,7 +25,7 @@ trigger: /jdi-config
 2. Verdict, one of:
    - **duplicate** — the framework or «Project rules» of `AGENTS.md` says the same: not added; show where;
    - **adds or tightens** — added;
-   - **contradicts a framework rule** — project rules override the framework, except [SECURITY] (`{DF}/core/contract.md`, «How a role takes a slot»): show the rule it overrides (file, anchor) and ask "yes"; a rule of level [SECURITY] (security tag catalogs: `{DF}/approaches/process/security.md` and slot `security`) is never weakened in a project — not added: explain why and offer a proposal to the framework (a `rules-log.md` row, `{DF}/core/rules-evolution.md`);
+   - **contradicts a framework rule** — project rules override the framework, except what is not overridable (`{DF}/core/contract.md`, «Rule override»): show the rule it overrides (file, anchor) and ask "yes"; a rule that weakens a [SECURITY] rule (security tag catalogs: `{DF}/approaches/process/security.md` and slot `security`) or cancels «Gaps and disputes» (decide unclear cases without asking) is never added in a project: explain why and offer a proposal to the framework (a `rules-log.md` row, `{DF}/core/rules-evolution.md`);
    - **true for any project of the stack** — added, plus a line: worth proposing to the framework (`{DF}/core/rules-evolution.md`, «Shared or specific»).
 3. Write to the section `## Project rules` of `AGENTS.md` in the project root (no file or no section — first `python3 {DF}/tools/project/doc.py draft <project root>`; `{DF}/approaches/process/project-doc.md`): `- <rule> — <why, one line> (<YYYY-MM-DD>)`, overriding — plus `(overrides <file>#<anchor>)`; a «none» line there — replaced.
 

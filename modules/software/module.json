@@ -1,7 +1,7 @@
 {
   "name": "software",
   "version": "0.1.0",
-  "contract": "0.25",
+  "contract": "0.26",
   "kind": "direction",
   "title": "Software development",
   "description": "Software direction: common to any development — modules and boundaries, inward dependencies, interfaces at boundaries, shared vocabulary; errors, config, logs, external calls, refactoring, tests, performance, concurrency, dependencies, cache, design patterns, client apps",

@@ -12,7 +12,8 @@ How to make a module for your organization:
    - `service.md` — what is mandatory in an organization service;
    - `api.md` — URL scheme, response format, pagination and errors;
    - `language.md` — language of comments, client errors, documentation;
-   - `infra.md` — the company infrastructure summary for the whole team (sections fixed, `approaches/process/systems.md#infra`).
+   - `infra.md` — the company infrastructure summary for the whole team (sections fixed, `approaches/process/systems.md#infra`);
+   - `tracker.md` — the tracker process: boards, issue types, links, required fields, components, title prefixes, the label of model-created issues.
    Own review tags — file `review-tags.md` and slot `review.tags` (layer after the stack tags). The org module does not fill stack `replace` slots (reference example, analyzers, SDK); it mentions stack rules by slot, not by path.
 3. In `ab` keep the files that affect code writing (`code`) and review findings (`review`).
 4. Put the module into the framework's `modules/` (copy or symlink) and check: `python3 tools/modules/check.py`; what is left to fill — `python3 tools/modules/ready.py <folder>`.

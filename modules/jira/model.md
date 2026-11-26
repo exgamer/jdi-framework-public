@@ -34,6 +34,7 @@ What Jira's data means — for reading it right (reports, a task from an issue) 
 ## Links, history, people
 
 - **Issue links** — typed and directed: `Blocks` (blocks / is blocked by), `Relates`, `Duplicate`, `Cloners`; **remote links** — PRs, commits, pages; the development panel (branches, commits, PRs) comes from hosting integrations.
+- <a id="story-tasks"></a>**Technical tasks of a story are not its sub-tasks**: a sub-task enters a sprint with its parent, and a story that stays out of sprints cannot carry them. A task gets the story's epic as parent and an «implements»-type link to the story (a site's own link type); «relates» — other links.
 - **Changelog** — every field change: who, when, from → to; the basis of flow metrics (time in status, cycle and lead time, reopens, sprint changes, re-estimates).
 - **Comments** (with visibility by role or group), **worklogs** (who, when started, how long), **watchers**, **votes**, **attachments**.
 - **Users** — `accountId` (Cloud) / `name` (Data Center); the assignee at the end is often not the developer (tester, lead) — work of a person is read from history (time in development statuses by assignee).

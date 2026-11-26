@@ -15,8 +15,12 @@ Marks as in the core checklist: **E** — [ERROR], **W** — [WARNING], **I** �
 - <a id="scope"></a>**W** The «Out of scope» section is present; what will be asked first is in it or in the stories — `prd-scope-unclear`
 - <a id="story-form"></a>**W** A story is "who wants what, to what end"; the role is an actor from the requirements, not a generic "user" — `prd-scope-unclear`
 - <a id="must-share"></a>**W** Must — no more than half of the stories; everything Must — no prioritization — `prd-priority-inflation`
-- <a id="task-ready"></a>**E** Task for development — all required sections of the `task.md` form; missing — "task not ready" with the list — `product-task-not-ready`
-- <a id="one-story"></a>**E** Task for development — one story (INVEST), estimate ≤ `Max size`, research — a separate task in Dependencies, not in Scope (by program) — `product-task-scope`
+- <a id="task-ready"></a>**E** Story, technical task, bug report, epic header — all required sections of its form (`task.md`, `tech-task.md`, `bug-report.md`, `decomposition.md`); missing — "not ready" with the list (by program) — `product-task-not-ready`
+- <a id="story-no-tech"></a>**W** A story holds no technical decisions (endpoints, tables, classes) — they go to technical tasks — `product-story-tech`
+- <a id="task-dor"></a>**W** A technical task is ready for a sprint: its estimate fits one sprint; dependencies are known and do not block the start; a task a model created — checked by the performer or a lead before the sprint — `product-task-flow`
+- <a id="task-dod"></a>**W** A technical task is done: review passed, QA checked the tester note, docs updated when touched — `product-task-flow`
+- <a id="titles"></a>**W** Titles: story — «<role> can <action>»; technical task — «<verb> <what>» with a work-area prefix by the organization's rules (slot `org.tracker`); bug — «<what is wrong> when <condition>»; epic — «<area>: <function>» — `product-title`
+- <a id="one-story"></a>**E** Story (`task.md`) — one story (INVEST), estimate ≤ `Max size`, research — a separate task in Dependencies, not in Scope (by program) — `product-task-scope`
 - <a id="vertical"></a>**E** Decomposition: a task gives the user a result or is marked `tech`/`research`/`refactor` with a reason; research and refactor — separate tasks; size ≤ threshold — `product-decomposition`
 - <a id="deps"></a>**E** Dependencies (decomposition, release, roadmap) exist, no cycles; a release — only done and no dependency on unfinished; a roadmap stage not earlier than its dependency — `product-dependency`
 - <a id="estimate"></a>**W** Estimate — on the file's scale, the largest — split; the team estimates, the model proposes — `product-estimate`

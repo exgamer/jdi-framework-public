@@ -42,7 +42,7 @@ The direction stands first in the chain (shared software direction → `backend`
 
 The organization module goes last in every table — after the stack chain and the environment, navigation, test, hosting and tracker modules: order "core → direction → language → framework → SDK → organization → project".
 
-Project rules («Project rules» of `AGENTS.md`, `/jdi-config rule`) override any module, except a rule with [SECURITY] (section «Rule override»).
+Project rules («Project rules» of `AGENTS.md`, `/jdi-config rule`) override any module, except what is not overridable (section «Rule override»).
 
 ## Task chain
 
@@ -56,4 +56,4 @@ Stops are data: core — `core/guard.json` (Git, «Database actions», personal 
 
 ## Rule override
 
-A module cancels or weakens only a rule with an anchor and the mark "overridable by a module" on the same line; a rule with [SECURITY] is not overridable. `slots.py` prints the chain's overrides under the slot table: the role writes code per the override, the reviewer does not count it as a core rule violation. How a module declares an override — `core/modules.md`, «Rule override».
+<a id="not-overridable"></a>Not overridable — neither by a module nor by project rules: a rule with [SECURITY] and `core/principles.md`, «Gaps and disputes» (a project rule «decide gaps yourself» would let roles pick for the user silently). A module cancels or weakens only a rule with an anchor and the mark "overridable by a module" on the same line. `slots.py` prints the chain's overrides under the slot table: the role writes code per the override, the reviewer does not count it as a core rule violation. How a module declares an override — `core/modules.md`, «Rule override».

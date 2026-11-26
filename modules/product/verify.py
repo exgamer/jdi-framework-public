@@ -8,12 +8,18 @@ Checks every form file present in `docs/tasks/<key>/`; the form is the file name
   a goal has metric, baseline, target, window; sections Problem (`Evidence:`, `Why now:`), Guardrails, Out of scope,
   Analytics, UX (`Design:`), Non-functional, Assumptions & risks, Open questions — not empty
   (Russian headings and line prefixes are accepted too — tools/lang/terms.py);
-- task.md — required sections filled (missing → `task not ready: <sections>`), criteria `condition → result`,
-  ≥1 `negative:`, Scope In/Out, dependency `— ready|not ready`; one story (one `US-<n>`), estimate ≤ `Max size` (2d),
-  research not in Scope «In» (a separate task in Dependencies);
+- task.md (story) — required sections filled (missing → `task not ready: <sections>`): «As … I want … so that …»,
+  criteria `given … when … then …` or `condition → result`, ≥1 `negative:`, Scope In/Out, dependency
+  `— ready|not ready`, personal data yes/no, mockup link or `none: <reason>` and designer check yes/no, open question
+  `to:` and `by:`; one story (one `US-<n>`), estimate ≤ `Max size` (2d), research not in Scope «In»;
+- tech-task.md — Context (story or `none: <why>`, code, adjacent), What to do, Tester note, Done when, Dependencies
+  (blocked by, blocks); a Contract present — its five lines; missing → `task not ready: <sections>`;
+- bug-report.md — `Severity:` from the scale, Description, Environment (env, platform, version, role), Steps, Actual,
+  Expected, Frequency (always|sometimes|once), Source, Attachments; missing → `bug report not ready: <sections>`;
 - prd.md, task.md — a threshold (`≤ ≥ < >` number) is in the task's requirements.md, answers.md or spec.md, or the line
   says `(proposed)`, and its number is in «Open questions»;
-- decomposition.md — result, criterion, size ≤ `Max size` (default 2d), kind `user` or `tech|research|refactor: <reason>`,
+- decomposition.md — epic header (Goal, Requirements: source and customer, Scope In/Out, Affected parts, Success criteria,
+  Dependencies & integrations, Risks; missing → `epic not ready: <sections>`), result, criterion, size ≤ `Max size` (default 2d), kind `user` or `tech|research|refactor: <reason>`,
   research/refactor not inside another task, dependencies exist, no cycles;
 - estimate.md — `Estimated by:`, columns, value from `Scale` (default S, M, L, XL), largest or above → split;
 - prioritization.md — MoSCoW, `tech` with `why`, sum of Must ≤ `Capacity` when set;
@@ -309,7 +315,20 @@ def check_prd(lines, rel):
     return errors
 
 
-TASK_REQUIRED = ("context", "acceptance criteria", "scenario", "scope", "dependencies", "assumptions", "risks & unknowns")
+TASK_REQUIRED = ("context", "requirements", "acceptance criteria", "scenario", "business rules", "roles & data", "mockups",
+                 "scope", "dependencies", "assumptions", "risks & unknowns", "open questions", "ready for refinement")
+STORY = re.compile(r"^As .+, I want .+, so that .+", re.I)
+GWT = re.compile(r"\bgiven\b.+\bwhen\b.+\bthen\b", re.I)
+
+
+def labels(secs, name):
+    """{label lower: value} of `Label: value` lines of a section."""
+    return {t.split(":", 1)[0].strip().lower(): t.split(":", 1)[1].strip() for _, t in secs.get(name, (0, []))[1] if ":" in t}
+
+
+def none_reason(v):
+    """`none` without a reason after it."""
+    return re.fullmatch(r"none\s*:?\s*", v.strip(), re.I) is not None
 
 
 def check_task(lines, rel):
@@ -318,13 +337,30 @@ def check_task(lines, rel):
         if s not in secs or not secs[s][1]:
             missing.append(s)
     if "context" in secs:
-        text = {t.split(":", 1)[0].lower(): t.split(":", 1)[1].strip() for _, t in secs["context"][1] if ":" in t}
-        missing += [f"context ({k})" for k in ("why", "for whom", "what changes") if not text.get(k)]
+        text = labels(secs, "context")
+        if not any(STORY.match(t) for _, t in secs["context"][1]):
+            missing.append("context (As <role>, I want <action>, so that <value>)")
+        missing += [f"context ({k})" for k in ("why", "what changes") if not text.get(k)]
+    if "roles & data" in secs:
+        text = labels(secs, "roles & data")
+        missing += [f"roles & data ({k})" for k in ("who may", "external systems") if not text.get(k)]
+        if text.get("personal or payment data", "").lower() not in ("yes", "no"):
+            missing.append("roles & data (personal or payment data: yes | no)")
+    if "mockups" in secs:
+        text = labels(secs, "mockups")
+        if not text.get("mockup") or none_reason(text["mockup"]):
+            missing.append("mockups (mockup: <link> | none: <reason>)")
+        if not text.get("mockup", "").lower().startswith("none") and text.get("checked by a designer", "").lower() not in ("yes", "no"):
+            missing.append("mockups (checked by a designer: yes | no)")
+    for i, t in items(secs.get("open questions", (0, []))[1]):
+        if t.lower() not in NONE and not re.search(r"to:\s*\S.*by:\s*\S", t, re.I):
+            errors.append(f"{rel}:{i}: open question without «to: <whom>, by: <date>»")
     if "scope" in secs:
         text = {t.split(":", 1)[0].lower(): t.split(":", 1)[1].strip() for _, t in secs["scope"][1] if ":" in t}
         missing += [f"scope ({k})" for k in ("in", "out") if text.get(k, "").lower() in NONE]
     ac = items(secs.get("acceptance criteria", (0, []))[1])
-    errors += [f"{rel}:{i}: criterion without «condition → result»" for i, t in ac if "→" not in t]
+    errors += [f"{rel}:{i}: criterion without «given … when … then …» or «condition → result»" for i, t in ac
+               if "→" not in t and not GWT.search(t)]
     if ac and not any(t.lower().startswith("negative:") for _, t in ac):
         missing.append("acceptance criteria (negative)")
     for i, t in items(secs.get("dependencies", (0, []))[1]):
@@ -347,8 +383,62 @@ def check_task(lines, rel):
     return errors
 
 
+TECH_REQUIRED = ("context", "what to do", "tester note", "done when", "dependencies")
+CONTRACT = ("method and path", "parameters", "success", "errors", "permission")
+
+
+def check_tech_task(lines, rel):
+    errors, secs = [], sections(lines)
+    missing = [s for s in TECH_REQUIRED if s not in secs or not secs[s][1]]
+    if "context" in secs:
+        text = labels(secs, "context")
+        missing += [f"context ({k})" for k in ("story", "code", "adjacent") if not text.get(k)]
+        if text.get("story") and none_reason(text["story"]):
+            missing.append("context (story: none — <why the task is needed>)")
+    if "contract" in secs:
+        text = {re.sub(r"^[-*]\s+", "", k): v for k, v in labels(secs, "contract").items()}
+        missing += [f"contract ({k})" for k in CONTRACT if not text.get(k)]
+    if "dependencies" in secs:
+        text = {re.sub(r"^[-*]\s+", "", k): v for k, v in labels(secs, "dependencies").items()}
+        missing += [f"dependencies ({k})" for k in ("blocked by", "blocks") if not text.get(k)]
+    if missing:
+        errors.insert(0, f"{rel}:1: task not ready: {', '.join(missing)}")
+    return errors
+
+
+SEVERITIES = ("Blocker", "Critical", "Major", "Minor", "Trivial")
+BUG_REQUIRED = ("description", "environment", "steps", "actual", "expected", "frequency", "source", "attachments")
+
+
+def check_bug_report(lines, rel):
+    errors, secs = [], sections(lines)
+    missing = [s for s in BUG_REQUIRED if s not in secs or not secs[s][1]]
+    sev = field(lines, "Severity")
+    if not sev or sev[1] not in SEVERITIES:
+        errors.append(f"{rel}:{sev[0] if sev else 1}: «Severity:» not from {', '.join(SEVERITIES)} (`results/bug-report.md#severity`)")
+    if "environment" in secs:
+        text = labels(secs, "environment")
+        missing += [f"environment ({k})" for k in ("env", "platform", "version", "role") if not text.get(k)]
+    freq = secs.get("frequency", (0, []))[1]
+    if freq and freq[0][1].lower() not in ("always", "sometimes", "once"):
+        errors.append(f"{rel}:{freq[0][0]}: frequency «{freq[0][1]}» — always, sometimes or once")
+    if missing:
+        errors.insert(0, f"{rel}:1: bug report not ready: {', '.join(missing)}")
+    return errors
+
+
+EPIC_REQUIRED = ("goal", "requirements", "scope", "affected parts", "success criteria", "dependencies & integrations", "risks")
+
+
 def check_decomposition(lines, rel):
-    errors = []
+    errors, secs = [], sections(lines)
+    missing = [s for s in EPIC_REQUIRED if s not in secs or not secs[s][1]]
+    for s, keys in (("requirements", ("source", "customer")), ("scope", ("in", "out"))):
+        if s in secs:
+            text = labels(secs, s)
+            missing += [f"{s} ({k})" for k in keys if text.get(k, "").lower() in NONE]
+    if missing:
+        errors.append(f"{rel}:1: epic not ready: {', '.join(missing)}")
     f = field(lines, "Max size")
     limit = days(f[1]) if f else 2.0
     if f and limit is None:
@@ -481,7 +571,8 @@ def check_roadmap(lines, rel):
     return errors
 
 
-FORMS = {"prd.md": check_prd, "task.md": check_task, "decomposition.md": check_decomposition,
+FORMS = {"prd.md": check_prd, "task.md": check_task, "tech-task.md": check_tech_task, "bug-report.md": check_bug_report,
+         "decomposition.md": check_decomposition,
          "estimate.md": check_estimate, "prioritization.md": check_prioritization, "release-notes.md": check_release,
          "status.md": check_status, "meeting.md": check_meeting, "roadmap.md": check_roadmap}
 

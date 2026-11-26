@@ -20,7 +20,7 @@ Auto mode: the user answers questions **once at the start** and gets a finished 
 
 ## Phase 0 — Context
 
-Read `{DF}/core/principles.md`, `{DF}/approaches/process/role-chain.md` (sections "Auto mode" — with "Role context" and "Request route" — and "Coordinator: resume and restart"). Load no other rules yourself (except the code A/B arm `self` — the developer's rules, `role-chain.md#self-code`; document opinion — `role-chain.md`, "Document opinion", and `{DF}/approaches/process/before-start.md` — for the Phase 1 question list; systems or infrastructure to keep — `{DF}/approaches/process/systems.md`): roles read their rules in their own context. The project rules («Project rules» of `AGENTS.md`) take precedence over the framework, except a rule with [SECURITY] (`core/contract.md`, «Rule override»).
+Read `{DF}/core/principles.md`, `{DF}/approaches/process/role-chain.md` (sections "Auto mode" — with "Role context" and "Request route" — and "Coordinator: resume and restart"). Load no other rules yourself (except the code A/B arm `self` — the developer's rules, `role-chain.md#self-code`; document opinion — `role-chain.md`, "Document opinion", and `{DF}/approaches/process/before-start.md` — for the Phase 1 question list; systems or infrastructure to keep — `{DF}/approaches/process/systems.md`): roles read their rules in their own context. The project rules («Project rules» of `AGENTS.md`) take precedence over the framework, except what is not overridable (`core/contract.md`, «Rule override»).
 
 **Autonomy** — `python3 {DF}/tools/guard/guard.py autonomy <project root>`: «questions: recommended» — Phase 2 asks nothing, recommendations are taken (`role-chain.md#autonomy`).
 

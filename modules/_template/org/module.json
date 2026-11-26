@@ -1,7 +1,7 @@
 {
   "name": "org-company",
   "version": "0.1.0",
-  "contract": "0.25",
+  "contract": "0.26",
   "kind": "org",
   "description": "<Company> organization conventions: branches and MRs, approvals, API format, text language",
   "requires": [],
@@ -14,7 +14,8 @@
     "org.service": "service.md",
     "org.api": "api.md",
     "org.language": "language.md",
-    "org.infra": "infra.md"
+    "org.infra": "infra.md",
+    "org.tracker": "tracker.md"
   },
   "overrides": {},
   "ab": {

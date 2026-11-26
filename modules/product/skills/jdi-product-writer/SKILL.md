@@ -10,7 +10,7 @@ trigger: /jdi-product-writer
 
 ## Step 1 — Rules
 
-Direction checklist (slot `checklist`), tags (slot `review.tags`), result forms (slot `product.results`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except a rule with [SECURITY] — `core/contract.md`, «Rule override»).
+Direction checklist (slot `checklist`), tags (slot `review.tags`), result forms (slot `product.results`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Source
 
@@ -21,8 +21,9 @@ Direction checklist (slot `checklist`), tags (slot `review.tags`), result forms 
 - Form — per the request (slot `product.results`, `README.md`: file → template); unclear — PRD, a question in the result. Write only the requested form.
 - PRD: problem with evidence and why now; goals (`G<n>`) with metric, baseline, target, window; guardrails, analytics events per goal metric, UX states, non-functional, risks, open questions; «Out of scope»; stories — "who wants what, to what end", goal reference, priority, acceptance criteria — testable conditions (a number, a state, a system response), not "convenient" or "fast".
 - Priority — MoSCoW by value for the goal and cost; disputed — a question in the result, not silently.
-- A threshold or number not in the requirements, answers or spec — `(proposed)` and an open question, never silently. Task for development — one story; research — a separate task in Dependencies.
-- Task for development — «Tech notes» by slot `task.context` of the development chain table (another table of the same `slots.py` output); no table fills it — no such section.
+- A threshold or number not in the requirements, answers or spec — `(proposed)` and an open question, never silently. A story (`task.md`) — one story; research — a separate task in Dependencies.
+- Story (`task.md`) — no technical decisions; they go to technical tasks (`tech-task.md`). A technical task — «Code» of Context by slot `task.context` of the development chain table (another table of the same `slots.py` output); no table fills it — from the requirements or `none`.
+- Slot `org.tracker` filled — titles, issue types, links and fields by it.
 - Estimate — a model proposal, the team estimates; what the source lacks (owner, due date, dependency status) — "not ready" or a question, not an invention.
 
 ## Step 4 — Check

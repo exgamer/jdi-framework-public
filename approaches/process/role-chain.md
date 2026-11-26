@@ -91,7 +91,7 @@ The user is needed to: answer questions, decide on the deviation log and confirm
 | a bug within the contract | `/jdi-fix` (`bugfix.md`, "Boundaries"); not merged with the short path |
 | a security audit of a service | `/jdi-security audit` |
 | an audit of a system of several repositories | `/jdi-audit` (direction module `audit`) |
-| set a task or decompose an epic for a developer (a person or `/jdi`) — the task text is the result, not the code | the `product` direction chain (`task.md`, `decomposition.md`), no code; `product` not connected — offer it (`slots.py` «not connected») |
+| set a task, decompose an epic or describe a bug for the tracker (a person or `/jdi` takes it) — the text is the result, not the code | the `product` direction chain (`task.md`, `tech-task.md`, `decomposition.md`, `bug-report.md`), no code; `product` not connected — offer it (`slots.py` «not connected») |
 | a file, a folder or text about the project's systems or the company's infrastructure — to keep, not a task | the coordinator itself by `systems.md` (no chain) |
 | a small task — all signs of the short path | "Short path" below |
 | everything else | full path: `/jdi` Phases 1–8 (slot `chain` — "Direction chain" below) |

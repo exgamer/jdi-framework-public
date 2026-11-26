@@ -1,6 +1,6 @@
 # Principles
 
-Any stack, any role. On conflict the more specific rule wins (stack > architecture > principles), except section «Gaps and disputes» — it is not overridable; the full order (project rules, module overrides, [SECURITY]) — `core/contract.md`, «Rule override».
+Any stack, any role. On conflict the more specific rule wins (stack > architecture > principles), except section «Gaps and disputes» — not overridable by a module or by project rules; the full order (project rules, module overrides, what is not overridable) — `core/contract.md`, «Rule override».
 
 ---
 

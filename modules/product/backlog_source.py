@@ -1,7 +1,7 @@
-"""Reader of slot `backlog.source` (`tools/backlog/backlog.py import`): result forms `task.md` and `decomposition.md`
-(`results/task.md`, `results/decomposition.md`) → backlog items; another file — None.
+"""Reader of slot `backlog.source` (`tools/backlog/backlog.py import`): result forms `task.md`, `tech-task.md` and
+`decomposition.md` (`results/`) → backlog items; another file — None.
 
-`task.md` — one `task` item (id `task`); `decomposition.md` — the epic (id `epic`) and an item per table row with
+`task.md` — one `task` item (id `task`); `tech-task.md` — one `task` item (id `tech`); `decomposition.md` — the epic (id `epic`) and an item per table row with
 `part_of: epic`, «depends on» — the row ids. The description stays in the file: a tracker module reads it by the source.
 """
 from __future__ import annotations
@@ -20,6 +20,9 @@ def rows(path: Path):
     m = re.search(r"^# Task:\s*(.+)$", text, re.M)
     if m:
         return [{"id": "task", "type": "task", "title": m.group(1).strip(), "depends": []}]
+    m = re.search(r"^# Tech task:\s*(.+)$", text, re.M)
+    if m:
+        return [{"id": "tech", "type": "task", "title": m.group(1).strip(), "depends": []}]
     m = re.search(r"^# Decomposition:\s*(.+)$", text, re.M)
     if not m:
         return None

@@ -22,7 +22,7 @@
 Order — by how much a section changes the work: what the project is, what is required, what breaks, how to build and run, then reference. A direction's sections (slot `project.doc`) go after `Pitfalls`. Line format (also in a module's `project.doc` file): `` - `id` — Heading — what it holds ``.
 
 - `overview` — Project overview — what the project does and for whom, 1–3 lines
-- `rules` — Project rules — the project's own rules, one per line: `- <rule> — <why> (<date>)`, overriding a framework rule — plus `(overrides <file>#<anchor>)`; they override any module except a rule with [SECURITY] (`core/contract.md`, «Rule override»); added by `/jdi-config rule` and the log review (P), not mid-task
+- `rules` — Project rules — the project's own rules, one per line: `- <rule> — <why> (<date>)`, overriding a framework rule — plus `(overrides <file>#<anchor>)`; they override any module except what is not overridable (`core/contract.md`, «Rule override»); added by `/jdi-config rule` and the log review (P), not mid-task
 - `pitfalls` — Pitfalls — what is not obvious and broke or slowed work before: order of steps, hidden dependencies, fragile places
 - `structure` — Project structure — each top-level directory of the repository and what it is for; inside them — the project map
 - `glossary` — Glossary — words of the subject area and of this project with their meaning, one line each

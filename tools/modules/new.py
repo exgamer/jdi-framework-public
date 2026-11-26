@@ -151,7 +151,7 @@ trigger: /{role}
 
 ## Step 1 — Rules
 
-Checklist (slot `checklist`), tags (slot `review.tags`) — slot table from the brief; without a brief — `python3 {{DF}}/tools/modules/slots.py --project <project root>`. Also `{{DF}}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence.
+Checklist (slot `checklist`), tags (slot `review.tags`) — slot table from the brief; without a brief — `python3 {{DF}}/tools/modules/slots.py --project <project root>`. Also `{{DF}}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Result
 

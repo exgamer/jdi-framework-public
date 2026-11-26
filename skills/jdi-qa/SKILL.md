@@ -18,7 +18,7 @@ The developer writes logic unit tests with the code; QA designs cases before cod
 
 ## Step 0 — Rules
 
-Both modes: `{DF}/approaches/process/testing.md` — first; mode `tests` — also slot `patterns` (`code-testing`); `{DF}/core/principles.md` ("Gaps and disputes", "Scope", "Honest result", "Database actions"). Mode `tests` — also the items of the core (`{DF}/core/checklist.md`) and stack (slot `checklist`; the stack slot table (`{DF}/core/contract.md`): from the `/jdi` brief, run directly — `python3 {DF}/tools/modules/slots.py --project <project root>`) checklists from sections "Tests and checks" and "Formatting" (and slot `style` via their links) and slot `test.guide` if present. The project rules («Project rules» of `AGENTS.md`) take precedence (except a rule with [SECURITY] — `core/contract.md`, «Rule override»).
+Both modes: `{DF}/approaches/process/testing.md` — first; mode `tests` — also slot `patterns` (`code-testing`); `{DF}/core/principles.md` ("Gaps and disputes", "Scope", "Honest result", "Database actions"). Mode `tests` — also the items of the core (`{DF}/core/checklist.md`) and stack (slot `checklist`; the stack slot table (`{DF}/core/contract.md`): from the `/jdi` brief, run directly — `python3 {DF}/tools/modules/slots.py --project <project root>`) checklists from sections "Tests and checks" and "Formatting" (and slot `style` via their links) and slot `test.guide` if present. The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 1 — Source
 
