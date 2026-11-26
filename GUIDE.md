@@ -68,7 +68,7 @@ The project doc for any AI — `AGENTS.md` (the agents.md standard; `approaches/
 
 ### Example
 
-Task AINA-2744 — move a legacy archiving engine (PHP) into a new subproject. After discovery `/jdi` sent one list (excerpt, from the task's `answers.md`):
+A task — move a legacy archiving engine (PHP) into a new subproject. After discovery `/jdi` sent one list (excerpt, from the task's `answers.md`):
 
 ```
 My understanding: we move the archiving engine from app/ to {subproject}; legacy and its consumers stay untouched.

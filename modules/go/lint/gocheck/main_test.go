@@ -43,7 +43,7 @@ func TestTaskArtifactRef(t *testing.T) {
 		{"ID в скобках в комментарии", "package x\n\n// Проверка лимита (AC2)\nvar a = 1\n"},
 		{"ID с буквой", "package x\n\n// см. T3a, Th2\nvar a = 1\n"},
 		{"раздел design", "package x\n\n// по design §4.2\nvar a = 1\n"},
-		{"путь docs/tasks", "package x\n\nvar a = \"docs/tasks/AINA-1/design.md\"\n"},
+		{"путь docs/tasks", "package x\n\nvar a = \"docs/tasks/ABC-1/design.md\"\n"},
 		{"имя кейса теста", "package x\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {\n\tt.Run(\"T3: пустой список\", func(t *testing.T) {})\n}\n"},
 		{"имя кейса с тире", "package x\n\nvar a = \"RV2 — повтор\"\n"},
 		{"ID в скобках в строке", "package x\n\nvar a = \"лимит превышен (AC2)\"\n"},
