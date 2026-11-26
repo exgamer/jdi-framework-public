@@ -1,7 +1,7 @@
 {
   "name": "design-mobile",
   "version": "0.1.0",
-  "contract": "0.24",
+  "contract": "0.25",
   "kind": "design",
   "title": "UI/UX design: mobile",
   "description": "Mobile app surface of the UI design step (on design): iOS HIG and Material 3, native navigation, Dynamic Type and font scale, safe areas, 44 pt / 48 dp targets, system settings",

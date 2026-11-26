@@ -1,7 +1,7 @@
 {
   "name": "nuxt",
   "version": "0.1.0",
-  "contract": "0.24",
+  "contract": "0.25",
   "kind": "stack",
   "title": "Nuxt",
   "description": "Nuxt — Vue meta-framework: SSR, server routes, layers",

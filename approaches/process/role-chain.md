@@ -92,6 +92,7 @@ The user is needed to: answer questions, decide on the deviation log and confirm
 | a security audit of a service | `/jdi-security audit` |
 | an audit of a system of several repositories | `/jdi-audit` (direction module `audit`) |
 | set a task or decompose an epic for a developer (a person or `/jdi`) — the task text is the result, not the code | the `product` direction chain (`task.md`, `decomposition.md`), no code; `product` not connected — offer it (`slots.py` «not connected») |
+| a file, a folder or text about the project's systems or the company's infrastructure — to keep, not a task | the coordinator itself by `systems.md` (no chain) |
 | a small task — all signs of the short path | "Short path" below |
 | everything else | full path: `/jdi` Phases 1–8 (slot `chain` — "Direction chain" below) |
 
@@ -144,6 +145,12 @@ One queue of the project's work between tasks, in any direction — `docs/backlo
 - Start — Phase 1 before the first step (short path, a chain — the same): `backlog.py list <project root> --grep "<2–4 words of the task>"` (a row with any of them) — matching rows into the first performer's brief as «Known in the backlog» (a duplicate, a related debt or risk); the task is a backlog row (`/jdi B7`) — its title and source are the task text, `backlog.py set <project root> B7 --status taken --task <key>`.
 - End — Phase 7 before the report (`/jdi-fix` — Phase 5, the same): the plan's «Deferred» and the result's deferred items — `add --type task --source <key>`; found outside the change — [SECURITY] and [ERROR] `add --type debt --level … --source <key>`, [WARNING] — the report's list, added on the user's «yes» (`core/principles.md`, «Found outside the change»); a risk the task accepted (a limit, an assumption) — `--type risk`; the task's result files of a form slot `backlog.source` reads — `backlog.py import <project root> <file>`; a taken row — `set … --status done --task <key>`. The report names the rows added.
 - A tracker connected (slot `tracker.publish`): rows go into it by the slot's command on the user's «yes» for its plan ([`#publish`](#publish)); the issue key — in the row («Tracker»), not in a second file.
+
+### Systems map <a id="systems"></a>
+
+What the project talks to and the company infrastructure — `docs/systems.md` and the infrastructure summary, kept by `python3 {DF}/tools/systems/systems.py` (procedure — `systems.md`).
+- Start — Phase 1 before the first step (short path, a chain — the same): `systems.py show <project root> --grep "<2–4 words of the task>"` — rows into the briefs of the analyst and the architect as «Known systems»; none — no line.
+- End — Phase 7 before the report: links of `design.md` «Impact» and «Contracts» to other systems not in the map — proposed rows in the report, written on the user's «yes» (`--source design:<key>`).
 
 ### New questions along the way
 

@@ -22,7 +22,7 @@ LEGACY = {  # name in .jdi/ → old path from the project root
     "intro-shown": ".claude/df-intro-shown",
 }
 # local state of .jdi/ — never committed: install.py writes these lines to `.jdi/.gitignore`
-LOCAL = ["resume.json", "session.json", "metrics.jsonl", "guard.log", "stops.jsonl", "models.local.json", "settings.local.json", "map/", "tmp/", "sdk-ref/", "intro-shown", "__pycache__/", "*.pyc"]
+LOCAL = ["resume.json", "session.json", "metrics.jsonl", "guard.log", "stops.jsonl", "models.local.json", "settings.local.json", "systems-sources.json", "map/", "tmp/", "sdk-ref/", "intro-shown", "__pycache__/", "*.pyc"]
 _told = set()
 
 

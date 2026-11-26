@@ -60,7 +60,7 @@ The steps below are the development chain (directions Backend, Frontend, Mobile)
 6. **Result:** what was done, how it was verified and what was not, rollout and rollback, commit messages. Commit — on "yes".
 7. **Deviation log review:** everything disputable in the task — one table: to the framework / to project rules / leave.
 
-Between tasks — the project backlog `docs/backlog.md` (any direction): a task starts with its rows on the topic, ends by adding what was deferred, found outside the change or accepted as a risk; `/jdi` without a task shows the project summary — backlog, recent results, tasks and where they stopped (`approaches/process/role-chain.md#backlog`).
+Between tasks — the project backlog `docs/backlog.md` (any direction): a task starts with its rows on the topic, ends by adding what was deferred, found outside the change or accepted as a risk; `/jdi` without a task shows the project summary — backlog, recent results, tasks and where they stopped (`approaches/process/role-chain.md#backlog`). The systems map `docs/systems.md` — what the project calls, who calls it, events and shared data — and the company infrastructure summary: give `/jdi` a file, a folder or text, it proposes rows or a summary and writes on «yes»; the analyst and the architect start from them (`approaches/process/systems.md`).
 
 When the user is needed (questions, the log, the commit, a session restart, a DB action) — `approaches/process/role-chain.md`, "Auto mode". Role order and what each reads — `approaches/process/role-chain.md`.
 

@@ -39,7 +39,7 @@ Repositories and services of other modules/domains, external integrations, consu
 
 1. List of what changes: symbols (types, functions, methods, interfaces), URLs/routes, events, tables/columns, cache keys, config, enum values.
 2. Each item — incoming, outgoing and implicit links per the table above, by name **and** by string literal.
-3. Other repositories: available locally — search them (read only); unavailable or consumers unknown — **a question to the user** in the shared list ("who else calls `POST /…` / listens to `promocode.redeemed` / reads table `…`?").
+3. Other repositories: the project's systems map (`systems.md`) names known consumers and providers — a lead, searched like the rest; available locally — search them (read only); unavailable or consumers unknown — **a question to the user** in the shared list ("who else calls `POST /…` / listens to `promocode.redeemed` / reads table `…`?").
 4. Classify each link found:
    - **changes together** — the edit is in the plan (own task or within the change task);
    - **is kept** — contract untouched, a test that it is not broken is needed;

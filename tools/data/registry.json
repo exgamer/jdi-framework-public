@@ -125,6 +125,41 @@
       "writers": [
         "tools/install/wizard.py"
       ]
+    },
+    "systems.md": {
+      "where": "docs/",
+      "owner": [
+        "tools/systems/systems.py"
+      ],
+      "fields": "table: ID, System, Direction (out | in | publish | consume | data), Contract, Purpose, Source, Date"
+    },
+    "systems-sources.json": {
+      "where": ".jdi/",
+      "owner": [
+        "tools/systems/systems.py"
+      ],
+      "fields": "{<source path>: {<file>: sha256}}"
+    },
+    "infra.md": {
+      "where": "JDI_CONFIG_DIR (~/.config/jdi/)",
+      "owner": [
+        "tools/systems/systems.py"
+      ],
+      "fields": "sections: Environments, CI/CD, Registries, Databases, Brokers, Network and access, Deploy standards, Monitoring, Constraints"
+    },
+    "sources.json": {
+      "where": "JDI_CONFIG_DIR (~/.config/jdi/)",
+      "owner": [
+        "tools/systems/systems.py"
+      ],
+      "fields": "{<source path>: {<file>: sha256}}"
+    },
+    "machine.json": {
+      "where": "JDI_CONFIG_DIR (~/.config/jdi/)",
+      "owner": [
+        "tools/systems/systems.py"
+      ],
+      "fields": "{infra: <source path>}"
     }
   }
 }

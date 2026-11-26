@@ -1,7 +1,7 @@
 {
   "name": "laravel",
   "version": "0.1.0",
-  "contract": "0.24",
+  "contract": "0.25",
   "kind": "stack",
   "description": "Laravel — PHP framework",
   "requires": [

@@ -1,7 +1,7 @@
 {
   "name": "mobile",
   "version": "0.2.0",
-  "contract": "0.24",
+  "contract": "0.25",
   "kind": "direction",
   "title": "Mobile development",
   "description": "Mobile direction: mobile app — layers and UDF, declarative UI, concurrency, network, offline and sync, lifecycle, navigation and deep links, push, permissions, forms, lists, media, performance, adaptive layout, accessibility, localization, updates, releases, tests, privacy, secure storage",

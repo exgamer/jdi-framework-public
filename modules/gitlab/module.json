@@ -1,7 +1,7 @@
 {
   "name": "gitlab",
   "version": "0.1.0",
-  "contract": "0.24",
+  "contract": "0.25",
   "kind": "host",
   "description": "GitLab hosting: MRs, threads and replies via glab",
   "requires": [],
