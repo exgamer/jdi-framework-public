@@ -3,6 +3,8 @@
 
 Run from the repository root: python3 tools/modules/check.py [--module <folder>]… [--project <project root>]
 Exit code: 0 — clean, 1 — findings.
+`--chain <name>` checks only that module and its transitive requires. The module catalog remains available for
+reference checks. Omit it to check templates, shared configuration, and graph-wide invariants.
 `--module` — also an own module outside `modules/` (`tools/modules/new.py --path`), `--project` — also the own modules of
 the project list (`.jdi/modules.json`, `source` not `{DF}/…`); a name taken by a framework module — a finding.
 
@@ -382,9 +384,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--module", action="append", default=[], help="own module folder outside modules/")
     ap.add_argument("--project", help="project root: also its own modules from .jdi/modules.json")
+    ap.add_argument("--chain", metavar="NAME", help="check one module and its transitive dependencies")
     a = ap.parse_args(argv)
     version, slots = contract()
-    allm = manifests()
+    allm = manifests(tolerant=True)
     problems, info = [], []
     if a.project:
         project_modules(a.project, allm)
@@ -398,16 +401,38 @@ def main(argv=None):
             problems.append(f"{folder}/module.json: name {m.get('name')} is taken by module {module_root(allm[m['name']])}")
             continue
         allm[m.get("name", Path(folder).name)] = m
-    owned = owners(allm)
-    for d in sorted(p for p in MODULES.iterdir() if p.is_dir()):
-        if d.name.startswith("_"):  # module templates
-            for t in sorted(d.glob("*/module.json")):
-                check_template(t, version, slots, problems, declared(allm))
-        elif not (d / "module.json").is_file():
-            problems.append(f"modules/{d.name}: no module.json")
+    selected = list(allm)
+    if a.chain:
+        try:
+            selected = chain(a.chain, allm)
+            info.append("chain: " + " → ".join(selected))
+        except ValueError as e:
+            problems.append(str(e))
+            selected = [a.chain] if a.chain in allm else []
+    invalid_objects = {}
     for name, m in allm.items():
+        invalid = [field for field in ("slots", "overrides", "ab", "declares")
+                   if not isinstance(m.get(field, {}), dict)]
+        if invalid:
+            invalid_objects[name] = invalid
+            allm[name] = {**m, **dict.fromkeys(invalid, {})}
+    owned = owners(allm)
+    if not a.chain:
+        extra_slots = declared(allm)
+        for d in sorted(p for p in MODULES.iterdir() if p.is_dir()):
+            if d.name.startswith("_"):  # module templates
+                for t in sorted(d.glob("*/module.json")):
+                    check_template(t, version, slots, problems, extra_slots)
+            elif not (d / "module.json").is_file():
+                problems.append(f"modules/{d.name}: no module.json")
+    for name in selected:
+        m = allm[name]
         mdir = m["_dir"]
         where = f"{m['_source'] if '_source' in m else 'modules/' + mdir.name}/module.json"
+        if "_read_error" in m:
+            problems.append(f"{where}: no readable module.json — {m['_read_error']}")
+            continue
+        problems.extend(f"{where}: {field} — need an object" for field in invalid_objects.get(name, []))
         problems += [f"{where}: no field {f}" for f in FIELDS if f not in m]
         if name != mdir.name:
             problems.append(f"{where}: name {name} does not match the directory")
@@ -500,7 +525,7 @@ def main(argv=None):
             mine = m.get("slots", {})
             if level_low(inchain) and "lint" not in mine and "lint.engine" not in mine:
                 kids = sorted(o for o in allm if o != name and allm[o].get("slots", {}).get("lint.engine")
-                              and name in allm[o].get("requires", []))
+                              and isinstance(req := allm[o].get("requires"), list) and name in req)
                 if kids:
                     info.append(f"warning: {name}: level below full, the analyzer only in the module(s) over it "
                                 f"({', '.join(kids)}) — check whether its mechanics are shared and belong in {name}")
@@ -516,8 +541,11 @@ def main(argv=None):
         if m.get("kind") == "tool":  # core/modules.md, «Tool module»
             problems += [f"{where}: a tool module has no {f} — it comes by the project list or a chain"
                          for f in ("detect", "default") if m.get(f)]
-            problems += [f"{where}: requires {r} — a tool module stands on tool modules only"
-                         for r in m.get("requires", []) if allm.get(r, {}).get("kind") not in (None, "tool")]
+            dependencies = m.get("requires", [])
+            if isinstance(dependencies, list):
+                problems += [f"{where}: requires {r} — a tool module stands on tool modules only"
+                             for r in dependencies if isinstance(r, str)
+                             and allm.get(r, {}).get("kind") not in (None, "tool")]
             problems += [f"{where} declares {s}: a tool module's slot is named «{name}.<what>»"
                          for s in m.get("declares", {}) if not s.startswith(f"{name}.")]
         if m.get("kind") == "direction":
@@ -550,31 +578,32 @@ def main(argv=None):
                 n = len(re.findall(rf"(?:modules/|\.\./){re.escape(o)}/", text))
                 if n:
                     problems.append(f"modules/{name}/{f.relative_to(mdir)}: path references to module {o} outside the chain — {n}")
-    keys = {}
-    for n, m in allm.items():
-        for k in (m.get("slots", {}).get("lint.engine") or {}):
-            keys.setdefault(k, []).append(n)
-    problems += [f"lint.engine: key {k} in several modules: {', '.join(ns)}" for k, ns in keys.items() if len(ns) > 1]
-    defaults = [n for n, m in allm.items() if m.get("default")]
-    for slot, (_, asm, _) in slots.items():
-        fill = [n for n in defaults if slot in allm[n].get("slots", {})]
-        if asm == REPLACE and len(fill) > 1:
-            problems.append(f"«{REPLACE}» slot {slot} in several default modules: {', '.join(fill)}")
-    problems += [f"core/guard.json: {p}" for p in check_guard(ROOT / "core" / "guard.json")]
-    for rel in ("core/tools.json", "maintain/tools.json"):
-        f = ROOT / rel
-        if f.is_file():
-            try:
-                problems += [f"{rel}: {p}" for p in check_tools(json.loads(f.read_text(encoding="utf-8"))["tools"])]
-            except (OSError, ValueError, KeyError, TypeError) as e:
-                problems.append(f"{rel}: need an object with tools — {e}")
-    if not any(m.get("kind") == "runtime" and m.get("default") for m in allm.values()):
-        problems.append("no runtime module with default: true")
+    if not a.chain:
+        keys = {}
+        for n, m in allm.items():
+            for k in (m.get("slots", {}).get("lint.engine") or {}):
+                keys.setdefault(k, []).append(n)
+        problems += [f"lint.engine: key {k} in several modules: {', '.join(ns)}" for k, ns in keys.items() if len(ns) > 1]
+        defaults = [n for n, m in allm.items() if m.get("default")]
+        for slot, (_, asm, _) in slots.items():
+            fill = [n for n in defaults if slot in allm[n].get("slots", {})]
+            if asm == REPLACE and len(fill) > 1:
+                problems.append(f"«{REPLACE}» slot {slot} in several default modules: {', '.join(fill)}")
+        problems += [f"core/guard.json: {p}" for p in check_guard(ROOT / "core" / "guard.json")]
+        for rel in ("core/tools.json", "maintain/tools.json"):
+            f = ROOT / rel
+            if f.is_file():
+                try:
+                    problems += [f"{rel}: {p}" for p in check_tools(json.loads(f.read_text(encoding="utf-8"))["tools"])]
+                except (OSError, ValueError, KeyError, TypeError) as e:
+                    problems.append(f"{rel}: need an object with tools — {e}")
+        if not any(m.get("kind") == "runtime" and m.get("default") for m in allm.values()):
+            problems.append("no runtime module with default: true")
     for line in info:
         print(f"  {line}")
     for p in problems:
         print(f"  {p}")
-    print(f"modules: {len(allm)}; contract {version}, slots {len(slots)}; {en('modules.findings')} {len(problems)}")
+    print(f"modules: {len(selected)}; contract {version}, slots {len(slots)}; {en('modules.findings')} {len(problems)}")
     return 1 if problems else 0
 
 

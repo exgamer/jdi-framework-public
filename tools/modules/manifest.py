@@ -138,7 +138,19 @@ def installed_packs() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def manifests():
+def read_manifest(path, tolerant):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("name", ""), str):
+            raise ValueError("expected a manifest object with a string name")
+        return data
+    except (OSError, ValueError) as exc:
+        if not tolerant:
+            raise
+        return {"_read_error": str(exc)}
+
+
+def manifests(*, tolerant=False):
     """{name: manifest} of all modules/*/module.json except templates modules/_*; the manifest gets a `_dir` key.
     Pack modules: copied ones (`installed_packs`) get `_pack`; fetched ones (`pack_sources`) are added with `_pack` and
     `_pack_dir` — a module the framework also has is taken from the pack."""
@@ -147,7 +159,7 @@ def manifests():
     for path in sorted(MODULES.glob("*/module.json")):
         if path.parent.name.startswith("_"):
             continue
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = read_manifest(path, tolerant)
         data["_dir"] = path.parent
         name = data.get("name", path.parent.name)
         if name in copied:
@@ -158,7 +170,7 @@ def manifests():
         for path in sorted((folder / "modules").glob("*/module.json")) if spec else []:
             if path.parent.name.startswith("_"):
                 continue
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = read_manifest(path, tolerant)
             data["_dir"], data["_pack"], data["_pack_dir"] = path.parent.resolve(), pack, folder.resolve()
             out[data.get("name", path.parent.name)] = data
     return out
@@ -175,7 +187,7 @@ def source_dir(project, source):
 
 def load(folder, source):
     """Manifest of a module outside `modules/` (`_dir` — its folder, `_source` — as the project list writes it)."""
-    data = json.loads((Path(folder) / "module.json").read_text(encoding="utf-8"))
+    data = read_manifest(Path(folder) / "module.json", tolerant=False)
     data["_dir"], data["_source"] = Path(folder).resolve(), source
     return data
 
@@ -298,7 +310,10 @@ def chain(name, all_manifests):
             raise ValueError(f"dependency cycle: {' → '.join(path + [n])}")
         if n not in all_manifests:
             raise ValueError(f"dependency {n} — no such module (chain {' → '.join(path)})")
-        for r in all_manifests[n].get("requires", []):
+        requires = all_manifests[n].get("requires", [])
+        if not isinstance(requires, list) or not all(isinstance(r, str) for r in requires):
+            raise ValueError(f"{n}: requires — expected a list of module names")
+        for r in requires:
             visit(r, path + [n])
         if n not in out:
             out.append(n)
