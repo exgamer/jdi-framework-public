@@ -69,7 +69,9 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 for sub in ("journal", "resume", "lang", "modules"):
     sys.path.insert(0, str(DF / "tools" / sub))
+sys.path.insert(0, str(DF / "tools" / "data"))
 import journal  # noqa: E402
+from jdi_logs import task_feedback  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "metrics"))
 from roles import role_key  # noqa: E402
 from terms import en, forms  # noqa: E402 — tools/lang is on the path
@@ -453,6 +455,11 @@ def main() -> int:
     project = Path(a.project).expanduser().resolve()
     sig = collect(project, a.task)
     added = write(project, a.task, sig) if a.write else []
+    if a.write:
+        try:
+            task_feedback(project, a.task)
+        except OSError as exc:
+            print(f"JDI feedback: {type(exc).__name__}", file=sys.stderr)
     if a.json:
         print(json.dumps(sig, ensure_ascii=False, indent=1))
         return 0

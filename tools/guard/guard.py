@@ -58,6 +58,9 @@ def fail_open(project, what):
             from datetime import datetime, timezone
             with log.open("a", encoding="utf-8") as f:
                 f.write(f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} {line}\n")
+            sys.path.insert(0, str(DF / "tools" / "data"))
+            from jdi_logs import hook_failure
+            hook_failure(log.parent.parent)
     except Exception:  # noqa: BLE001 — the warning must not break the hook
         pass
 

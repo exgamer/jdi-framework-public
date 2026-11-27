@@ -55,7 +55,8 @@ def overview(project: Path) -> str:
             "Core and process own the contract. Manifests declare dependencies and slots. "
             "The installer assembles chains. Skills coordinate roles and tools. Maintenance checks and publishes the framework.",
         ]
-        inspect = "Full architecture: python3 maintain/tools/check/architecture.py --map"
+        inspect = ("Full architecture: python3 maintain/tools/check/architecture.py --map\n"
+                   "Local framework feedback: ./install.sh --logs report")
     else:
         names, source = manifest.project_modules(project, modules)
         selected = list(dict.fromkeys(names))

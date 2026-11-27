@@ -144,6 +144,28 @@ In the IDE: **Settings → Tools → MCP Server → Enable MCP Server**, then co
 
 ## Update
 
+JDI keeps a local registry of installed projects in `projects.json`. Its directory is
+`~/Library/Application Support/JDI` on macOS and `${XDG_STATE_HOME:-~/.local/state}/jdi`
+on Linux. Set `JDI_HOME` to use another directory. Install, update and removal refresh
+the registry automatically. The browser installer uses the same registry.
+
+```sh
+./install.sh --projects list
+./install.sh --projects register /path/to/installed/project /path/to/another/project
+```
+
+JDI uses the same directory for `framework/changes.jsonl` (install, update and removal
+outcomes) and `framework/feedback.jsonl` (framework-scoped deviation references and
+operational failures). Task completion links relevant `rules-log.md` rows by project,
+task and row. Apart from those references the journals store structured metadata.
+Read the journal paths and recent events from any JDI source checkout:
+
+```sh
+./install.sh --logs paths
+./install.sh --logs report
+./install.sh --logs report changes
+```
+
 ```bash
 cd ~/AIProjects/jdi-framework && git pull && ./install.sh --update <project folder>
 ```

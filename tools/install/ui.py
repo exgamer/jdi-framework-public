@@ -9,13 +9,14 @@ launch token. The page (`tools/install/ui/index.html`) sets up projects: the wiz
 statistics folder; runs `install.sh` with the flags the form shows (install, `--update`, `--doctor`, `--remove`) and
 streams its output; `git pull` of the clone (a fresh framework version). Stops by itself: the page pings every
 `PING` seconds — no page for `IDLE` seconds and no job running (the tab closed), or no page opened within `FIRST`
-seconds — the server exits. The project list — in the browser only
-(localStorage). Nothing of the installer is duplicated: the form maps onto `install.sh` flags (`FLAGS` — the proof
+seconds — the server exits. The project list uses the local JDI registry and browser bookmarks.
+Nothing of the installer is duplicated: the form maps onto `install.sh` flags (`FLAGS` — the proof
 `lint-proof/ui.py` checks each is a flag of `install.sh`).
 
 API (JSON; every `/api/` call needs header `X-JDI-Token` — the launch token; Host — 127.0.0.1 or localhost only):
   POST /api/ping                  — the page is open (keeps the server alive)
   GET  /api/framework[?fetch=1]   — clone: path, version, branch, contract; with fetch — commits behind / ahead of upstream
+  GET  /api/projects              — local JDI project registry
   POST /api/framework/pull        — `git pull --ff-only` of the clone
   POST /api/describe              — {project, packs: [source]} → wizard description + fetched packs (`pack.json`)
   POST /api/run                   — {project, action: install|update|doctor|remove, settings[, dry]} → {job} (dry — {command})
@@ -46,6 +47,7 @@ PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
 sys.path.insert(0, str(SRC / "tools" / "modules"))
 sys.path.insert(0, str(SRC / "tools" / "install"))
 from manifest import compatible, contract, pack_info  # noqa: E402
+from registry import list_projects  # noqa: E402
 
 DEFAULT_PORT = 8765
 ACTIONS = {"install": ["--yes"], "update": ["--update"], "doctor": ["--doctor", "--yes"], "remove": ["--remove"]}
@@ -237,6 +239,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if url.path == "/api/framework":
             return self.reply(200, framework(q.get("fetch") == "1"))
+        if url.path == "/api/projects":
+            try:
+                return self.reply(200, list_projects())
+            except (OSError, ValueError) as exc:
+                return self.reply(500, {"error": str(exc)})
         if url.path == "/api/job":
             j = JOBS.get(q.get("id", ""))
             if not j:

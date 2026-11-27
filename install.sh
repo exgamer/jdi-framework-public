@@ -64,6 +64,8 @@ base_need() {
 }
 base_need
 if [ "${1:-}" = "--ui" ]; then shift; exec python3 "$DF_SRC/tools/install/ui.py" "$@"; fi
+if [ "${1:-}" = "--projects" ]; then shift; exec python3 "$DF_SRC/tools/install/registry.py" "$@"; fi
+if [ "${1:-}" = "--logs" ]; then shift; exec python3 "$DF_SRC/tools/data/jdi_logs.py" "$@"; fi
 remove=0
 update=0
 doctor=0
@@ -118,6 +120,24 @@ remove_old_links() {
 if [ $remove = 0 ]; then
   PACK_TMP="$(mktemp -d)"
   trap 'rm -rf "$PACK_TMP"' EXIT
+fi
+if [ $doctor = 0 ]; then
+  operation=install
+  [ $update = 0 ] || operation=update
+  [ $remove = 0 ] || operation=remove
+  log_tool="$DF_SRC/tools/data/jdi_logs.py"
+  before="$(python3 "$log_tool" version "$PROJECT")"
+  stage=packs
+  log_exit() {
+    local status=$?
+    python3 "$log_tool" install-event "$PROJECT" "$before" "$stage" "$status" "$operation" ||
+      echo "warning: JDI installation event was not recorded" >&2
+    [ -z "${PACK_TMP:-}" ] || rm -rf "$PACK_TMP"
+    return "$status"
+  }
+  trap log_exit EXIT
+fi
+if [ $remove = 0 ]; then
   JDI_PACKS="$(python3 "$DF_SRC/tools/install/packs.py" fetch "$PROJECT" "$PACK_TMP" ${pack_args[@]+"${pack_args[@]}"})" || exit 2
   export JDI_PACKS
 fi
@@ -131,17 +151,23 @@ if [ $doctor = 1 ]; then
 fi
 
 if [ $remove = 1 ]; then
+  stage=remove
   remove_old_links
   python3 "$DF_SRC/tools/resume/resume.py" uninstall "$PROJECT" || true
   python3 "$DF_SRC/tools/modules/runtime.py" uninstall "$PROJECT" || true
-  python3 "$DF_SRC/tools/install/install.py" remove "$PROJECT"
+  python3 "$DF_SRC/tools/install/install.py" remove "$PROJECT" || exit $?
+  if [ ! -L "$WORK/framework" ] && [ ! -f "$WORK/framework/VERSION" ]; then
+    python3 "$DF_SRC/tools/install/registry.py" remove "$PROJECT" || echo "warning: JDI project registry was not updated" >&2
+  fi
   for m in "$WORK/map" "$PROJECT/.claude/df-map"; do
     [ ! -d "$m" ] || { rm -rf "$m"; echo "removed $m — project map"; }
   done
+  stage=complete
   exit 0
 fi
 
 mkdir -p "$WORK"
+stage=setup
 # ~/.claude/dev-framework — location of the previous version (v1): not created and not changed
 if [ -L "${HOME}/.claude/dev-framework" ] && [ "$(cd "${HOME}/.claude/dev-framework" 2>/dev/null && pwd -P)" = "$DF_SRC" ]; then
   echo "note    ~/.claude/dev-framework (location of the previous version) points to JDI — to point it back: ln -sfn <its repository> ~/.claude/dev-framework"
@@ -186,14 +212,24 @@ if [ $update = 0 ] || [ ${#wiz_args[@]} -gt 0 ]; then
 fi
 
 # Framework copy and roles (or --link symlinks); local edits of the copy without --force — stop, nothing changes
+stage=sync
 python3 "$DF_SRC/tools/install/install.py" sync "$PROJECT" ${sync_args[@]+"${sync_args[@]}"} || exit 1
+python3 "$DF_SRC/tools/install/registry.py" register "$PROJECT" || echo "warning: JDI project registry was not updated" >&2
 
 # Runtime (slot runtime.install of the runtime module): stops before action (core/contract.md, «Stops before action»): commit,
 # push, DB, dependency code, writing to hosting, secrets — a "yes" prompt or a denial with a reason; after context compaction —
 # a restart reminder; resuming the command after a session restart and the /jdi-intro tour hint — the runtime's own way
-python3 "$DF_SRC/tools/modules/runtime.py" install "$PROJECT" || echo "hook    stops not added — installation continues"
+stage=runtime
+python3 "$DF_SRC/tools/modules/runtime.py" install "$PROJECT" || {
+  stage=runtime-setup
+  echo "hook    stops not added — installation continues"
+}
 # Installed runtime actually works: hooks in place and current, test inputs answered (read-only; failures printed, not fatal)
-python3 "$DF_SRC/tools/modules/runtime.py" check "$PROJECT" | grep -v '^ok ' || true
+if ! runtime_check="$(python3 "$DF_SRC/tools/modules/runtime.py" check "$PROJECT")"; then
+  [ "$stage" != runtime ] || stage=runtime-check
+fi
+printf '%s\n' "$runtime_check" | grep -vE '^ok |^$' || true
+[ "$stage" != runtime ] || stage=complete
 # Checks: modules of the project (stack without a module — core/contract.md, «No stack module»), model config
 slots_out="$(python3 "$DF_SRC/tools/modules/slots.py" --project "$PROJECT" 2>&1 || true)"
 echo "modules $(printf '%s\n' "$slots_out" | head -1)"

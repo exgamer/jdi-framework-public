@@ -49,6 +49,8 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
 sys.path.insert(0, str(DF / "tools" / "models"))
 sys.path.insert(0, str(DF / "tools" / "metrics"))
+sys.path.insert(0, str(DF / "tools" / "data"))
+from jdi_logs import task_feedback  # noqa: E402
 from manifest import ROOT, manifests, project_modules  # noqa: E402
 from terms import forms  # noqa: E402
 from workdir import work_path  # noqa: E402
@@ -398,6 +400,11 @@ def spend(project: Path, key: str, kind: str | None, size: str | None, route=Non
         spent = measure(project, key, kind, size)
     except Exception as e:  # noqa: BLE001 — a broken slot must not cost the stats line
         spent = f"spend not measured: {type(e).__name__}"
+    try:
+        failed = spent.startswith("spend not measured:") and spent != "spend not measured: no runtime.usage slot"
+        task_feedback(project, key, usage_failed=failed)
+    except OSError as exc:
+        print(f"JDI feedback: {type(exc).__name__}", file=sys.stderr)
     return spent + "\n" + share(project, key, route, outcome, kind, size)
 
 

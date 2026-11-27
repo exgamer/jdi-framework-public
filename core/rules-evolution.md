@@ -10,6 +10,10 @@ Everything disputable is first **recorded in the task log** and gets into the ru
 
 **File:** `docs/tasks/<key>/rules-log.md` (in the project). A role started without a task — key `<YYYY-MM-DD>-<slug>`, the file is created anyway.
 
+At task completion the shared JDI feedback journal indexes framework proposals by project,
+task and row. The task log holds the original text and review status. The maintainer can
+find the journal with `./install.sh --logs paths` and triage it with `./install.sh --logs report`.
+
 **Who writes:** any role — architect, security engineer, developer, reviewer, QA. Subagents do not write to the file (parallel edits; stop `subagent-rules-log`) — they return entries to the orchestrator, who adds them.
 
 **What is written — every case:**

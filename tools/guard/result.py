@@ -62,6 +62,8 @@ from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "lang"))
+sys.path.insert(0, str(DF / "tools" / "journal"))
+from journal import LOG_TYPES  # noqa: E402
 from terms import TERMS, en, forms, is_term, rx, starts, which  # noqa: E402
 
 MIN_CHARS = 20
@@ -103,8 +105,6 @@ SUMMARY_LEVEL = {"report.row.security": "level.security", "report.row.errors": "
 VERDICTS = {"review.md": ("report.v.changes", "report.v.critical", "report.v.passed"),
             "critique.md": ("report.v.not_accepted", "report.v.accepted"),
             "factcheck.md": ("report.v.not_verified", "report.v.verified")}
-LOG_TYPES = {"dispute", "gap", "contradiction", "project-outside-rules", "deviation", "decision-on-the-way", "style", "review",
-             "sdk", "model", "framework"}  # core/rules-evolution.md, «What is written»; `model`/`framework` — models.md
 PROPOSAL = re.compile(r"(?i)framework|project|leave|фреймворк|проект|остав|^\W*[FPLФПО]\b")
 TEST_FILE = re.compile(r"[\w./-]+\.(?:go|php|py|ts|tsx|js|java|kt|swift|dart)\b")
 TEST_NAME = re.compile(r"\b(?:Test[A-Z_]\w*|test_\w+|test[A-Z]\w*)\b")

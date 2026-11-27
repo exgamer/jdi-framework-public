@@ -16,7 +16,7 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 for name in ("guard", "resume", "usage", "install", "models"):
     sys.path.insert(0, str(DF / "tools" / name))
-from guard import decide_items, edit_subjects, patch_paths, request_items  # noqa: E402
+from guard import decide_items, edit_subjects, fail_open, patch_paths, request_items  # noqa: E402
 from install import role_sources, selected  # noqa: E402
 from models import Models  # noqa: E402
 from stage import event_state, stage_state  # noqa: E402
@@ -266,7 +266,13 @@ def main():
     if args.action == "self":
         print(json.dumps({"session": selected_session()}))
     elif args.action == "event":
-        print(json.dumps(hook_event(json.load(sys.stdin)), ensure_ascii=False))
+        data = {}
+        try:
+            data = json.load(sys.stdin)
+            print(json.dumps(hook_event(data), ensure_ascii=False))
+        except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+            fail_open(project_dir(data.get("cwd") if isinstance(data, dict) else None), type(exc).__name__)
+            print("{}")
     elif args.action == "state":
         state = stage_state(args.project.resolve())
         print(json.dumps(state) if state else "no wrapped Codex session")

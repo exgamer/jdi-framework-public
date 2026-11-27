@@ -53,6 +53,8 @@ WAITS = {"bug.md": {"Phase 2": ANSWERS, "Phase 5": COMMIT},
 LOG_STATUS = re.compile(
     rf"^(?:{'|'.join(re.escape(f) for k in ('rlog.framework_proposed', 'rlog.framework', 'rlog.project', 'rlog.leave') for f in forms(k))})"
     r"\b[\s,—-]*(\d{4}-\d{2}-\d{2})?$")
+LOG_TYPES = {"dispute", "gap", "contradiction", "project-outside-rules", "deviation", "decision-on-the-way", "style",
+             "review", "sdk", "model", "framework"}
 # the status written at the end of the «Proposal» cell: «… — **F proposed** (2026-11-13)» (core/rules-evolution.md)
 LOG_STATUS_MARK = re.compile(
     rf"\*\*\s*(?:{'|'.join(re.escape(f) for k in ('rlog.framework_proposed', 'rlog.framework', 'rlog.project', 'rlog.leave') for f in forms(k))})(?:\s*[—–:,-][^*]*)?\s*\*\*")  # «**L — a separate task**» too

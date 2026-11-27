@@ -242,6 +242,8 @@ function setLang(l) {
 }
 
 let fw = null, projects = store.get("jdi.projects", []), current = store.get("jdi.current", null);
+let registered = [];
+let hiddenProjects = store.get("jdi.hiddenProjects", []);
 let desc = null, form = null, modelsTouched = false, running = false, serverModels = [], showCodeTools = false;
 
 async function loadFramework(fetchRemote) {
@@ -258,13 +260,23 @@ function showFramework() {
   $("fw").textContent = s;
 }
 
+async function loadProjects() {
+  try { registered = Object.keys(await api("/api/projects")); }
+  catch (e) { console.warn("JDI project registry", e.message); }
+  renderProjects();
+}
+
 function renderProjects() {
-  $("projects").innerHTML = projects.map((p) =>
+  const visible = [...new Set([...registered, ...projects])].filter((p) => !hiddenProjects.includes(p));
+  $("projects").innerHTML = visible.map((p) =>
     `<li data-p="${esc(p)}" class="${p === current ? "active" : ""}"><span>${esc(p.split("/").pop())}<br><span class="muted" style="font-size:11px">${esc(p)}</span></span><button class="x" title="${esc(T("removeFromList"))}">×</button></li>`).join("");
   $("projects").querySelectorAll("li").forEach((li) => {
     li.onclick = (e) => {
       if (e.target.classList.contains("x")) {
         projects = projects.filter((p) => p !== li.dataset.p); store.set("jdi.projects", projects);
+        if (registered.includes(li.dataset.p)) {
+          hiddenProjects.push(li.dataset.p); store.set("jdi.hiddenProjects", hiddenProjects);
+        }
         if (current === li.dataset.p) { current = null; store.set("jdi.current", null); $("main").innerHTML = `<div class="empty">${esc(T("addLeft"))}</div>`; }
         renderProjects(); return;
       }
@@ -276,6 +288,7 @@ function renderProjects() {
 function addProject(path) {
   path = path.trim().replace(/\/+$/, "");
   if (!path) return;
+  hiddenProjects = hiddenProjects.filter((p) => p !== path); store.set("jdi.hiddenProjects", hiddenProjects);
   if (!projects.includes(path)) { projects.push(path); store.set("jdi.projects", projects); }
   $("newProject").value = "";
   select(path);
@@ -594,6 +607,7 @@ async function act(action) {
     running = false;
     const keep = text;
     await loadFramework(false);
+    await loadProjects();
     await select(form.project, form.packs);
     $("outCard").style.display = ""; $("out").textContent = keep; $("outTitle").innerHTML = outHead(action, code);
   } catch (e) {
@@ -639,7 +653,7 @@ if (!TOKEN) $("main").innerHTML = `<div class="empty error">${esc(T("noToken"))}
 const ping = () => fetch("/api/ping", {method: "POST", headers: {"X-JDI-Token": TOKEN}}).catch(() => {});
 if (TOKEN) { ping(); setInterval(ping, 10000); }
 const startProject = new URLSearchParams(location.search).get("project");  // install.sh --ui <project>
-loadFramework(false).then(() => {
+Promise.all([loadFramework(false), TOKEN ? loadProjects() : null]).then(() => {
   renderProjects();
   if (!TOKEN) return;
   if (startProject) addProject(startProject); else if (current) select(current);
