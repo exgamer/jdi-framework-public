@@ -13,7 +13,7 @@ cd ~/jdi-framework
 
 `--ui` stops by itself a few minutes after you close the tab (never in the middle of an install).
 
-The steps: language → environment (Claude Code / opencode) → directions → stack → hosting, IDE, organization → models → shared statistics folder. Project files are detected and preselected; a repeated run shows the current setup and changes only what you pick.
+The steps: language → environment (Claude Code / opencode / Codex) → directions → stack → hosting, IDE, organization → models → shared statistics folder. Project files are detected and preselected; a repeated run shows the current setup and changes only what you pick.
 
 What lands in the project:
 
@@ -24,7 +24,7 @@ What lands in the project:
 | `.claude/skills/jdi*`, `.claude/agents/jdi-*` | the role commands; `jdi-critic` — only with a direction whose chain has a critic, `/jdi-mr` — only with hosting that has MR threads | your choice |
 | `.jdi/*.local.json`, `.jdi/.gitignore` | local state, model addresses | no (ignored) |
 
-Restart Claude Code (or opencode) in the project afterwards.
+Open a new session in the project afterwards. In Codex, select `$jdi` to start a task or `$jdi-intro` for the tour. See the [Codex module](modules/codex/README.md).
 
 ## 2. First task
 

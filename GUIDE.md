@@ -8,7 +8,7 @@ Everything specific plugs in as modules (`modules/`); the core knows none of the
 |---|---|
 | Direction — what the task is | Backend, Frontend, Mobile development (shared base `software`), DevOps (delivery and operation); Business analysis, Product (requirements), Documentation, Data analysis, Marketing (copy), Research, Legal documents, Books & courses |
 | Stack — language and framework | Go, Go SDK (`gosdk-*`), PHP, Laravel, Python, FastAPI, Vue, Nuxt; SDK and organization modules of other sources plug into the same chains; mobile and other web frameworks — general rules of the direction until a stack module exists |
-| Environment — where the agents run | Claude Code, opencode (any model: cloud or local via Ollama / OpenAI-compatible API) |
+| Environment — where the agents run | Claude Code, opencode and [Codex](modules/codex/README.md) |
 | Organization, hosting, IDE, tests | organization module (template `modules/_template/org/`), GitLab, IntelliJ IDEA (MCP), Playwright, visual check of screens (`ui-look`) |
 
 A direction brings its chain of roles, checklist, result forms and its checks: code — analyzers, tests and review; analysis and texts — recount of numbers by script, sources and dates checked by a fact-checker, conclusions by a critic. Models are set per project: one model for everything, a model per role, or hybrid (chosen roles on a local model, the rest and the orchestrator in the cloud), with a card of each model's window and limits — so small local models get rule packs that fit.
@@ -197,7 +197,7 @@ modules/         modules (core/modules.md): each has a module.json manifest with
                  profile fastapi (FAST rules, layer contracts by import-linter), project map part map.py
   vue/, nuxt/    web client stacks (frontend → vue → nuxt): checklist, conventions, tags, security, structure;
                  nuxt — FSD layers in src/ with thin app/pages, server routes server/api/, deploy image
-  claude-code/, opencode/  runtimes: separate context, background, restart, usage, stops
+  claude-code/, opencode/, codex/  runtimes and environment operations
   idea/          code navigation via the IntelliJ IDEA index (MCP); playwright/ — UI autotests (code directions only);
                  ui-look/ — visual check of screens: screenshots at 3 widths and mechanical findings (look.py)
   design/        UI/UX design (kind design): roles jdi-ux, jdi-ui, practices, result forms, verify.py, tokens.py (tokens

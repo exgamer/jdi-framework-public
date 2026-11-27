@@ -1,6 +1,6 @@
 # JDI — Just Do It
 
-**A framework for AI agents (Claude Code, opencode) that takes a task from request to a verified result — the way a disciplined team would: software development first, and also analysis, product requirements, documentation, data, research, marketing and legal work.**
+**A framework for AI agents (Claude Code, opencode, Codex) that takes a task from request to a verified result — the way a disciplined team would: software development first, and also analysis, product requirements, documentation, data, research, marketing and legal work.**
 
 You type `/jdi <task>` or `/jdi ABC-123` (a Jira key). JDI studies the project, asks all its questions in one list, writes requirements, design and a plan, does the work in small parallel tasks — code with tests, or documents with fact checks — has the result reviewed by a separate agent that did not write it, fixes, and hands you a report. Everything a script can check is checked by a script.
 
@@ -34,7 +34,7 @@ Not only code: directions for business analysis, product requirements, documenta
 
 ## Quick start
 
-Requires `python3` ≥ 3.9, `git` and [Claude Code](https://claude.ai/code) or [opencode](https://opencode.ai).
+Requires `python3` ≥ 3.9, `git` and [Claude Code](https://claude.ai/code) or [opencode](https://opencode.ai) or [Codex](modules/codex/README.md).
 
 ```bash
 git clone https://github.com/exgamer/jdi-framework-public.git ~/jdi-framework
@@ -43,7 +43,7 @@ cd ~/jdi-framework
 # or: ./install.sh ~/my-project   # the same in the terminal
 ```
 
-Then restart Claude Code in your project and run `/jdi-intro` (a tour), or go straight to `/jdi <task>`.
+Open a new session in your project and run `/jdi-intro` (a tour) or `/jdi <task>`. In Codex, select `$jdi-intro` or `$jdi`.
 
 The installer copies only what your project needs into `<project>/.jdi/framework` — no global install, nothing loaded into other projects.
 
@@ -53,7 +53,7 @@ The installer copies only what your project needs into `<project>/.jdi/framework
 |---|---|
 | **Stacks** | Go, Go SDK, Laravel and SDK modules on it, FastAPI on Python — in full; PHP and Python without a framework — backend and language rules, no layout or reference example. Web client: Vue (rules and analyzer) and Nuxt (FSD reference example, analyzer, stand). Other languages work at a "no stack module" level: core rules + your project's build and test commands |
 | **Directions** | Backend, Frontend (web client practices: layers, data, forms, lists, real time, accessibility, security), Mobile, DevOps (CI/CD, containers, Kubernetes and Helm, releases and rollback, observability, supply chain); Business analysis, Product, Docs, Data, Research, Marketing, Legal, Books; System audit (several repositories, `/jdi-audit`); tools — PDF documents and the base of reports |
-| **Runtimes** | Claude Code, opencode |
+| **Runtimes** | Claude Code, opencode, [Codex](modules/codex/README.md) |
 | **Models** | Cloud — one model, by task size (sonnet → opus) or a model per role with your own escalation ladder; local (Ollama or any OpenAI-compatible server); hybrid — chosen roles local, the rest in the cloud |
 | **Checks** | Go: golangci-lint + custom analyzer; PHP: phpstan, phpat; Python: ruff, mypy strict, import-linter layer contracts (FastAPI); UI tests; line rules; secrets and personal data (gitleaks + own patterns); impact of a diff; plan consistency; dependency freshness at review; fact and number checks for non-code work |
 | **Integrations** | Jira (a task by key, API, board snapshots, team reports), GitLab MRs (review findings as threads, replies to reviewer comments), IntelliJ IDEA index (MCP), Playwright (UI autotests; visual check of screens — screenshots and mechanical findings) |

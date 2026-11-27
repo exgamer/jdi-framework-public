@@ -13,6 +13,7 @@ Overview of the framework — [README.md](README.md); tools and SDK references �
 | `git` | core | yes | clone, task diffs, gates against the base branch | `xcode-select --install` |
 | `gitleaks` | core | no | secret scan before a role hands in and before a commit (tools/guard/leaks.py); without it — the framework's own patterns | `brew install gitleaks` |
 | `claude` | claude-code | yes | the Claude Code runtime | `curl -fsSL https://claude.ai/install.sh \| bash` |
+| `codex` | codex | no | Codex CLI for projects opened from a terminal | `https://developers.openai.com/codex/cli` |
 | `hadolint` | devops | no | Dockerfile rules (slot scanners, tools/scan/scan.py): changed Dockerfiles in lint, the whole repository in an audit | `brew install hadolint` |
 | `checkov` | devops | no | misconfigurations of Dockerfile, Kubernetes, Helm, Terraform and CI (slot scanners, tools/scan/scan.py): changed files in lint, the whole repository in an audit | `brew install checkov` |
 | `node` ≥ 18.0 | frontend | no | structure advice for a Feature-Sliced Design client — Steiger via npx (modules/frontend/lint/layers.py); layer imports are checked without it | `brew install node` |
@@ -60,7 +61,7 @@ cd ~/AIProjects/jdi-framework
 |---|---|
 | `--yes` | no questions: flags, else the current setup, else detect |
 | `--lang L` | language of talk and task artifacts (`.jdi/settings.json`) |
-| `--runtime a,b\|both` | environment: `claude-code`, `opencode` or both |
+| `--runtime a,b\|all` | environment: `claude-code`, `opencode`, `codex` or a combination |
 | `--directions a,b` | directions (the whole list — it replaces the current one) |
 | `--stack x,y` | stack per code direction (replaces only what it names) |
 | `--model NAME --model-url URL` | local model: card name and server address (address — into `.jdi/models.local.json`, not git) |
@@ -87,6 +88,8 @@ cd ~/AIProjects/jdi-framework
 | `<project>/.jdi/framework` | copy: `README.md`, `USAGE.md`, `GUIDE.md`, `INSTALL.md`, `TOOLS.md`, `core/`, `approaches/`, `regulations/`, `skills/`, `agents/`, `tools/` and the project's modules with their `requires` chains and the runtime module (whole, with reference examples); without maintenance files and other modules (a `/jdi-audit` workspace with `system.yaml` — every module but runtimes, hosts and organizations: the components' stacks are detected from the copy). Roles read rules from here (`{DF}`). `VERSION` — clone commit, modules, file hashes. `~/.claude/dev-framework` (the previous version, `/dev*`) is not touched |
 | `<project>/.claude/skills/jdi`, `jdi-*` | copies of `skills/*` — commands `/jdi`, `/jdi-code`, …; modules' own roles — alongside |
 | `<project>/.claude/agents/jdi-*.md` | copies of `agents/*` |
+| `<project>/.agents/skills/jdi*` | JDI skills for Codex when its runtime is selected |
+| `<project>/.codex/hooks.json`, `.codex/agents/jdi-*.toml` | Codex lifecycle hooks and role profiles. See the [Codex module](modules/codex/README.md) for trust and session restart |
 | `<project>/.jdi/.gitignore` | local only: marks, metrics log, model addresses, local settings, map |
 | `<project>/.git/hooks/post-commit`, `post-merge` | only for a project linked to an audit's system context (`systems.py link-audit`, `approaches/process/systems.md#context`): set again; a hook of its own is not touched |
 

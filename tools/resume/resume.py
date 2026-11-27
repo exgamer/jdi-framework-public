@@ -150,10 +150,10 @@ def context(entries):
         "JDI: unfinished work in this project (mark `.jdi/resume.json`):\n"
         f"{rows}\n"
         "If the user's first message asks to continue (\"continue\", \"go on\", \"ok\", «дальше», «продолжай», «го» etc.) — "
-        "it continues this command: call its skill (Skill, name without \"/\", arguments — the rest of the line) as if "
+        "it continues this command: call its skill (name without \"/\", arguments — the rest of the line) as if "
         f"the user had typed it; the skill's Phase 0 (Step 1) — again, then from the stopping point by the task artifacts, as the skill says. {pick} "
         "The user writes about something else — do not continue and do not remind. The user says the task is finished "
-        "or abandoned — `python3 \"$CLAUDE_PROJECT_DIR/.jdi/framework/tools/resume/resume.py\" done <command> <task> "
+        "or abandoned — `python3 .jdi/framework/tools/resume/resume.py done <command> <task> "
         "--project <project root>`."
     )
 
@@ -228,8 +228,34 @@ def write_ready(project: Path, next_line: str) -> bool:
         return False
     path = project / READY
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"time": now().isoformat(timespec="seconds"), "next": next_line}, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps({"time": now().isoformat(timespec="seconds"), "next": next_line,
+                                "signal": os.environ["JDI_RUN_SIGNAL"]}, ensure_ascii=False) + "\n")
     return True
+
+
+READY_MAX_SEC = 600  # a restart mark older than this — a session that did not end its turn then; not acted on
+
+
+def signal_restart(project: Path, stop_hook_active=False) -> str | None:
+    """The line the runtime types after a fresh start, the signal written and the marks removed; None — nothing to do."""
+    sig = os.environ.get("JDI_RUN_SIGNAL")
+    ready = project / READY
+    if not sig or stop_hook_active or not ready.is_file():
+        return None
+    try:
+        mark = json.loads(ready.read_text(encoding="utf-8"))
+        old = (datetime.now(timezone.utc) - datetime.fromisoformat(mark["time"])).total_seconds()
+        nxt = mark["next"]
+        if mark.get("signal") not in (None, sig):
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(nxt, str) or not nxt.strip() or not 0 <= old <= READY_MAX_SEC:
+        return None
+    Path(sig).write_text(json.dumps({"next": nxt}, ensure_ascii=False), encoding="utf-8")
+    ready.unlink(missing_ok=True)
+    (project / ".jdi" / "tmp" / "restart-requested.json").unlink(missing_ok=True)  # a stage's agent stop: the new session works
+    return nxt
 
 
 def cmd_ready(args):
@@ -240,8 +266,8 @@ def cmd_ready(args):
     if write_ready(project, nxt):
         print(f"auto restart: on — end the turn now; the session restarts itself and types «{nxt}»")
     else:
-        print("auto restart: off (the session was not started through the runtime's wrapper) — the user restarts: /clear, then "
-              f"«continue» (or «{nxt}»)")
+        print("auto restart: off (the session was not started through the runtime's wrapper) — start a fresh session and resume "
+              f"with the saved command «{nxt}»")
 
 
 def cmd_list(args):

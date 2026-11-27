@@ -1,0 +1,28 @@
+{
+  "name": "codex",
+  "version": "0.1.0",
+  "contract": "0.28",
+  "kind": "runtime",
+  "title": "Codex",
+  "description": "Role runtime — Codex project skills",
+  "requires": [],
+  "detect": [],
+  "tools": [
+    {"name": "codex", "check": "codex --version", "required": false, "why": "Codex CLI for projects opened from a terminal", "install": {"url": "https://developers.openai.com/codex/cli"}}
+  ],
+  "slots": {
+    "runtime.ops": "ops.md",
+    "runtime.roles": [".agents/skills"],
+    "runtime.install": ["python3 {DF}/modules/codex/hooks.py <action> <project root>"],
+    "runtime.context": ["python3 {DF}/modules/codex/hooks.py context <project root>"],
+    "runtime.session-self": ["python3 {DF}/modules/codex/hooks.py self"],
+    "runtime.usage": ["python3 {DF}/modules/codex/spend.py <project root> --task <key> --write"],
+    "runtime.session-state": ["python3 {DF}/modules/codex/hooks.py state <folder>"],
+    "runtime.local": [".codex/hooks.json"],
+    "runtime.launch": ["python3 {DF}/modules/codex/launch.py <folder> <prompt file>"]
+  },
+  "ab": {
+    "code": [],
+    "review": []
+  }
+}

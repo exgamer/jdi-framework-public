@@ -572,28 +572,10 @@ def cmd_subagentstop(_):
         print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
 
 
-READY_MAX_SEC = 600  # a restart mark older than this — a session that did not end its turn then; not acted on
-
-
 def self_restart(data, project: Path) -> str | None:
-    """The line `run.py` types after `/clear`, the signal written and the marks removed; None — nothing to do."""
-    sig = os.environ.get("JDI_RUN_SIGNAL")
-    ready = project / ".jdi" / "tmp" / "restart-ready.json"
-    if not sig or data.get("stop_hook_active") or not ready.is_file():
-        return None
-    try:
-        mark = json.loads(ready.read_text(encoding="utf-8"))
-        from datetime import datetime, timezone
-        old = (datetime.now(timezone.utc) - datetime.fromisoformat(mark["time"])).total_seconds()
-        nxt = mark["next"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    if not isinstance(nxt, str) or not nxt.strip() or not 0 <= old <= READY_MAX_SEC:
-        return None
-    Path(sig).write_text(json.dumps({"next": nxt}, ensure_ascii=False), encoding="utf-8")
-    ready.unlink(missing_ok=True)
-    (project / ".jdi" / "tmp" / "restart-requested.json").unlink(missing_ok=True)  # a stage's agent stop: the new session works
-    return nxt
+    sys.path.insert(0, str(DF / "tools" / "resume"))
+    from resume import signal_restart
+    return signal_restart(project, data.get("stop_hook_active"))
 
 
 def cmd_stop(_):

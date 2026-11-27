@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install wizard — called by `install.sh` before the copy; the clone this script runs from is the source.
 
-  wizard.py <project> [--yes] [--lang L] [--runtime a,b|both] [--directions a,b] [--stack x,y] [--extras a,b] [--org NAME]
+  wizard.py <project> [--yes] [--lang L] [--runtime a,b|all] [--directions a,b] [--stack x,y] [--extras a,b] [--org NAME]
                       [--model NAME --model-url URL] [--hybrid --local-roles a,b --cloud-model NAME] [--pick] [--cloud]
                       [--session-model]
                       [--role-models r=m,… --default-model NAME --ladder a,b] [--stats-dir DIR] [--warn-line on|off]
@@ -70,7 +70,7 @@ LANGS = [("ru", "Русский"), ("en", "English")]
 HELP = (
     ("Change", "Pick the steps to change; the rest keep their current answers."),
     ("Language", "The language roles talk in and write task artifacts in (requirements, plan, report)."),
-    ("Environment", "Where the roles run: Claude Code, opencode (other or local models), or both."),
+    ("Environment", "Select one or more environments where the roles run."),
     ("Directions", "The kind of work: code (backend, frontend, mobile, devops) or an area with its own roles (analysis, "
                    "documents, research…; its roles and the critic are installed only with it). Several are fine; the "
                    "stack or data source — the next step."),
@@ -921,7 +921,7 @@ class Wizard:
         ui.say("Summary:")
         for line in self.describe(state, models, names):
             ui.say("  " + line)
-        ui.say("  then: copy into .jdi/framework, roles into .claude/, hooks; checks")
+        ui.say("  then: copy into .jdi/framework, install roles and runtime setup, run checks")
         if not self.auto:
             try:
                 if not self.ui.confirm("Proceed?", True):
@@ -1173,7 +1173,7 @@ def main():
     ap.add_argument("project")
     ap.add_argument("--yes", action="store_true", help="no questions: flags, else current, else detect")
     ap.add_argument("--lang")
-    ap.add_argument("--runtime", help="runtime module names, comma-separated, or both")
+    ap.add_argument("--runtime", help="runtime module names, comma-separated, or all")
     ap.add_argument("--directions", help="direction module names, comma-separated")
     ap.add_argument("--stack", help="stack module names, comma-separated")
     ap.add_argument("--model", help="local model name on the server (one model for all roles)")

@@ -14,7 +14,7 @@
 Paths are printed from {DF}; an own project module (list `source` not `{DF}/…`) — from its `source`. One table per stack chain (the most specific kind=stack module and transitively all of its
 requires, the direction first); a direction without a stack in the project list gets its own table; then runtime,
 navigation, test and hosting modules, the organization module (kind=org) last: «layers» are read from general to
-specific, the organization — before the project rules. A slot is assembled by the contract's «assembly» column:
+specific, the organization — before the project rules. When several runtimes fill a replace slot, each runtime has its own row. A slot is assembled by the contract's «assembly» column:
 «layers» — all modules of the table in order, «replace» — the most specific one. An unfilled slot — with what to do
 (the «missing» column; a mandatory slot in a project without a stack module — «by the project», core/contract.md,
 «No stack module»); slots declared by the table's directions (`declares`) are added to the core slots. Below the
@@ -190,6 +190,10 @@ def main():
                 print(f"| `{slot}` | {value} | {' + '.join(have)} |")
                 continue
             last = [n for n in have if not any(o != n and n in chains.get(o, [o]) for o in have)]
+            if len(last) > 1 and all(allm[n]["kind"] == "runtime" for n in last):
+                for n in last:
+                    print(f"| `{slot}` | {show(allm[n]['slots'][slot], module_root(allm[n]))} | {n} |")
+                continue
             if len(last) > 1 and not all(related(a, b) for a in last for b in last):
                 print(f"| `{slot}` | — collision: {', '.join(last)} — keep one in {PROJECT_LIST} | |")
                 code = 1

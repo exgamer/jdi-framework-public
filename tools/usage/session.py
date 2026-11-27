@@ -67,7 +67,17 @@ def runtime_cmds(project: Path, slot: str) -> list[str]:
     names, _ = project_modules(project, allm)
     rts = [n for n in names if allm.get(n, {}).get("kind") == "runtime"] or \
         [n for n, m in allm.items() if m.get("kind") == "runtime" and m.get("default")]
-    return [c for n in rts[:1] for c in allm[n].get("slots", {}).get(slot, [])]
+    if len(rts) > 1:
+        for name in rts:
+            for cmd in allm[name].get("slots", {}).get("runtime.session-self", [])[:1]:
+                try:
+                    result = subprocess.run(["sh", "-c", fill(cmd, project)], capture_output=True, text=True, timeout=5)
+                    identity = json.loads(result.stdout)
+                except (OSError, ValueError, subprocess.TimeoutExpired):
+                    continue
+                if result.returncode == 0 and isinstance(identity, dict) and identity.get("session"):
+                    return allm[name].get("slots", {}).get(slot, [])
+    return allm[rts[0]].get("slots", {}).get(slot, []) if rts else []
 
 
 def fill(cmd: str, project: Path, key: str = "") -> str:
@@ -112,7 +122,7 @@ def counter(project: Path, window, why: str) -> str:
             f"{' (counter)' if restart else ''}")
 
 
-def restart_stop(project: Path, tokens, compacted, here=None, started=None, info=None) -> str | None:
+def restart_stop(project: Path, tokens, compacted, here=None, started=None, info=None, window=None, restart_hint=None) -> str | None:
     """Runtime-neutral restart stop before a role launch (`role-chain.md`, «Session restart»): a framework command is running
     (a resume mark) and the orchestrator's context is over the threshold (min(LIMIT, SHARE of the window)) or the session
     was compacted — the reason to deny the launch, else None. `tokens`, `compacted` — callables of the runtime (read only
@@ -147,7 +157,7 @@ def restart_stop(project: Path, tokens, compacted, here=None, started=None, info
         why = "this session was compacted: the framework rules are held as a retelling"
         info["id"] = "restart-compacted"
     else:
-        window = session_window(project)
+        window = window or session_window(project)
         limit = min(LIMIT, int(window * SHARE)) if window else LIMIT
         n = tokens()
         if not n or n <= limit:
@@ -166,7 +176,8 @@ def restart_stop(project: Path, tokens, compacted, here=None, started=None, info
         m = marks[0]
         return head + (f"`python3 .jdi/framework/tools/resume/resume.py ready {m['command']} {m['task']} --project "
                        f"{shlex.quote(str(project))}` and end the turn at once (role-chain.md#self-restart)." + tail)
-    return head + ("step 4: ask the user to type /clear and «next» (the new session resumes from the task files)." + tail)
+    hint = restart_hint or "ask the user to type /clear and «next» (the new session resumes from the task files)."
+    return head + "step 4: " + hint + tail
 
 
 def framework_commands() -> tuple[str, ...]:

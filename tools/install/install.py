@@ -2,7 +2,7 @@
 """Framework copy and roles in a project — called by `install.sh`; the clone this script runs from is the source.
 
   install.py sync <project> [--update] [--force]   — copy: `<project>/.jdi/framework/` and role copies in
-                                                     `.claude/skills|agents`; shows what changes, then writes
+                                                     the runtime role directories; shows what changes, then writes
   install.py sync <project> --link [--maintainer]  — symlinks to the clone (framework maintainer); `--maintainer` adds
                                                      `maintain/skills/*`
   install.py remove <project>                      — remove the copy and roles listed in VERSION, own symlinks
@@ -166,34 +166,60 @@ def save_packs(project: Path, packs: dict):
 
 def role_dirs(allm, mods) -> set[str]:
     """Folders the project's runtimes read role copies from — slot `runtime.roles` (none — no copies: the runtime installs its own)."""
-    return {d.rstrip("/") for n in mods if allm[n].get("kind") == "runtime"
-            for d in allm[n].get("slots", {}).get("runtime.roles", []) if isinstance(d, str)}
+    dirs = set()
+    for name in mods:
+        if allm[name].get("kind") != "runtime":
+            continue
+        for value in allm[name].get("slots", {}).get("runtime.roles", []):
+            if isinstance(value, str):
+                directory = Path(value)
+                if not directory.is_absolute() and ".." not in directory.parts and directory.name in ("skills", "agents"):
+                    dirs.add(directory.as_posix())
+    return dirs
 
 
-def role_units(allm, mods, maintainer=False):
-    """{project-relative role root: source path} — core roles (on demand — only when the modules ask, `role_needed`),
-    maintainer skills, module roles; only into `role_dirs`."""
+def role_links(project: Path, allm):
+    """Links to this source in role directories, including those of deselected runtimes."""
+    for name in sorted(role_dirs(allm, allm)):
+        directory = project / name
+        if directory.is_dir() and directory.resolve().is_relative_to(project):
+            yield from (p for p in sorted(directory.iterdir()) if into_src(p))
+
+
+def role_sources(allm, mods, maintainer=False):
+    """Shared skill and agent sources selected by the project modules."""
     units, off = {}, set()
     for d in sorted((SRC / "skills").iterdir()):
         if (d / "SKILL.md").is_file():
             if role_needed(d / "SKILL.md", allm, mods):
-                units[f".claude/skills/{d.name}"] = d
+                units[f"skills/{d.name}"] = d
             else:  # a core role on demand the project's modules do not ask for (core/modules.md#core-on-demand)
                 off.add(d.name)
     if maintainer:
         for d in sorted((SRC / "maintain" / "skills").glob("*/")):
             if (d / "SKILL.md").is_file():
-                units[f".claude/skills/{d.name}"] = d
+                units[f"skills/{d.name}"] = d
     for a in sorted((SRC / "agents").glob("*.md")):
         if a.stem not in off:
-            units[f".claude/agents/{a.name}"] = a
+            units[f"agents/{a.name}"] = a
     for n in mods:
         for role, path, is_agent in role_names(allm[n].get("slots", {}).get("roles", [])):
             if role is not None:
-                dst = f".claude/agents/{role}.md" if is_agent else f".claude/skills/{role}"
+                dst = f"agents/{role}.md" if is_agent else f"skills/{role}"
                 units.setdefault(dst, (allm[n]["_dir"] / path).resolve())
-    dirs = role_dirs(allm, mods)
-    return {k: v for k, v in units.items() if k.rsplit("/", 1)[0] in dirs}
+    return units
+
+
+def role_units(allm, mods, maintainer=False):
+    """Project-relative destinations for runtimes that read the shared source format."""
+    units = role_sources(allm, mods, maintainer)
+    return {
+        f"{directory}/{name}": source
+        for directory in sorted(role_dirs(allm, mods))
+        for key, source in units.items()
+        for kind, name in [key.split("/", 1)]
+        if Path(directory).name == kind
+    }
 
 
 
@@ -423,12 +449,10 @@ def sync_copy(project: Path, update: bool, force: bool) -> int:
         p.unlink()
         print(f"moved   {p.relative_to(project)}: symlink to the clone → copy")
     # own role symlinks into the clone that are no longer roles (dangling, maintainer skills on a copy install)
-    for d in (project / ".claude" / "skills", project / ".claude" / "agents"):
-        for p in sorted(d.iterdir()) if d.is_dir() else []:
-            if into_src(p):
-                p.unlink()
-                print(f"removed {p} — symlink to the clone" + (" (maintainer: install.sh --link --maintainer)"
-                                                               if p.name == "jdi-rule" else ""))
+    for p in role_links(project, allm):
+        p.unlink()
+        print(f"removed {p} — symlink to the clone" + (" (maintainer: install.sh --link --maintainer)"
+                                                       if p.name == "jdi-rule" else ""))
     for k in new + changed:
         dst = project / k
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -536,13 +560,12 @@ def sync_link(project: Path, maintainer: bool, force: bool) -> int:
             return 1
         print(f"moved   {FW}: copy → symlink to the clone")
     units = {FW: SRC, **role_units(allm, mods, maintainer)}
-    for d in (project / ".claude" / "skills", project / ".claude" / "agents"):
-        for p in sorted(d.iterdir()) if d.is_dir() else []:
-            real = os.path.realpath(p)  # dangling, or a module / core role the modules no longer ask for
-            if into_src(p) and (not p.exists() or any(real.startswith(str(SRC / d) + os.sep) for d in ("modules", "skills", "agents"))
-                                and units.get(p.relative_to(project).as_posix()) != Path(real)):
-                p.unlink()
-                print(f"removed {p} — no such role any more")
+    for p in role_links(project, allm):
+        real = os.path.realpath(p)  # dangling, or a module / core role the modules no longer ask for
+        if not p.exists() or (any(real.startswith(str(SRC / d) + os.sep) for d in ("modules", "skills", "agents"))
+                              and units.get(p.relative_to(project).as_posix()) != Path(real)):
+            p.unlink()
+            print(f"removed {p} — no such role any more")
     for root, src in units.items():
         dst = project / root
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -579,8 +602,7 @@ def remove(project: Path) -> int:
         left = [p for p in (project / FW).rglob("*") if p.is_file()] if (project / FW).is_dir() else []
         if left:
             print(f"left    {project / FW}: {len(left)} files not installed by JDI, e.g. {left[0].relative_to(project)}")
-    for p in [project / FW] + [p for d in ("skills", "agents") for p in sorted((project / ".claude" / d).glob("*"))
-                               if (project / ".claude" / d).is_dir()]:
+    for p in [project / FW, *role_links(project, manifests())]:
         if into_src(p):
             p.unlink()
             print(f"removed {p}")

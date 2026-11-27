@@ -15,7 +15,7 @@
 # Moving from the old names: `.claude/df-*`, `.claude/dev-rules.md`, `.claude/models/` — into `.jdi/` (if the new ones do not
 # exist yet); removes symlinks of old commands and agents (`.claude/skills/dev*`, `.claude/agents/df-*.md`) and old hooks.
 #   ./install.sh [--link | --maintainer] <project folder>   — in a terminal: setup wizard (tools/install/wizard.py)
-#   ./install.sh --yes [--lang L] [--runtime a,b|both] [--directions a,b] [--stack x,y] [--extras a,b] [--org NAME|none]
+#   ./install.sh --yes [--lang L] [--runtime a,b|all] [--directions a,b] [--stack x,y] [--extras a,b] [--org NAME|none]
 #                [--model N --model-url U] <folder>
 #                [--hybrid --local-roles a,b --cloud-model NAME]   — hybrid: the roles on the local model, the rest on NAME
 #                [--role-models r=m,… --default-model NAME --ladder a,b] — cloud per role: own model per role, own ladder
@@ -71,7 +71,7 @@ sync_args=()
 pack_args=()   # module packs (tools/install/packs.py): fetched into a temp folder for this run, copied into the project
 wiz_args=()   # setup wizard (tools/install/wizard.py): no flags in a terminal — questions; --yes or values — none
 project=""
-usage="usage: $0 [--link | --maintainer | --update [--force] | --remove | --doctor] [--yes] [--lang L] [--runtime a,b|both]
+usage="usage: $0 [--link | --maintainer | --update [--force] | --remove | --doctor] [--yes] [--lang L] [--runtime a,b|all]
        [--directions a,b] [--stack x,y] [--extras a,b] [--org NAME|none] [--model NAME --model-url URL] [--hybrid --local-roles a,b --cloud-model NAME] [--role-models r=m,… --default-model NAME --ladder a,b] [--pick] [--cloud] [--session-model] [--warn-line on|off]
        [--stats-dir DIR] [--pack SRC]... [--drop-pack NAME]... <project folder>"
 while [ $# -gt 0 ]; do
