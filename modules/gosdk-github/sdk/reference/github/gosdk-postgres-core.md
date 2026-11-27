@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-postgres-core v1.5.0
+# github.com/exgamer/gosdk-postgres-core v1.5.1
 
 ## `github.com/exgamer/gosdk-postgres-core/pkg/app`
 

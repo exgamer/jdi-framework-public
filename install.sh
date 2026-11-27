@@ -66,6 +66,7 @@ base_need
 if [ "${1:-}" = "--ui" ]; then shift; exec python3 "$DF_SRC/tools/install/ui.py" "$@"; fi
 if [ "${1:-}" = "--projects" ]; then shift; exec python3 "$DF_SRC/tools/install/registry.py" "$@"; fi
 if [ "${1:-}" = "--logs" ]; then shift; exec python3 "$DF_SRC/tools/data/jdi_logs.py" "$@"; fi
+if [ "${1:-}" = "--systems" ]; then shift; exec python3 "$DF_SRC/tools/systems/systems.py" local "$@"; fi
 remove=0
 update=0
 doctor=0

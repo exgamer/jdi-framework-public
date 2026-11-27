@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-db-core v1.4.0
+# github.com/exgamer/gosdk-db-core v1.4.1
 
 ## `github.com/exgamer/gosdk-db-core/pkg/debug`
 

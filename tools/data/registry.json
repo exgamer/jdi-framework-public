@@ -5,6 +5,11 @@
     "tools/lang/terms.py": "the glossary: where a term is used"
   },
   "files": {
+    "systems.json": {
+      "where": "JDI local state directory",
+      "owner": ["tools/systems/local_map.py"],
+      "fields": "system → components {project, path, role}, links [{from, to, channel, contract}]"
+    },
     "projects.json": {
       "where": "JDI local state directory",
       "owner": ["tools/install/registry.py"],

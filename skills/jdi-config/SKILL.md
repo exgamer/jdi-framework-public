@@ -8,6 +8,7 @@ trigger: /jdi-config
 
 ```
 /jdi-config show                                   # modules chain, project rules, overrides, models mode
+/jdi-config link <project name>                     # map a relationship with a local project
 /jdi-config rule "<text>"                          # a project rule into «Project rules» of AGENTS.md, checked against the framework
 /jdi-config module new org|stack|direction <name> [--path <folder>]   # own module, connected in .jdi/modules.json
 /jdi-config override <file#anchor | module:file#anchor>               # only a rule marked overridable
@@ -18,6 +19,8 @@ trigger: /jdi-config
 ## Step 1 — show
 
 `python3 {DF}/tools/modules/slots.py --project <project root>` — the line «project modules», table titles (chains) and the «Overrides» block; `python3 {DF}/tools/project/doc.py show <project root> --sections rules` — rules as a list (none — say so); `python3 {DF}/tools/models/models.py show --project <project root>` — models mode (no config — "all roles on the environment's model"). One message, up to 25 lines; the full table — on request.
+
+For `link`, follow `{DF}/approaches/process/systems.md#link-by-name`.
 
 ## Step 2 — rule
 

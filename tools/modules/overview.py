@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 import manifest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "systems"))
+from local_map import rows as local_rows  # noqa: E402
 
 LIMIT = 2200
 GROUP_ITEMS = 20
@@ -69,6 +73,15 @@ def overview(project: Path) -> str:
         active = sorted(set(active))
         title = f"JDI project {label(project.name)} · contract {version} · modules from {source}."
         detail = ["Entry points: jdi, jdi-fix, jdi-review. Follow project rules in AGENTS.md when present."]
+        try:
+            near = local_rows(project)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            near = []
+        if near:
+            detail.append("Local systems: " + short_list([r["system"] for r in near], 5) + ". Linked: "
+                          + short_list([f"{r['direction']} {r['peer']}" for r in near], 8) + ". "
+                          "Links: python3 .jdi/framework/tools/systems/systems.py show .; "
+                          "linking by name: .jdi/framework/approaches/process/systems.md#link-by-name.")
         if broken:
             detail.append("Module chains need attention: " + short_list(broken) + ".")
         if (project / ".jdi/map/map.json").is_file():

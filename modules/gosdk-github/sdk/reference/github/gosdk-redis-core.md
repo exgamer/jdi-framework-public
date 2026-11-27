@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-redis-core v1.3.0
+# github.com/exgamer/gosdk-redis-core v1.3.1
 
 ## `github.com/exgamer/gosdk-redis-core/pkg/app`
 

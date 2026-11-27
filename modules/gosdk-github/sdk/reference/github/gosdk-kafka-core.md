@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-kafka-core v1.2.0
+# github.com/exgamer/gosdk-kafka-core v1.2.1
 
 ## `github.com/exgamer/gosdk-kafka-core/pkg/app`
 

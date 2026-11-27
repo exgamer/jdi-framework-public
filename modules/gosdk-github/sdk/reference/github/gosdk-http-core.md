@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-http-core v1.11.1
+# github.com/exgamer/gosdk-http-core v1.11.2
 
 ## `github.com/exgamer/gosdk-http-core/internal/publictext`
 

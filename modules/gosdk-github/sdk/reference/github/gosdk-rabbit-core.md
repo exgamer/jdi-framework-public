@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-rabbit-core v1.2.0
+# github.com/exgamer/gosdk-rabbit-core v1.2.1
 
 ## `github.com/exgamer/gosdk-rabbit-core/pkg/app`
 

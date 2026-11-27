@@ -34,6 +34,13 @@
                                                                     (sections and the line limit checked)
   systems.py infra-show [<project>]                              — the summary roles read: the organization module's
                                                                     (slot `org.infra`) else this machine's
+  systems.py local list | show [<system>] [--project P] | resolve <name>
+  systems.py local create|drop <system>
+  systems.py local attach <system> <component> <project> --role ROLE [--path DIR] | detach <system> <component>
+  systems.py local link <system> <from> <to> --channel C [--contract REF] | unlink <system> <from> <to> [--channel C]
+                                                                 — the machine-local map of systems over registered
+                                                                    projects (`install.sh --systems`; `local_map.py`):
+                                                                    list, show, resolve — JSON; the rest — one line
 
 The map `docs/systems.md` and the machine files are written only by this module (one writer, one reader): the map — a
 project doc, committed; columns `COLUMNS`, one row per link: `System` — the other side (a service, an external API, a
@@ -224,6 +231,39 @@ def contract_of(calls: list[str]) -> str:
     return "HTTP: " + ", ".join(sorted(calls)[:CONTRACT_CALLS]) + (f" (+{more})" if more > 0 else "")
 
 
+def localmod():
+    """`tools/systems/local_map.py` — the machine-local map of systems."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import local_map  # noqa: PLC0415
+    return local_map
+
+
+def local_cmd(a) -> None:
+    lm = localmod()
+    if a.act in ("list", "show", "resolve"):
+        systems = lm.read_systems()
+        if a.act == "list":
+            data = sorted(systems)
+        elif a.act == "resolve":
+            data = lm.resolve(a.name, systems, lm.list_projects())
+        else:
+            data = lm.project_systems(a.project, systems) if a.project else systems
+            if a.system:
+                if a.system not in data:
+                    raise LookupError(f"unknown system for this selection: {a.system}")
+                data = {a.system: data[a.system]}
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+    keys = ("component", "project", "role", "path", "source", "target", "channel", "contract")
+    print(lm.change(a.act, a.system, **{k: getattr(a, k) for k in keys if hasattr(a, k)}))
+
+
+def slug(value: str) -> str:
+    if not localmod().SLUG.fullmatch(value):
+        raise argparse.ArgumentTypeError("use 1–64 lowercase letters, digits, dashes or underscores")
+    return value
+
+
 def ctxmod():
     """`tools/systems/context.py` — the system context of an audit workspace."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -394,7 +434,39 @@ def main(argv=None) -> int:
     iw.add_argument("--check", action="store_true", help="check the form only, write nothing")
     ish = sub.add_parser("infra-show", allow_abbrev=False)
     ish.add_argument("project", nargs="?")
+    lo = sub.add_parser("local", allow_abbrev=False).add_subparsers(dest="act", required=True)
+    lo.add_parser("list", allow_abbrev=False)
+    lo.add_parser("resolve", allow_abbrev=False).add_argument("name", help="project or component name")
+    p = lo.add_parser("show", allow_abbrev=False)
+    p.add_argument("system", nargs="?", type=slug)
+    p.add_argument("--project")
+    for name in ("create", "drop"):
+        lo.add_parser(name, allow_abbrev=False).add_argument("system", type=slug)
+    for name in ("attach", "detach"):
+        p = lo.add_parser(name, allow_abbrev=False)
+        p.add_argument("system", type=slug)
+        p.add_argument("component", type=slug)
+    lo.choices["attach"].add_argument("project")
+    lo.choices["attach"].add_argument("--role", type=slug, required=True, help="frontend, backend, worker…")
+    lo.choices["attach"].add_argument("--path", default=".")
+    for name in ("link", "unlink"):
+        p = lo.add_parser(name, allow_abbrev=False)
+        p.add_argument("system", type=slug)
+        p.add_argument("source", type=slug)
+        p.add_argument("target", type=slug)
+        p.add_argument("--channel", required=name == "link", type=slug)
+    lo.choices["link"].add_argument("--contract", help="relative path or name of the API, event or data contract")
     a = ap.parse_args(argv)
+    if a.cmd == "local":
+        try:
+            local_cmd(a)
+        except LookupError as e:
+            print(f"systems: {e.args[0]}", file=sys.stderr)
+            return 1
+        except (OSError, ValueError) as e:
+            print(f"systems: {e}", file=sys.stderr)
+            return 2 if isinstance(e, ValueError) else 1
+        return 0
     project = Path(getattr(a, "project", None) or ".").resolve()
     local = project / ".jdi" / "systems-sources.json"
     try:
@@ -407,6 +479,7 @@ def main(argv=None) -> int:
             remove(project, a.id)
             print(f"{a.id} removed")
         elif a.cmd == "show":
+            lm, words = localmod(), [w.casefold() for w in (a.grep or "").split()]
             rows = load(project)
             if a.grep:
                 words = [w.casefold() for w in a.grep.split()]
@@ -417,6 +490,17 @@ def main(argv=None) -> int:
                 print(f"… {len(rows) - a.limit} more (--limit)")
             if not rows:
                 print("systems: no rows" + (" for this filter" if a.grep else ""))
+            try:
+                near = [lm.brief(r) for r in lm.rows(project)]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:  # a broken machine map never blocks a role
+                near = [f"(unreadable: {type(e).__name__} — systems.py local list)"]
+            if a.grep:
+                near = [x for x in near if any(w in x.casefold() for w in words)]
+            if near:
+                print("Local systems (this machine):")
+                print("\n".join(f"  {x}" for x in near[:a.limit]))
+                if len(near) > a.limit:
+                    print(f"  … {len(near) - a.limit} more (--limit)")
             block = ctxmod().select(project, a.grep or "")
             if block:
                 print("\n".join(block))

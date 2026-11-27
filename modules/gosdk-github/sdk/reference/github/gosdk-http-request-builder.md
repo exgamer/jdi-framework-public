@@ -1,4 +1,4 @@
-# github.com/exgamer/gosdk-http-request-builder v1.4.0
+# github.com/exgamer/gosdk-http-request-builder v1.4.1
 
 ## `github.com/exgamer/gosdk-http-request-builder/pkg/builder`
 

@@ -4,6 +4,35 @@ What the project talks to and what the company runs on — kept between tasks, s
 
 ## Systems map of the project <a id="map"></a>
 
+### Local systems of this machine <a id="local"></a>
+
+Registered projects of one machine grouped into systems: a component — a registered project or a folder inside it,
+with a role (`frontend`, `backend`, `worker`…); a link — `from` calls `to` over a channel, with a contract reference.
+Kept in `systems.json` of the JDI state directory (not in git) by `systems.py local` (`install.sh --systems`):
+`create`, `attach`, `link`; `unlink`, `detach` (with its links), `drop` — a mistake undone. `systems.py show <project>`
+prints the project's links from its side (`out`, `in`, the words of the table below) after its rows — roles read the
+local map there, not separately. Check the referenced contract before using a link in an impact assessment.
+
+### Link a project by name <a id="link-by-name"></a>
+
+Treat a request to link the current project to a named project as a system map
+update. Resolve the name with `python3 {DF}/tools/systems/systems.py local resolve "<name>"`.
+Use an unambiguous exact match. If there are multiple matches, ask which path
+the user means. If there is no match, ask for the project path. Confirm a partial
+match before writing.
+
+Read the current and target maps with `systems.py local show --project <root>`.
+Reuse the existing link when it already describes the relationship. Use an existing
+system and component IDs when they fit. For a new system, use
+the product name as its ID. Inspect API clients, routing, or the existing system
+map to determine the component roles, direction and channel. If these cannot
+be determined, ask for the missing detail. The user asking to link the projects
+authorizes the local update. Run `create`, `attach` where needed, and `link`,
+using the same script, then show the saved direction and contract reference, when available.
+A wrong link — `unlink`, not a second link. A project
+with no JDI registration can be attached as a directory in its registered
+workspace. Leave project documents to their own review process.
+
 `docs/systems.md` — a project doc, committed with the task's files (the team shares it), in any direction: a project without code has systems too (a CRM, a payment provider, a data source). One row — one link: the other system, the direction (`out` we call it, `in` it calls us, `publish`, `consume`, `data` — shared tables, cache, files), the contract (method and path, event or queue, table), why, the source of the row. Names only — no hosts, addresses, credentials, personal data: the file is committed (`add` and `set` refuse a URL, an IP, a host with a port, an internal domain, a secret assignment).
 
 ```

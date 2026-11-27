@@ -153,6 +153,7 @@ One queue of the project's work between tasks, in any direction — `docs/backlo
 ### Systems map <a id="systems"></a>
 
 What the project talks to and the company infrastructure — `docs/systems.md` and the infrastructure summary, kept by `python3 {DF}/tools/systems/systems.py` (procedure — `systems.md`).
+- A request to link this project to a named local project — `systems.md#link-by-name`.
 - Start — Phase 1 before the first step (short path, a chain — the same): `systems.py show <project root> --grep "<2–4 words of the task>"` — rows into the briefs of the analyst and the architect as «Known systems»; none — no line. Its block «System context» (a project linked to an audit, `systems.md#context`) — into the briefs of the analyst, architect, security engineer, QA and reviewer; an urgent finding in it — a question of the Phase 2 list (take it into the task or not).
 - End — Phase 7 before the report: links of `design.md` «Impact» and «Contracts» to other systems not in the map — proposed rows in the report, written on the user's «yes» (`--source design:<key>`). A project linked to an audit — `systems.py audit-event <project root> --task <key> [--closed <keys>]` after the last commit-ready edit; `--closed` — the audit keys of the findings the task fixed (the block's keys, the taken backlog rows of an audit source); its lines «context: links changed … check the invariants» and «findings closed» — into the report.
 
