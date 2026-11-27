@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
 from journal import LOG_TYPES  # noqa: E402
 
 FILES = {"changes": "changes.jsonl", "feedback": "feedback.jsonl"}
+DEFAULT_LIMIT = 30
 PROPOSAL = re.compile(r"^(?:framework\b|фреймворк\b)", re.IGNORECASE)
 VALID_TASK = re.compile(r"[\w.-]{1,120}")
 
@@ -135,7 +136,7 @@ def main():
     collect.add_argument("task")
     report = actions.add_parser("report")
     report.add_argument("stream", choices=FILES, default="feedback", nargs="?")
-    report.add_argument("--limit", type=int, choices=range(1, 1001), metavar="1..1000", default=30)
+    report.add_argument("--limit", type=int, choices=range(1, 1001), metavar="1..1000", default=DEFAULT_LIMIT)
     args = parser.parse_args()
     try:
         if args.action == "paths":
@@ -154,7 +155,8 @@ def main():
             except FileNotFoundError:
                 rows = []
             counts = Counter(row.get("kind") or row.get("stage") or "unknown" for row in rows)
-            print(json.dumps({"path": str(path), "counts": counts, "events": rows[-args.limit:]}, ensure_ascii=False, indent=2))
+            print(json.dumps({"path": str(path), "counts": counts, "omitted": max(0, len(rows) - args.limit),
+                              "events": rows[-args.limit:]}, ensure_ascii=False, indent=2))
     except OSError as exc:
         parser.exit(1, f"JDI logs: {exc}\n")
 

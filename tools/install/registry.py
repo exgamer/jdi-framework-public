@@ -8,7 +8,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 from jdi_state import locked, state_dir  # noqa: E402
+from manifest import list_rows  # noqa: E402
 
 
 def read_json(path):
@@ -41,13 +43,7 @@ def describe(project):
         except FileNotFoundError:
             raise ValueError(f"no JDI installation in {project}") from None
         mode = "copy"
-    try:
-        rows = read_json(project / ".jdi" / "modules.json")
-    except FileNotFoundError:
-        rows = []
-    if isinstance(rows, dict):
-        rows = rows.get("modules", [])
-    names = [row.get("name") if isinstance(row, dict) else row for row in rows]
+    names = [row.get("name") if isinstance(row, dict) else row for row in list_rows(project)]
     modules = stamp.get("modules") or [name for name in names if isinstance(name, str)]
     runtimes = []
     for name in modules:

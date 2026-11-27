@@ -5,6 +5,21 @@
     "tools/lang/terms.py": "the glossary: where a term is used"
   },
   "files": {
+    "projects.json": {
+      "where": "JDI local state directory",
+      "owner": ["tools/install/registry.py"],
+      "fields": "absolute project path → mode, clone, version, source, modules, runtimes"
+    },
+    "changes.jsonl": {
+      "where": "JDI local state directory / framework",
+      "owner": ["tools/data/jdi_logs.py"],
+      "fields": "time, project, version, before, action, stage, exit"
+    },
+    "feedback.jsonl": {
+      "where": "JDI local state directory / framework",
+      "owner": ["tools/data/jdi_logs.py"],
+      "fields": "time, project, version, kind, task, artifact, row, id; installation failures also include before, action, stage, exit"
+    },
     "checks.jsonl": {
       "where": "docs/tasks/<key>/ (and a nested repository's)",
       "owner": [
