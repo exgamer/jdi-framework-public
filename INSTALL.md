@@ -57,6 +57,12 @@ cd ~/AIProjects/jdi-framework
 ./install.sh --doctor <project folder>  # machine requirements of the project's modules: check and install on «y»
 ```
 
+For a first install from Codex, use `./install.sh --yes --runtime codex <project>`.
+In Claude Code, use `--runtime claude-code`. The wizard detects stacks from
+manifest markers at the root and up to three directory levels below it.
+It skips hidden directories, dependencies, fixtures and ignored components.
+An update preserves the selected modules.
+
 | Flag | What |
 |---|---|
 | `--yes` | no questions: flags, else the current setup, else detect |
@@ -149,3 +155,7 @@ The copy changes only this way; edited in place — stop (`--force` overwrites t
 ./install.sh --remove <project folder>
 ```
 Removed: the copy and JDI roles (per the `VERSION` list; other files in `.claude/` stay), symlinks (and the old `/dev*`, `df-*`), the resume hook, stops, the project map and the system context git hooks; the module list and model config in `.jdi/`, `AGENTS.md` and its bridge `CLAUDE.md` stay. IDE: Claude Code — `claude mcp remove idea --scope user` and the `mcp__idea__*` lines from `permissions.allow` in `~/.claude/settings.json`; opencode — `mcp.idea` is removed with the install.
+
+### Session overview
+
+Claude Code and Codex receive a short overview from the installed session-start hook. It lists the selected module chains and their declared capabilities. Use `python3 .jdi/framework/tools/modules/overview.py .` to inspect the overview. Update an existing installation to enable it. Codex requires project trust and hook approval.

@@ -242,8 +242,14 @@ def hook_event(data):
             return {"systemMessage": "JDI is starting a fresh Codex session."}
         return {}
     if event == "SessionStart":
+        from overview import startup_overview
+
         entries = load(project)
-        out = hook_output(event, additionalContext=resume_context(entries)) if entries else {}
+        parts = [startup_overview(project)]
+        if entries:
+            parts.append(resume_context(entries))
+        context = "\n\n".join(part for part in parts if part)
+        out = hook_output(event, additionalContext=context) if context else {}
         alert = warning(project)
         if alert:
             out["systemMessage"] = alert

@@ -40,6 +40,8 @@ It prints a "slot → file#anchor" table: the source module of each value, and f
 
 The direction stands first in the chain (shared software direction → `backend` → `php` → `laravel` → an SDK module): its layers are read before the language's. A direction without a stack (a project with no stack module, or an area without code) — its own table: core → direction → environment and others → organization.
 
+`selfcheck.py` and the slot table use the same chain owners. If several independent check chains apply, select the chain of the step with `--module <chain owner>`. Record and accept runs for that chain. A result from another chain cannot satisfy the gate.
+
 The organization module goes last in every table — after the stack chain and the environment, navigation, test, hosting and tracker modules: order "core → direction → language → framework → SDK → organization → project".
 
 Project rules («Project rules» of `AGENTS.md`, `/jdi-config rule`) override any module, except what is not overridable (section «Rule override»).

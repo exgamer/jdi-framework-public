@@ -49,9 +49,11 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import textwrap
 import urllib.request
+from functools import cached_property
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2]
@@ -483,10 +485,33 @@ class Wizard:
         sl = read_json(self.path(STATS_FILE))
         self.local_settings = sl if isinstance(sl, dict) else {}
 
+    @cached_property
+    def detection_roots(self):
+        """Find component roots from manifest markers, skipping fixtures and generated trees."""
+        markers = {Path(rule["file"]).name for name in self.stacks for rule in self.allm[name].get("detect", [])}
+        markers |= {Path(rule["file"]).name for name in self.dirs for rule in self.allm[name].get("suggest", [])
+                    if not any(char in rule["file"] for char in "*?[") and "/" not in rule["file"]}
+        skip = {"node_modules", "vendor", "dist", "build", "examples", "fixtures", "tests", "testdata", "__pycache__"}
+        roots = {self.project}
+        candidates = []
+        for folder, dirs, files in os.walk(self.project):
+            root = Path(folder)
+            depth = len(root.relative_to(self.project).parts)
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in skip) if depth < 3 else []
+            if depth and markers.intersection(files):
+                candidates.extend(str(root.relative_to(self.project) / file) for file in sorted(markers.intersection(files)))
+        if candidates:
+            result = subprocess.run(["git", "check-ignore", "-z", "--stdin"], cwd=self.project,
+                                    input="\0".join(candidates) + "\0", text=True, capture_output=True)
+            ignored = set(result.stdout.split("\0")) if result.returncode == 0 else set()
+            roots.update((self.project / path).parent for path in candidates if path not in ignored)
+        return sorted(roots)
+
     def detect(self):
-        p = self.project
-        stacks = [s for s in self.stacks if detected(self.allm[s], p)]
-        dirs = [d for d in self.dirs if any(d in self.chains[s] for s in stacks) or suggested(self.allm[d], p)]
+        roots = self.detection_roots
+        stacks = [s for s in self.stacks if any(detected(self.allm[s], p) for p in roots)]
+        dirs = [d for d in self.dirs if any(d in self.chains[s] for s in stacks)
+                or any(suggested(self.allm[d], p) for p in roots)]
         extras = [n for n in self.extras if self.allm[n].get("default") or self.found(n)]
         runtimes = [n for n in self.runtimes if self.allm[n].get("default")][:1] or self.runtimes[:1]
         return {"dirs": dirs, "stacks": stacks, "extras": extras, "runtimes": runtimes, "org": None, "other": []}
@@ -850,9 +875,10 @@ class Wizard:
         if any(x is not None for x in (flag_lang, flag_rt, flag_dirs, flag_stacks, flag_extras, flag_org, a.model,
                                        a.stats_dir, a.warn_line)) or a.pick or a.cloud or a.session_model or per_role:
             self.auto = True
-        base = self.cur or self.detect()
+        detection = self.detect()
+        base = self.cur or detection
         state = {"lang": flag_lang or self.settings.get("language"),
-                 "runtimes": flag_rt or base["runtimes"] or self.detect()["runtimes"],
+                 "runtimes": flag_rt or base["runtimes"] or detection["runtimes"],
                  "dirs": flag_dirs if flag_dirs is not None else base["dirs"],
                  "stacks": flag_stacks if flag_stacks is not None else base["stacks"],
                  "extras": flag_extras if flag_extras is not None else base["extras"],
@@ -877,8 +903,12 @@ class Wizard:
                 picked = self.ask(lambda: self.ui.multi("Change", [(s, "") for s in steps], set()), set())
                 ask_steps = {steps[i] for i in picked} if isinstance(picked, set) else set()
         else:
-            det = self.detect()
+            det = detection
             ui.say("Detected: " + (", ".join(self.title(n) for n in det["dirs"] + det["stacks"]) or "no code"))
+            folders = [str(p.relative_to(self.project)) for p in self.detection_roots if p != self.project]
+            if folders:
+                ui.say("Component folders: " + ", ".join(folders[:8])
+                       + (f" (+{len(folders) - 8} more)" if len(folders) > 8 else ""))
         try:
             if "Language" in ask_steps:
                 state["lang"] = self.step_language(state["lang"])

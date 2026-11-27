@@ -131,7 +131,7 @@ from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
-from manifest import chain, chain_spec, manifests, project_modules  # noqa: E402
+from manifest import chain, chain_spec, chain_tops, manifests, project_modules  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "guard"))
 from untrusted import refused as untrusted  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "guard"))
@@ -580,12 +580,12 @@ DF_REF = re.compile(r"\{DF\}/(\S+?\.\w+)(?=[\s'\"]|$)")
 _STAMPS: dict = {}
 
 
-def stamp_files(project: Path, integration: bool) -> tuple[list[Path], str]:
+def stamp_files(project: Path, integration: bool, module=None) -> tuple[list[Path], str]:
     """(framework files, slot data) a run's verdict depends on: integration — `selfcheck.py`, the stack chain's slots of
     STAMP_INTEGRATION and the `{DF}/…` scripts they run; otherwise — STAMP_TOOLS and the folders of the project's modules
     with their chains (code, data, `RULES.md`; not `examples/`, not the rule texts `*.md`)."""
     if integration:
-        _, slots, _ = stack_slots(project)
+        _, slots, _ = stack_slots(project, None if module == "project" else module)
         data = {k: slots.get(k) for k in STAMP_INTEGRATION}
         refs = sorted({m.group(1) for k in STAMP_INTEGRATION for c in (slots.get(k) or []) if isinstance(c, str)
                        for m in DF_REF.finditer(c)})
@@ -612,13 +612,13 @@ def tool_files(roots) -> list[Path]:
     return files
 
 
-def framework_stamp(project: Path | None = None, integration: bool = False) -> str:
+def framework_stamp(project: Path | None = None, integration: bool = False, module=None) -> str:
     """Version of the framework part a run's verdict comes from (`stamp_files`): an update elsewhere (rule texts, other
     modules, tools) keeps the runs; an analyzer or a slot edit — runs again (L271). An integration run — only its commands,
     their scripts and selfcheck.py: a 50-minute run is not repeated for a new lint rule."""
-    key = (str(project), integration)
+    key = (str(project), integration, module if integration else None)
     if key not in _STAMPS:
-        files, data = stamp_files(Path(project or "."), integration)
+        files, data = stamp_files(Path(project or "."), integration, module)
         h = hashlib.sha1(data.encode())
         for f in files:
             try:
@@ -634,32 +634,60 @@ def run_hash(project: Path, files, sub) -> str:
     return tree_hash(project, [*files, *dep_files(project, sub)])
 
 
-def stack_slots(project: Path) -> tuple[str | None, dict, list[str]]:
-    """Slots of the most specific stack module of the project along its chain (a «replace» slot — from the specific one);
-    no stack — slots of the direction from the project list (core/contract.md, direction without a stack); warnings."""
+def stack_slots(project: Path, module: str | None = None, agent: str | None = None) -> tuple[str | None, dict, list[str]]:
+    """Resolve the check chain for one task step. A mixed project states its chain if the role is ambiguous."""
     allm = manifests()
     names, _ = project_modules(project, allm)
-    stacks = [n for n in names if allm.get(n, {}).get("kind") == "stack"]
-    warn = []
-    if not stacks:
-        dirs = [n for n in names if allm.get(n, {}).get("kind") == "direction"]
-        if len(dirs) > 1:
-            warn.append(f"{len(dirs)} directions without a stack ({', '.join(dirs)}) — check commands taken from {dirs[0]}")
-        stacks = dirs[:1]
-    own = project_commands(project) if not any(allm.get(n, {}).get("kind") == "stack" for n in names) else []
-    if not stacks:
-        return ("project", {"verify.commands": own}, warn) if own else (None, {}, warn)
-    best = max(stacks, key=lambda n: len(chain(n, allm)))
-    slots = {}
-    for n in chain(best, allm):
-        slots.update(allm[n].get("slots", {}))
-    if own:  # project without a stack module: project commands win over the direction
+    names = list(dict.fromkeys(n for n in names if n in allm))
+    chains = {name: chain(name, allm) for name in names}
+    tops = chain_tops(names, allm, chains)
+    available = {}
+    for name in tops:
+        slots = {}
+        for member in chains[name]:
+            slots.update(allm[member].get("slots", {}))
+        available[name] = slots
+    stacks = [name for name in tops if allm[name]["kind"] == "stack"]
+    own = project_commands(project) if not stacks else []
+    primary = [name for name in tops if name in stacks or available[name].get("verify.commands")
+               or (not stacks and available[name].get("lint"))]
+    candidates = primary or tops[-1:]
+    mixed = len(candidates) > 1
+    if agent is not None and module is None:
+        role = agent.removeprefix("jdi-")
+        matches = []
+        for name in candidates:
+            steps = [step.partition(":")[0].removeprefix("jdi-") for step in available[name].get("chain", [])]
+            if role in steps or (role == "code" and not steps and name in stacks):
+                matches.append(name)
+        candidates = matches or candidates
+    if module is not None and module not in available:
+        raise ValueError(f"module {module}: pick a configured chain owner ({', '.join(tops) or 'none'})")
+    if module is None and len(candidates) > 1:
+        raise ValueError(f"several check chains apply: {', '.join(candidates)}. Pass --module <chain owner> for this step")
+    best = module or (candidates[0] if candidates else None)
+    if not best:
+        return ("project", {"verify.commands": own}, []) if own else (None, {}, [])
+    slots = available[best]
+    if mixed:
+        slots["_mixed_checks"] = True
+    steps = [step.partition(":")[0].removeprefix("jdi-") for step in slots.get("chain", [])]
+    if best not in stacks or (steps and "code" not in steps):
+        slots["_result_scope"] = True
+    if own:
         slots["verify.commands"] = own
-    if allm.get(best, {}).get("kind") == "stack":
+    warn = []
+    if best in stacks and not slots.get("chain"):
         side_slots(project, names, allm, best, slots, warn)
-    else:  # a direction's `verify.affected` picks its side checks next to a stack, not a project's own commands
+    elif best not in stacks:
         slots.pop("verify.affected", None)
     return best, slots, warn
+
+
+def chain_rows(history, module, slots):
+    """Legacy rows without a chain are usable only when the project has one check chain."""
+    covered = (module,) if slots.get("_mixed_checks") else (None, module)
+    return [row for row in history if row.get("module") in covered]
 
 
 def side_slots(project: Path, names: list[str], allm: dict, best: str, slots: dict, warn: list[str]) -> None:
@@ -1422,7 +1450,11 @@ def cmd_prefix(args) -> int:
     global PART_TIMEOUT
     project = Path(args.project).resolve()
     PART_TIMEOUT = part_timeout(project)
-    module, slots, _ = stack_slots(project)
+    try:
+        module, slots, _ = stack_slots(project, args.module)
+    except ValueError as error:
+        print(error)
+        return 2
     tests = sorted({f for f in changed(project, args.base) if TEST_PATH.search(f) and (project / f).is_file()})
     log_path = journal(project, args.task).parent / f"checks-prefix-{hashlib.sha1(args.test.encode()).hexdigest()[:8]}.log"
     stamp = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: E731
@@ -1880,8 +1912,12 @@ def cmd_run(args):
         if bad:
             print("; ".join(bad) + " — fix .jdi/settings.json and repeat")
             return 2
-    module, slots, pick = stack_slots(project)
-    own = args.task if module and manifests().get(module, {}).get("kind") == "direction" else None  # the result — in docs/tasks
+    try:
+        module, slots, pick = stack_slots(project, args.module)
+    except ValueError as error:
+        print(error)
+        return 2
+    own = args.task if slots.get("_result_scope") else None  # the result — in docs/tasks
     if args.baseline:
         if changed(project, args.base):
             print("the red base is taken on a tree without changes since the base — the tree is already changed; "
@@ -1916,8 +1952,8 @@ def cmd_run(args):
         for line in format_files(project, slots, files, args.sub, args.container):
             print(line, flush=True)
     digest = run_hash(project, files, args.sub) if files else git(project, "rev-parse", "HEAD").strip()[:16]
-    history = rows(project, args.task)
-    stamp = framework_stamp(project, args.integration)
+    history = chain_rows(rows(project, args.task), module, slots)
+    stamp = framework_stamp(project, args.integration, module)
     itg_tree = integration_tree(project, args.base, args.sub) if args.integration else None
     if not args.force and args.integration:  # a green full integration run on the same whole tree covers any scope
         tree = itg_tree
@@ -2295,15 +2331,18 @@ def scope(project: Path, task: str, files: list[str]) -> str | None:
     return f"edited outside the files of {where}: {', '.join(out[:5])}" if out else None
 
 
-def gate(project: Path, task: str, files, agent: str | None = None, fix_review: bool = False) -> tuple[bool, str]:
+def gate(project: Path, task: str, files, agent: str | None = None, fix_review: bool = False, module=None) -> tuple[bool, str]:
     """(pass, reason): a run covering the files is green and taken from their current content; files built only by the
     integration run (slot `verify.integration-files`) — also an `--integration` run. `agent` — the role finishing: not in
     `gated_roles` — pass; the developer — also its files within its `plan.md` row (`scope`); a direction performer —
     its result in docs/tasks/<task>/ is the run input."""
     if agent and agent not in gated_roles(project):
         return True, "role not gated"
-    module, slots, _ = stack_slots(project)
-    own = f"docs/tasks/{task}/" if module and manifests().get(module, {}).get("kind") == "direction" else None
+    try:
+        module, slots, _ = stack_slots(project, module, agent or DEVELOPER)
+    except ValueError as error:
+        return False, str(error)
+    own = f"docs/tasks/{task}/" if slots.get("_result_scope") else None
     files = sorted({rel(project, f) for f in files} - {""})
     files = [f for f in files if not f.startswith("..") and (not f.startswith(SKIP)
              or own and f.startswith(own) and not Path(f).name.startswith("checks"))]
@@ -2312,14 +2351,14 @@ def gate(project: Path, task: str, files, agent: str | None = None, fix_review: 
     fix_review = fix_review or review_round(project, task)
     out = scope(project, task, files) if agent in (None, DEVELOPER) and not fix_review else None
     big = short_size(project, task) if agent in (None, DEVELOPER) and not fix_review else None
-    history = rows(project, task)
-    ok, why = last_run(project, history, files, integration=False)
-    if why == NO_RUN and last_run(project, history, files, integration=True)[1] != "no `--integration` run for your files":
+    history = chain_rows(rows(project, task), module, slots)
+    ok, why = last_run(project, history, files, integration=False, module=module)
+    if why == NO_RUN and last_run(project, history, files, integration=True, module=module)[1] != "no `--integration` run for your files":
         why = (f"{NO_RUN}: only an `--integration` run — it runs no build, analyzers or unit tests; run the plain one too "
                "(`selfcheck.py … --files <your files>` without `--integration`)")
     itg = integration_files(project, slots, files) if ok else []
     if itg:
-        ok, iwhy = last_run(project, history, itg, integration=True)
+        ok, iwhy = last_run(project, history, itg, integration=True, module=module)
         why = f"{why}; integration ({len(itg)} files): {iwhy}" if ok else f"integration files ({', '.join(itg[:3])}): {iwhy}"
     if big:
         return False, big + ("" if ok else f"; {why}")
@@ -2342,20 +2381,20 @@ def review_round(project: Path, task: str) -> bool:
 NO_RUN = "no gate run for your files"  # nothing to judge yet: `last_run` with no run covering the files
 
 
-def last_run(project: Path, history: list, files: list[str], integration: bool) -> tuple[bool, str]:
+def last_run(project: Path, history: list, files: list[str], integration: bool, module=None) -> tuple[bool, str]:
     kind = "an `--integration` run" if integration else "a gate run"
     for r in reversed(history):
         mode = r.get("mode", "")
         if mode.startswith("baseline") or mode.startswith("integration") != integration:
             continue
-        if integration and r.get("full_tree") and r.get("code") == 0 and r.get("framework") == framework_stamp(project, True) \
+        if integration and r.get("full_tree") and r.get("code") == 0 and r.get("framework") == framework_stamp(project, True, module or r.get("module")) \
                 and r["full_tree"] == integration_tree(project, r.get("base") or "HEAD", r.get("sub")):
             return True, en("selfcheck.green") + " (a full integration run on the same tree)"
         if not set(files) <= set(r.get("files", [])):
             continue
         if r.get("hash") != run_hash(project, r["files"], r.get("sub")):
             return False, f"the last {kind[2:] if kind.startswith('a ') else kind} ({r['time']}) predates the last edits — run again"
-        if r.get("framework") and r["framework"] != framework_stamp(project, integration):  # a row without the field — before L271, taken
+        if r.get("framework") and r["framework"] != framework_stamp(project, integration, module or r.get("module")):  # a row without the field — before L271, taken
             return False, f"the last {kind[2:] if kind.startswith('a ') else kind} ({r['time']}) ran under another framework version — run again by the new rules"
         if r.get("code") == 1:
             return False, f"the last run is {en('selfcheck.red')}: " + "; ".join(brief(r.get("new", []), 5, 200))
@@ -2402,7 +2441,7 @@ def cmd_gate(args):
     if joined(project, args.files):
         return 2
     args.files = expand(project, args.files)
-    ok, why = gate(project, args.task, args.files, args.agent, args.fix_review)
+    ok, why = gate(project, args.task, args.files, args.agent, args.fix_review, args.module)
     if ok and args.accept and not args.no_edits and (args.agent or DEVELOPER) == DEVELOPER \
             and why not in ("role not gated", "no own files"):
         idle = unchanged(project, args.task, args.files)
@@ -2462,6 +2501,7 @@ def main():
         p = argparse.ArgumentParser(prog="selfcheck.py prefix")
         p.add_argument("project")
         p.add_argument("--task", required=True)
+        p.add_argument("--module", help="configured chain owner for this step")
         p.add_argument("--test", required=True, help="the bug test name (bug.md, «Test»)")
         p.add_argument("--base", default="HEAD", help="the pre-fix commit (default HEAD: the tree is clean at the start)")
         p.add_argument("--symptom", help="text of the symptom expected in the failing output")
@@ -2488,6 +2528,7 @@ def main():
         p.add_argument("project")
         p.add_argument("--task", required=True)
         p.add_argument("--files", nargs="+", required=True)
+        p.add_argument("--module", help="configured chain owner for this step")
         p.add_argument("--agent", help="the finishing role's agent: a role outside the gated ones passes")
         p.add_argument("--id", help="plan.md task id of the attempt (default — the row covering the files)")
         p.add_argument("--model", help="the model the role ran on (default — its current model: models.py)")
@@ -2504,6 +2545,7 @@ def main():
     p.add_argument("--task", required=True, help="task key (docs/tasks/<key>)")
     p.add_argument("--base", required=True, help="task base: git merge-base HEAD origin/<branch the task started from>")
     p.add_argument("--files", nargs="+", help="only own files")
+    p.add_argument("--module", help="configured chain owner for this step")
     p.add_argument("--full", action="store_true", help="all verify.commands")
     p.add_argument("--baseline", action="store_true", help="red base on a clean tree")
     p.add_argument("--integration", action="store_true", help="integration tests (slot verify.integration)")

@@ -33,7 +33,7 @@ import json
 import sys
 from pathlib import Path
 
-from manifest import (EXTRA_KINDS, OFFER_KINDS, FROM_DETECT, FROM_LIST, LAYERS, chain, list_path, contract, declared, detected, manifests, module_root,
+from manifest import (chain_tops, EXTRA_KINDS, OFFER_KINDS, FROM_DETECT, FROM_LIST, LAYERS, chain, list_path, contract, declared, detected, manifests, module_root,
                       org_modules, project_modules, split_ref, PROJECT_LIST)
 from terms import en
 from workdir import work_path
@@ -150,10 +150,7 @@ def main():
             print(f"module {m['name']}: {e}")
             return 1
     stacks = [m["name"] for m in used if m["kind"] == "stack"]
-    below = {r for n in stacks for r in chains[n][:-1]}
-    tops = [n for n in stacks if n not in below]
-    tops += [m["name"] for m in used if m["kind"] == "direction" and m["name"] not in below]  # direction without a stack
-    tops = tops or [None]
+    tops = chain_tops(names, allm, chains) or [None]
     shared = [m["name"] for m in used if m["kind"] not in ("stack", "org", "direction")] + mine  # organization last
     if not stacks and not any("chain" in m["slots"] for m in used if m["kind"] == "direction"):  # own chain — not code
         print("no stack module — level «no stack module» (core/contract.md, «No stack module»): core and direction "

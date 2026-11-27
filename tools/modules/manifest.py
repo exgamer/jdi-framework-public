@@ -307,6 +307,15 @@ def chain(name, all_manifests):
     return out
 
 
+def chain_tops(names, all_manifests, chains):
+    """Stack and direction table owners in project order. Inherited directions share the stack table."""
+    stacks = [name for name in names if all_manifests[name]["kind"] == "stack"]
+    inherited = {name for stack in stacks for name in chains[stack][:-1]}
+    return [name for name in stacks if name not in inherited] + [
+        name for name in names if all_manifests[name]["kind"] == "direction" and name not in inherited
+    ]
+
+
 def split_ref(value):
     """'file.md#anchor' → ('file.md', 'anchor' | None)."""
     path, _, anchor = value.partition("#")

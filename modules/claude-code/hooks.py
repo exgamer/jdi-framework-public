@@ -457,9 +457,9 @@ def cmd_compact(_):
         ensure_ascii=False))
 
 
-def edited_files(transcript: Path) -> tuple[str | None, list[str]]:
-    """(task key from the assignment, files the agent edited with edit tools) — from the agent transcript."""
-    key, files = None, []
+def edited_files(transcript: Path) -> tuple[str | None, list[str], str | None]:
+    """Task key, edited files and check chain from the agent transcript."""
+    key, files, module = None, [], None
     for line in transcript.read_text(encoding="utf-8").splitlines():
         try:
             d = json.loads(line)
@@ -471,13 +471,15 @@ def edited_files(transcript: Path) -> tuple[str | None, list[str]]:
                 c.get("text", "") for c in content or [] if isinstance(c, dict))
             m = TASK_RE.search(text[:3000])
             key = (m.group(1) or m.group(2)) if m else ""
+            selected = re.search(r"(?m)^Check module:[ \t]+([a-zA-Z0-9_-]+)[ \t]*$", text)
+            module = selected.group(1) if selected else None
         if d.get("type") == "assistant" and isinstance(content, list):
             for c in content:
                 if isinstance(c, dict) and c.get("type") == "tool_use" and EDIT_TOOLS.match(c.get("name", "")):
                     path = (c.get("input") or {}).get("file_path") or (c.get("input") or {}).get("notebook_path")
                     if isinstance(path, str):
                         files.append(path)
-    return key or None, sorted(set(files))
+    return key or None, sorted(set(files)), module
 
 
 def last_answer(data, transcript: Path) -> str | None:
@@ -549,15 +551,16 @@ def gate_reason(data, agent, transcript):
     from selfcheck import gate, gated_roles  # noqa: E402
     if agent not in gated_roles(project.resolve()):
         return None
-    key, files = edited_files(transcript)
+    key, files, module = edited_files(transcript)
     if not key or not files:
         return None
     project = gate_root(project.resolve(), files)
-    ok, why = gate(project, key, files, agent)
+    ok, why = gate(project, key, files, agent, module=module)
     if ok:
         return None
+    module_flag = f" --module {module}" if module else ""
     return (f"Check gate not passed: {why}. Run your role's self-check `python3 {DF}/tools/selfcheck/selfcheck.py {project} "
-            f"--task {key} --base <base>` (developer — `--files <your files>`, PHP — also `--container`, monorepo — `--sub`; "
+            f"--task {key} --base <base>{module_flag}` (developer — `--files <your files>`, PHP — also `--container`, monorepo — `--sub`; "
             f"a direction performer — `--full`), fix the new failures and hand in again; "
             f"cannot fix — say so in the result (approaches/process/self-check.md).")
 

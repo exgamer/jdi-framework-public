@@ -342,7 +342,10 @@ def cmd_hook(_):
         data = {}
     cwd = data.get("cwd")
     project = project_dir(cwd if isinstance(cwd, str) else None)
-    parts = []
+    from overview import startup_overview
+
+    summary = startup_overview(project)
+    parts = [summary] if summary else []
     try:  # a fresh context (start or /clear): the restart counter of the previous session does not carry over
         work_path(project, "session.json").unlink(missing_ok=True)
     except OSError:
