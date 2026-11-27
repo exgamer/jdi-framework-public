@@ -55,6 +55,13 @@ LOG_STATUS = re.compile(
     r"\b[\s,—-]*(\d{4}-\d{2}-\d{2})?$")
 LOG_TYPES = {"dispute", "gap", "contradiction", "project-outside-rules", "deviation", "decision-on-the-way", "style",
              "review", "sdk", "model", "framework"}
+LEGACY_LOG_TYPES = {
+    "спор": "dispute", "пробел": "gap", "противоречие": "contradiction",
+    "проект-вне-правил": "project-outside-rules", "отступление": "deviation", "отклонение": "deviation",
+    "решение-по-рекомендации": "decision-on-the-way", "решение (а)": "decision-on-the-way",
+    "стиль": "style", "ревью": "review", "sdk": "sdk", "модель": "model", "фреймворк": "framework",
+}
+FRAMEWORK_PROPOSAL = re.compile(r"^(?:framework\b|фреймворк\b)", re.IGNORECASE)
 # the status written at the end of the «Proposal» cell: «… — **F proposed** (2026-11-13)» (core/rules-evolution.md)
 LOG_STATUS_MARK = re.compile(
     rf"\*\*\s*(?:{'|'.join(re.escape(f) for k in ('rlog.framework_proposed', 'rlog.framework', 'rlog.project', 'rlog.leave') for f in forms(k))})(?:\s*[—–:,-][^*]*)?\s*\*\*")  # «**L — a separate task**» too
@@ -97,6 +104,29 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 def review_date(text: str) -> str | None:
     return max(REVIEW_RE.findall(text), default=None)
+
+
+def framework_log_rows(path: Path):
+    """Yield deviation references for modern and legacy task log tables."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return
+    type_col, proposal_col = 1, 7
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if cells[0] in ("#", "№"):
+            type_col = next((i for i, cell in enumerate(cells) if starts(cell, "rlog.col.type")), 1)
+            proposal_col = next((i for i, cell in enumerate(cells)
+                                 if starts(cell, "rlog.col.proposal") or cell.casefold() == "куда предлагается"), None)
+        if proposal_col is None or not re.fullmatch(r"L\d+", cells[0]) or len(cells) <= max(type_col, proposal_col):
+            continue
+        kind = cells[type_col].casefold()
+        kind = LEGACY_LOG_TYPES.get(kind, kind)
+        if kind == "framework" or FRAMEWORK_PROPOSAL.match(cells[proposal_col].lstrip("*")):
+            yield cells[0], kind if kind in LOG_TYPES else "framework"
 
 
 def log_rows(path: Path) -> list[tuple[str, bool, bool, bool]]:

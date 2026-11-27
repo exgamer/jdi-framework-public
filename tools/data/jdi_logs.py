@@ -13,11 +13,10 @@ from pathlib import Path
 
 from jdi_state import locked, state_dir
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
-from journal import LOG_TYPES  # noqa: E402
+from journal import framework_log_rows  # noqa: E402
 
 FILES = {"changes": "changes.jsonl", "feedback": "feedback.jsonl"}
 DEFAULT_LIMIT = 30
-PROPOSAL = re.compile(r"^(?:framework\b|фреймворк\b)", re.IGNORECASE)
 VALID_TASK = re.compile(r"[\w.-]{1,120}")
 
 
@@ -97,20 +96,9 @@ def task_feedback(project, key, usage_failed=False):
     if not VALID_TASK.fullmatch(key) or key in {".", ".."}:
         return 0
     source = Path("docs") / "tasks" / key / "rules-log.md"
-    try:
-        lines = (project / source).read_text(encoding="utf-8", errors="replace").splitlines()
-    except FileNotFoundError:
-        lines = []
     base = {**metadata(project), "task": key}
-    rows = []
-    for line in lines:
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if not line.lstrip().startswith("|") or len(cells) < 8 or not re.fullmatch(r"L\d+", cells[0]):
-            continue
-        rid, kind = cells[:2]
-        if kind not in LOG_TYPES or (kind != "framework" and not PROPOSAL.match(cells[7])):
-            continue
-        rows.append({**base, "kind": kind, "artifact": source.as_posix(), "row": rid})
+    rows = [{**base, "kind": kind, "artifact": source.as_posix(), "row": rid}
+            for rid, kind in framework_log_rows(project / source)]
     if usage_failed:
         rows.append({**base, "kind": "runtime-usage-failure"})
     for row in rows:
