@@ -145,8 +145,9 @@ In the IDE: **Settings → Tools → MCP Server → Enable MCP Server**, then co
 ## Update
 
 JDI keeps a local registry of installed projects in `projects.json`. Its directory is
-`~/Library/Application Support/JDI` on macOS and `${XDG_STATE_HOME:-~/.local/state}/jdi`
-on Linux. Set `JDI_HOME` to use another directory. Install, update and removal refresh
+`~/Library/Application Support/JDI` on macOS, `${XDG_STATE_HOME:-~/.local/state}/jdi`
+on Linux and WSL, and `%LOCALAPPDATA%\JDI` for native Windows Python. Set `JDI_HOME`
+to use another directory. Install, update and removal refresh
 the registry automatically. The browser installer uses the same registry.
 
 ```sh
@@ -165,6 +166,11 @@ Read the journal paths and recent events from any JDI source checkout:
 ./install.sh --logs report
 ./install.sh --logs report changes
 ```
+
+On Windows, run the installer and runtime hooks in WSL. To read or manage state with
+native Windows Python, use `py -3 tools/install/registry.py list` and
+`py -3 tools/data/jdi_logs.py report` (or `paths`). The Windows and WSL defaults
+are separate.
 
 ```bash
 cd ~/AIProjects/jdi-framework && git pull && ./install.sh --update <project folder>

@@ -2,14 +2,13 @@
 """Local registry shared by the JDI command-line and browser installers."""
 
 import argparse
-import fcntl
 import json
 import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
-from jdi_state import state_dir  # noqa: E402
+from jdi_state import locked, state_dir  # noqa: E402
 
 
 def read_json(path):
@@ -76,8 +75,7 @@ def change_projects(updates):
     folder = state_dir()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "projects.json"
-    with (folder / "projects.lock").open("a", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with (folder / "projects.lock").open("a+b") as lock, locked(lock):
         projects = read_projects(path)
         for project, row in updates.items():
             if row is None:

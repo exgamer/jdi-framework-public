@@ -2,7 +2,6 @@
 """Record and summarize machine-local framework events and project feedback."""
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -12,7 +11,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from jdi_state import state_dir
+from jdi_state import locked, state_dir
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
 from journal import LOG_TYPES  # noqa: E402
 
@@ -52,8 +51,7 @@ def append(stream, rows, unique=False):
     state_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o600)
-    with os.fdopen(fd, "a+", encoding="utf-8") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    with os.fdopen(fd, "a+", encoding="utf-8") as handle, locked(handle):
         seen = set()
         if unique:
             handle.seek(0)
@@ -151,8 +149,7 @@ def main():
         else:
             path = log_path(args.stream)
             try:
-                with path.open(encoding="utf-8") as handle:
-                    fcntl.flock(handle, fcntl.LOCK_SH)
+                with path.open(encoding="utf-8") as handle, locked(handle, shared=True):
                     rows = list(read_events(handle))
             except FileNotFoundError:
                 rows = []
