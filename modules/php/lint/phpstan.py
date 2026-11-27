@@ -122,12 +122,14 @@ def own_phpstan(project: Path) -> bool:
 
 
 def phpstan_run(cpath: str, sub: str, work: str, files: list[str], tools: str = PHP_TOOLS, includes=(),
-                level0: bool = False) -> tuple[str, str]:
+                level0: bool = False, bootstrap: bool = True) -> tuple[str, str]:
     """phpstan config and command: changed files (--base) go to parameters.paths of the config, not command-line args
     (thousands of paths through `docker exec` — "argument list too long"); no files — the whole subproject. `tools` — tools
     dir in the container (the proof substitutes the stand); `includes` — profile extensions, paths under `vendor/`;
-    `level0` — also phpstan level 0 (a project without its own phpstan)."""
+    `level0` — also phpstan level 0 (a project without its own phpstan); `bootstrap` False — the project's autoload is not
+    loaded (the layer check of the slot `layers.check`: classes are found in the analysed folder, no project code runs)."""
     paths = "".join("        - '" + f.replace("'", "''") + "'\n" for f in files) if files else f"        - {cpath}/{sub}\n"
+    boot = f"    bootstrapFiles:\n        - {cpath}/vendor/autoload.php\n" if bootstrap else ""
     extra = "".join(f"    - {tools}/vendor/{i}\n" for i in includes)
     neon = f"""includes:
     - {tools}/vendor/phpat/phpat/extension.neon
@@ -139,9 +141,7 @@ parameters:
     # the project's `@phpstan-ignore` for its level checks is unmatched here (no level) — not a framework rule finding
     reportUnmatchedIgnoredErrors: false
     paths:
-{paths}    bootstrapFiles:
-        - {cpath}/vendor/autoload.php
-    tmpDir: {work}/cache
+{paths}{boot}    tmpDir: {work}/cache
     parallel:
         maximumNumberOfProcesses: {lint.cpus()}
 """

@@ -6,6 +6,7 @@
                   [--link-type Blocks] [--story KEY [--story-link Implements]] [--ai-label NAME] [--apply] [--env-file <path>]
   publish.py update <task.md | tech-task.md | decomposition.md | docs/backlog.md [--rows …]> [--apply] [--env-file <path>]
   publish.py link <KEY> <KEY> [--type Blocks] [--apply] [--env-file <path>]
+  publish.py result <KEY> <file> [--to STATUS] [--apply] [--env-file <path>]
 
 Without `--apply` — the plan only: what would be created, updated or linked; nothing is written — neither the tracker
 (searches are GET) nor the backlog.
@@ -30,6 +31,9 @@ A failed duplicate search or create does not stop the rest; the backlog keeps th
 not created — its rows are skipped, not created without a parent.
 The parent: `fields.parent` (Cloud, Data Center 10+ for subtasks); a Data Center epic — `--epic-field` (the «Epic Link»
 custom field id). `link A B --type Blocks` — «A blocks B».
+`result KEY file` — the task's result back to its issue: a comment from the file (markdown → wiki markup; the same text
+already among its comments — not sent again) and, with `--to STATUS`, the transition to that status (by the target
+status name, as on the site; the issue already in it — none; none from the current status — the available ones named, exit 1).
 Access — as `fetch.py` (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` or `--env-file`); the token is never printed.
 Exit: 0 — done or planned; 1 — a Jira, access or write error; 2 — usage or a file not of a known form.
 """
@@ -395,6 +399,44 @@ def cmd_link(a, jira):
     return 0
 
 
+def cmd_result(a, jira):
+    text = Path(a.file).read_text(encoding="utf-8").strip()
+    if not text:
+        print(f"{a.file}: empty", file=sys.stderr)
+        return 2
+    body = wiki(text)
+    old = jira.get(f"/rest/api/2/issue/{a.key}/comment", {"maxResults": 100, "orderBy": "-created"}).get("comments") or []
+    dup = any((c.get("body") or "").strip() == body.strip() for c in old)
+    tr, already = None, False
+    if a.to:
+        now = ((jira.get(f"/rest/api/2/issue/{a.key}", {"fields": "status"}).get("fields") or {}).get("status") or {}).get("name", "")
+        already = now.casefold() == a.to.casefold()
+    if a.to and not already:
+        avail = jira.get(f"/rest/api/2/issue/{a.key}/transitions").get("transitions") or []
+        tr = next((t for t in avail if (t.get("to") or {}).get("name", "").casefold() == a.to.casefold()
+                   or t.get("name", "").casefold() == a.to.casefold()), None)
+        if tr is None:
+            names = ", ".join(sorted({(t.get("to") or {}).get("name") or t.get("name", "?") for t in avail})) or "none"
+            print(f"{a.key}: no transition to «{a.to}» from its current status — available: {names}", file=sys.stderr)
+            return 1
+    lines = body.splitlines()
+    print(f"comment {a.key}: " + ("exists — the same text, not sent" if dup else f"{len(lines)} line(s): {lines[0][:100]}"))
+    if tr:
+        print(f"transition {a.key} → {(tr.get('to') or {}).get('name') or tr.get('name')} (id {tr['id']})")
+    elif already:
+        print(f"status {a.key}: already «{a.to}» — no transition")
+    if not a.apply:
+        print("plan only — nothing written; to write: the same command with --apply after the user's «yes»")
+        return 0
+    if not dup:
+        jira.send("POST", f"/rest/api/2/issue/{a.key}/comment", {"body": body})
+        print(f"commented {a.key}")
+    if tr:
+        jira.send("POST", f"/rest/api/2/issue/{a.key}/transitions", {"transition": {"id": tr["id"]}})
+        print(f"moved {a.key} → {(tr.get('to') or {}).get('name') or tr.get('name')}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(allow_abbrev=False, description="A result file → Jira issues (plan without --apply).")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -419,14 +461,18 @@ def main(argv=None):
     ln.add_argument("a")
     ln.add_argument("b")
     ln.add_argument("--type", default="Blocks")
-    for p in (c, u, ln):
+    rs = sub.add_parser("result", allow_abbrev=False)
+    rs.add_argument("key")
+    rs.add_argument("file")
+    rs.add_argument("--to", help="the target status name of the transition, as on the site")
+    for p in (c, u, ln, rs):
         p.add_argument("--apply", action="store_true")
         p.add_argument("--env-file")
     a = ap.parse_args(argv)
     try:
         base, auth = env_access(a.env_file)
         jira = Writer(base, auth)
-        return {"create": cmd_create, "update": cmd_update, "link": cmd_link}[a.cmd](a, jira)
+        return {"create": cmd_create, "update": cmd_update, "link": cmd_link, "result": cmd_result}[a.cmd](a, jira)
     except JiraError as e:
         print(f"jira: {e}", file=sys.stderr)
         return 1

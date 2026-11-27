@@ -2,6 +2,7 @@
 """Check of a task plan `docs/tasks/<key>/plan.md` before developers start (`approaches/process/planning.md`, «Waves»).
 
   plan.py check <plan.md> [--project P]   code 0 — ok, 1 — findings, 2 — no task table
+  plan.py check <plan.md> --draft         the architect after writing: no «Now» line required (now=False)
   plan.py groups <plan.md>                small rows of one package and wave — one agent each group (planning.md, «Team»)
   library: problems(path, project, now) — the findings (result.py, architect acceptance: now=False); delta_lines(task dir)
            — the one `delta.md` parser (type `contract` / `sync`), delta_open, delta_sections — lines not closed, section names
@@ -29,7 +30,8 @@ Task table — rows `| id | task | files | context | depends on | wave | status 
 - a row adding a dependency (`go get`, a version, «dependency» in the task) with `go.mod` / `composer.json` /
   `package.json` and without its lock file in the same row (planning.md, «How to cut»);
 - a row with a migration (a `migrat…` file, not a test file, or the word in the task — unless `design.md` next to the plan
-  has no «DB schema» section) and no line «DB schema: yes» in `answers.md` next to the plan (skills/jdi, Phase 2: a migration only after the user's «yes» to the schema); a row with status `blocked`
+  has no «DB schema» section) and no line «DB schema: yes» in `answers.md` next to the plan (skills/jdi, Phase 2: a migration only after the user's «yes» to the schema; architect acceptance and `--draft`
+  (`now=False`) before Phase 2 — no «DB schema» line, no «Decisions» answers in `answers.md`, no «Now» line — not checked); a row with status `blocked`
   (waits for an external prerequisite, does not start) — not yet.
 Notes (not findings): with the project root — a row sharing at least half its words (file names, task text; words in
 more than half of past rows dropped) with a past plan row whose spend was heavy (`tools/metrics/stats.py` `row_tokens`, `heavy_fence`: above Q3 + 1.5 × IQR of
@@ -394,7 +396,27 @@ def ac_problems(path: Path, rows) -> list[str]:
                   for n in sorted(defined - set().union(*marks.values()), key=id_key)]
 
 
-def row_problems(path: Path, rows, closure) -> list[str]:
+def phase2_passed(path: Path, said: str) -> bool:
+    """Phase 2 of /jdi passed: the plan head has a «Now» line (the orchestrator writes it before launch) or `answers.md`
+    has a non-empty «Decisions» section (the user's answers; «Preferences» may be written earlier)."""
+    head = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("|"):
+            break
+        head.append(line)
+    if any(NOW_LINE.match(x) for x in head):
+        return True
+    inside = False
+    for line in said.splitlines():
+        m = re.match(r"^#+\s+(.*)$", line)
+        if m:
+            inside = is_term(m.group(1).strip(" *"), "answers.decisions")
+        elif inside and line.strip():
+            return True
+    return False
+
+
+def row_problems(path: Path, rows, closure, now: bool = True) -> list[str]:
     """Rows without files, chain-phase rows, the `builds after` mark, `threats.md` measures not bound to a task, AC."""
     out = []
     ids = {r[0] for r in rows}
@@ -430,13 +452,17 @@ def row_problems(path: Path, rows, closure) -> list[str]:
                     out += [f"{tid}: design: {v} — no such `## ` or `### ` heading in design.md (verbatim names, planning.md)"
                             for v in names if v and v.casefold() not in heads]
     answers = path.with_name("answers.md")
-    approved = answers.is_file() and APPROVED.search(answers.read_text(encoding="utf-8"))
+    said = answers.read_text(encoding="utf-8") if answers.is_file() else ""
+    approved = APPROVED.search(said)
+    # architect acceptance (now=False) before Phase 2 — not the architect's finding: the user approves the schema in
+    # Phase 2; after it (a «DB schema» line, answers, the «Now» line) a run adding the first migration counts
+    asked = now or re.search(rf"^\W*{rx('answers.db-schema')}", said, re.I | re.M) or phase2_passed(path, said)
     # the word in the task text counts unless design.md has no «DB schema» section (omitted when unneeded); test files never
     no_schema = design.is_file() and not any(starts(h.strip(), "design.section.schema") for h in
                                              re.findall(r"^###?\s+(.*)$", design.read_text(encoding="utf-8"), re.M))
     out += [f"{tid}: migration without «{en('answers.db-schema')}: {en('answers.yes')}» in answers.md — the user approves "
             f"the schema before the task starts (skills/jdi, Phase 2)"
-            for tid, pats, _, task, *_, status in rows if not approved and not starts(status.strip().strip("*`"), "plan.status.blocked")
+            for tid, pats, _, task, *_, status in rows if asked and not approved and not starts(status.strip().strip("*`"), "plan.status.blocked")
             and ((MIGRATION.search(task) and not no_schema) or any(MIGRATION.search(x) and not TEST_FILE.search(x) for x in pats))]
     threats = path.with_name("threats.md")
     if threats.is_file():
@@ -653,8 +679,10 @@ SIZE_MARK = re.compile(rf"{HEAD_SEP}{rx('plan.head.size')}[*_]*\s*:\s*[*_`]*([SM
 KINDS = ("plan.kind.feature", "plan.kind.fix", "plan.kind.refactor", "plan.kind.migrate")
 ESTIMATE = re.compile(r"estimate:[^\n]*")
 LOCKS = {"go.mod": ("go.sum",), "composer.json": ("composer.lock",),
-         "package.json": ("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "npm-shrinkwrap.json")}
-ADDS_DEP = re.compile(r"go get|go mod tidy|composer (?:require|update)|npm (?:install|i) |yarn add|pnpm add|\bv\d+\.\d+|"
+         "package.json": ("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "npm-shrinkwrap.json"),
+         "pyproject.toml": ("uv.lock", "poetry.lock")}
+ADDS_DEP = re.compile(r"go get|go mod tidy|composer (?:require|update)|npm (?:install|i) |yarn add|pnpm add|uv (?:add|lock)|"
+                      r"poetry (?:add|lock)|\bv\d+\.\d+|"
                       r"dependenc|зависимост", re.I)  # the row adds or moves a dependency — not a module rename or `go` bump
 
 
@@ -691,7 +719,7 @@ def header_problems(text: str, rows: int, started: bool = False) -> list[str]:
 
 def lock_problems(rows) -> list[str]:
     """A row adding a dependency (ADDS_DEP in its task text) with a stack manifest (`go.mod`, `composer.json`,
-    `package.json`) and without its lock file in the same row (planning.md, «How to cut»: a task adding a dependency lists both)."""
+    `package.json`, `pyproject.toml`) and without its lock file in the same row (planning.md, «How to cut»: a task adding a dependency lists both)."""
     out = []
     for tid, pats, _, task, *_ in rows:
         if not ADDS_DEP.search(task):
@@ -895,7 +923,7 @@ def problems(path: Path, project: Path | None = None, now: bool = True, skip_don
             if hit:
                 out.append(f"{a} and {b}: shared files ({hit[0]} ∩ {hit[1]}) but no dependency between them — "
                            f"they would run at once; separate the files or add a dependency")
-    out += lock_problems(full) + row_problems(path, full, closure)
+    out += lock_problems(full) + row_problems(path, full, closure, now)
     if project is not None:
         out += model_problems(path, project, tasks)
     root = task_root(path, project)
@@ -970,13 +998,13 @@ def heavy_notes(path: Path, project: Path, full) -> list[str]:
 SHOW_MAX = 40  # finding, note and group lines printed; the rest — a count
 
 
-def check(path: Path, project: Path | None = None) -> int:
+def check(path: Path, project: Path | None = None, now: bool = True) -> int:
     text = path.read_text(encoding="utf-8")
     tasks = parse(text)
     if not tasks:
         print(f"{path}: no task table (id, files, depends on)")
         return 2
-    found = problems(path, project)
+    found = problems(path, project, now=now)
     root = task_root(path, project)
     notes = [n for n in ((paths_note(path, root, tasks), contract_note(path, root, tasks)) if root else ()) if n]
     notes += owner_notes(path, root, tasks) if root else []
@@ -998,6 +1026,7 @@ def main():
     c = sub.add_parser("check", help="file overlaps without a dependency, unknown dependencies, cycles, the «Now» line")
     c.add_argument("plan", help="docs/tasks/<key>/plan.md")
     c.add_argument("--project", help="project root: with .jdi/models.json — task size by the model card of the code role")
+    c.add_argument("--draft", action="store_true", help="the architect after writing: no «Now» line required")
     g = sub.add_parser("groups", help="small rows of one package and wave to give one agent: a line per group")
     g.add_argument("plan", help="docs/tasks/<key>/plan.md")
     a = p.parse_args()
@@ -1009,7 +1038,7 @@ def main():
             print(f"… {len(gs) - SHOW_MAX} more groups — give these first, then `plan.py groups` again")
         print(f"groups: {len(gs)}; rows in them: {sum(len(g) for g in gs)}")
         return 0
-    return check(Path(a.plan), Path(a.project).resolve() if a.project else None)
+    return check(Path(a.plan), Path(a.project).resolve() if a.project else None, now=not a.draft)
 
 
 if __name__ == "__main__":

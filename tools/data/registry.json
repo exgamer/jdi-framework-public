@@ -121,7 +121,7 @@
       "owner": [
         "tools/modules/settings.py"
       ],
-      "fields": "stats_dir (personal, not in git)",
+      "fields": "stats_dir (personal, not in git); system {path, component} — the audit workspace of the project",
       "writers": [
         "tools/install/wizard.py"
       ]
@@ -132,6 +132,34 @@
         "tools/systems/systems.py"
       ],
       "fields": "table: ID, System, Direction (out | in | publish | consume | data), Contract, Purpose, Source, Date"
+    },
+    "system/context.json": {
+      "where": "an audit workspace",
+      "owner": [
+        "tools/systems/context.py"
+      ],
+      "fields": "version, system, run, date, about, components {id: role, stack, zone, owner, purpose, repo, ref, commit, calls [{what, base, to}], routes [{route, auth}]} — the audit's snapshot, links [{from, to, kind, what, auth, verdict, reason, finding}], invariants [{id, text, state, broken_in}], pd {id: {category: count}}, externals"
+    },
+    "system/changes": {
+      "where": "an audit workspace — one file per event",
+      "owner": [
+        "tools/systems/context.py"
+      ],
+      "fields": "component, branch, commit, time, kind (hook | task), task, calls, routes, closed [finding keys], merged, dropped [lanes]"
+    },
+    "system-context.log": {
+      "where": ".jdi/tmp/",
+      "owner": [
+        "tools/systems/context.py"
+      ],
+      "fields": "one line: the commit and why the git hook did not update the system context"
+    },
+    "system/findings.json": {
+      "where": "an audit workspace",
+      "owner": [
+        "tools/systems/context.py"
+      ],
+      "fields": "run, date, findings [{key, component, owner, tag, level, bucket, summary, places, invariant}] — open findings, restricted"
     },
     "systems-sources.json": {
       "where": ".jdi/",

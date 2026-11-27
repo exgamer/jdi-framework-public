@@ -22,7 +22,7 @@ Both modes: `{DF}/approaches/process/testing.md` — first; mode `tests` — als
 
 ## Step 1 — Source
 
-`docs/tasks/<key>/requirements.md` (acceptance criteria AC* → cases one to one, negative scenarios S*.a, invariants I* — a case per place each can break, rules R* — except unit level, `testing.md#unit-cases`), `design.md` (API, impact), `threats.md` (column "Test" — negative security cases are mandatory) or the user's task description. No criteria — ask, do not invent.
+`docs/tasks/<key>/requirements.md` (acceptance criteria AC* → cases one to one, negative scenarios S*.a, invariants I* — a case per place each can break, rules R* — except unit level, `testing.md#unit-cases`), `design.md` (API, impact), `threats.md` (column "Test" — negative security cases are mandatory) or the user's task description; «System context» of the brief — by `{DF}/approaches/process/systems.md#context`, «Who uses it». No criteria — ask, do not invent.
 
 ## Step 2 — Test cases (mode `cases`)
 

@@ -1,7 +1,7 @@
 {
   "name": "go",
   "version": "0.1.0",
-  "contract": "0.26",
+  "contract": "0.28",
   "kind": "stack",
   "description": "Go — language without an SDK",
   "requires": [
@@ -14,7 +14,7 @@
   ],
   "tools": [
     {"name": "go", "check": "go version", "version": "go(\\d+\\.\\d+)", "min": "1.21", "required": true, "why": "build and tests (verify.commands); 1.21+ fetches the go.mod toolchain itself", "install": {"macos": "brew install go", "url": "https://go.dev/doc/install"}},
-    {"name": "golangci-lint", "check": "golangci-lint --version", "version": "version v?(\\d+\\.\\d+)", "min": "2.0", "required": true, "why": "framework rules on Go code (tools/lint/lint.py go)", "install": {"macos": "brew install golangci-lint", "linux": "curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b \"$(go env GOPATH)/bin\"", "url": "https://golangci-lint.run/welcome/install/"}},
+    {"name": "golangci-lint", "slots": ["layers.check"], "check": "golangci-lint --version", "version": "version v?(\\d+\\.\\d+)", "min": "2.0", "required": true, "why": "framework rules on Go code (tools/lint/lint.py go)", "install": {"macos": "brew install golangci-lint", "linux": "curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b \"$(go env GOPATH)/bin\"", "url": "https://golangci-lint.run/welcome/install/"}},
     {"name": "gosec", "check": "gosec -version", "required": false, "why": "Go security rules over the whole repository in an audit (slot scanners, tools/scan/scan.py); development — inside golangci-lint", "install": {"macos": "brew install gosec", "linux": "go install github.com/securego/gosec/v2/cmd/gosec@latest", "url": "https://github.com/securego/gosec"}},
     {"name": "docker", "check": "docker --version", "required": false, "why": "test coverage in a container in an audit (slot test.coverage.docker, modules/go/coverage.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}},
     {"name": "govulncheck", "check": "govulncheck -version", "required": false, "why": "known vulnerabilities the code reaches (slot deps.audit, tools/deps/audit.py)", "install": {"macos": "brew install govulncheck", "linux": "go install golang.org/x/vuln/cmd/govulncheck@latest", "url": "https://go.dev/doc/tutorial/govulncheck"}}
@@ -112,6 +112,9 @@
     "verify.skipped": [
       "^\\s*--- SKIP: (\\S+)"
     ],
+    "verify.durations": [
+      "^ok\\s+(?P<pkg>\\S+)\\s+(?P<sec>\\d+(?:\\.\\d+)?)s\\b"
+    ],
     "verify.env": [
       "go"
     ],
@@ -135,6 +138,7 @@
     "lint.engine": {
       "go": "lint/engine.py"
     },
+    "layers.check": ["python3 {DF}/tools/lint/lint.py go <project root> --layers"],
     "module.selfcheck": [
       "cd {DF}/modules/go/examples/tariff && go build ./... && go vet ./... && go test ./... && test -z \"$(gofmt -l .)\"",
       "python3 {DF}/tools/lint/lint.py go {DF}/modules/go/examples/tariff",

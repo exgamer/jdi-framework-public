@@ -1,0 +1,65 @@
+{
+ "about": "External scanners of Python code, run by `tools/scan/scan.py` in an audit on the whole repository; development runs the same checks as ruff rules `S…` inside `tools/lint/lint.py python` (`lint/engine.py`, `lint/RULES.md`), so the slot `lint` does not run this file. bandit — at a pinned version through `uv tool run` (uvx): the first run downloads it from PyPI, so the scanner needs the network permission. Tests, environments and builds — not scanned (`-x`). The rule → tag map follows the ruff rows of `lint/RULES.md` (bandit `B…` = ruff `S…`); hardcoded passwords (B105–B107), `random` (B311) and other rules — candidates. Install — `tools` of `module.json`.",
+ "scanners": [
+  {
+   "name": "bandit",
+   "tool": "uv",
+   "files": [
+    "*/*.py"
+   ],
+   "network": true,
+   "downloads": "bandit 1.9.4 from PyPI through uvx (once, then the uv cache)",
+   "no_network": "bandit is fetched from PyPI by uvx — no network permission",
+   "cmd": [
+    "uv",
+    "tool",
+    "run",
+    "bandit@1.9.4",
+    "-f",
+    "json",
+    "-q",
+    "-r",
+    "-x",
+    "*/tests/*,*/test_*.py,*/conftest.py,*/.venv/*,*/venv/*,*/.tox/*,*/build/*,*/dist/*,*/node_modules/*,*/site-packages/*",
+    "."
+   ],
+   "cmd_base": [
+    "uv",
+    "tool",
+    "run",
+    "bandit@1.9.4",
+    "-f",
+    "json",
+    "-q",
+    "{files}"
+   ],
+   "ok": [
+    0,
+    1
+   ],
+   "format": "bandit",
+   "keys": [
+    "results"
+   ],
+   "timeout": 900,
+   "tags": {
+    "B301": "insecure-deserialization",
+    "B302": "insecure-deserialization",
+    "B506": "insecure-deserialization",
+    "B307": "python-dynamic-code",
+    "B102": "python-dynamic-code",
+    "B602": "command-injection",
+    "B605": "command-injection",
+    "B608": "sql-injection",
+    "B324": "weak-crypto",
+    "B501": "tls-client-insecure",
+    "B323": "tls-client-insecure",
+    "B306": "insecure-temp-file",
+    "B101": "assert-as-check",
+    "B113": "external-call-without-timeout",
+    "B202": "path-traversal",
+    "B701": "xss"
+   }
+  }
+ ]
+}

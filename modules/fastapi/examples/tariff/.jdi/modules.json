@@ -1,0 +1,16 @@
+{
+  "modules": [
+    {
+      "name": "claude-code",
+      "source": "{DF}/modules/claude-code"
+    },
+    {
+      "name": "fastapi",
+      "source": "{DF}/modules/fastapi"
+    },
+    {
+      "name": "idea",
+      "source": "{DF}/modules/idea"
+    }
+  ]
+}

@@ -14,7 +14,7 @@ Examples: `internal/workflows/billing/tariff/` (reference example `modules/gosdk
 - **Own dependency interfaces — as for a domain service**, in group files (`../conventions.md` item 12): `tx_manager.go` — transactions, `repository.go` — external system port as a data source, `system.go` — system deps and send port (SMS, events) — by the criterion of item 12. Conditions (do not duplicate the domain, move on the second consumer, port types, call outside the transaction, `workflow-duplicates-domain-port`) — `../../backend/architecture/layers.md`, «Dependencies»; in Go: move into the domain's `repository.go` or `system.go` per item 12, types — from the domain or `internal/common`, not from `infrastructure/` and not from the workflow's `dto.go`
 - Knows nothing of HTTP, entrypoint and infrastructure: an external system — only via a port interface, implementation — adapter in Infrastructure (`../../backend/architecture/integrations.md`)
 - One workflow — one use case; do not combine operations
-- Entry method — `Exec`
+- Entry method — `Exec`, the only exported method; a second operation — a separate workflow (`structure.md`, «Workflow Layer»)
 - Infrastructure — only via interfaces (repositories, external system ports, transactions), not concrete implementations (`*tariffpostgres.Repository`, `*pricelimits.Repository`). Domain services and Commands — concrete types (`*tariff.Service`), no own interface for them: the workflow test builds them over repository fakes (`../../software/architecture/contracts.md`, «Mocks in tests»)
 - Business errors via `AppException` (`exceptions.md`)
 - Test next to the file: `{specific_action}_workflow_test.go`

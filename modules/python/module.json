@@ -1,0 +1,116 @@
+{
+  "name": "python",
+  "version": "0.1.0",
+  "contract": "0.28",
+  "kind": "stack",
+  "description": "Python — language without a framework",
+  "requires": [
+    "backend"
+  ],
+  "detect": [
+    {
+      "file": "pyproject.toml"
+    },
+    {
+      "file": "uv.lock"
+    },
+    {
+      "file": "requirements.txt"
+    }
+  ],
+  "tools": [
+    {"name": "uv", "slots": ["layers.check"], "check": "uv --version", "version": "uv (\\d+\\.\\d+)", "min": "0.9", "required": true, "why": "the project environment, tests (verify.commands — uv run), framework rules on Python code at pinned versions (tools/lint/lint.py python: ruff via uvx, mypy in the project environment), bandit in an audit (slot scanners)", "install": {"macos": "brew install uv", "linux": "curl -LsSf https://astral.sh/uv/install.sh | sh", "url": "https://docs.astral.sh/uv/getting-started/installation/"}},
+    {"name": "docker", "check": "docker --version", "required": false, "why": "test coverage in a container in an audit (slot test.coverage.docker, modules/python/coverage.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}}
+  ],
+  "slots": {
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "structure.tests": "structure.md#tests",
+    "conventions": "conventions.md",
+    "style": "style.md",
+    "security": "security.md",
+    "review.tags": "review-tags.md",
+    "review.checks": "review-checks.md",
+    "guard": "guard.json",
+    "deps.eol": "eol.json",
+    "deps.licenses": [
+      "uv: */uv.lock",
+      "poetry: */poetry.lock",
+      "requirements: */requirements*.txt"
+    ],
+    "deps.outdated": [
+      "python3 {DF}/tools/deps/outdated.py probe pip-json -- uv pip list --outdated --format json --python .venv  # the project's .venv (uv sync); only the direct dependencies of pyproject.toml kept"
+    ],
+    "deps.audit": [
+      "python3 {DF}/tools/deps/audit.py probe pip-audit -- sh -c 't=$(mktemp) && uv export --format requirements-txt --frozen --no-emit-project --quiet -o \"$t\" && uvx pip-audit@2.10.1 -r \"$t\" --no-deps --disable-pip --progress-spinner off -f json; s=$?; rm -f \"$t\"; exit $s'  # uv.lock's packages; pip-audit pinned, run by uvx"
+    ],
+    "scanners": "scanners.json",
+    "format": {
+      "*.py": "python3 {DF}/modules/python/lint/engine.py format <files>"
+    },
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py python <project root> --base <base>"
+    ],
+    "lint.engine": {
+      "python": "lint/engine.py"
+    },
+    "verify.commands": [
+      "uv run --frozen pytest -p no:cacheprovider -ra -m 'not integration' --durations=20  # unit tests; integration tests — slot verify.integration (marker integration, structure.md#tests)"
+    ],
+    "verify.integration": [
+      "uv run --frozen pytest -p no:cacheprovider -ra -m integration --durations=20  # DB — TEST_DATABASE_URL; without it the tests skip with a reason (structure.md#tests)"
+    ],
+    "verify.integration-env": [
+      "TEST_DATABASE_URL"
+    ],
+    "verify.integration-files": [
+      "\\bpytest\\.mark\\.integration\\b"
+    ],
+    "module.selfcheck": [
+      "python3 {DF}/maintain/tools/check/lint-proof/python.py  # no reference example yet — the proof builds a minimal uv project"
+    ],
+    "verify.affected": [
+      "python3 {DF}/modules/python/affected.py <project root>"
+    ],
+    "verify.failures": [
+      "^FAILED (\\S+?)(?: - |$)",
+      "^ERROR (\\S+?)(?: - |$)",
+      "^(\\S+?\\.py):\\d+: (.+)$"
+    ],
+    "verify.test": [
+      "uv run --frozen pytest -p no:cacheprovider -ra '<test file>' -k '<test>'  # the bug test's file only; integration tests too"
+    ],
+    "verify.skipped": [
+      "^SKIPPED \\[\\d+\\] (\\S+?:\\d+): "
+    ],
+    "verify.durations": [
+      "^(?P<sec>\\d+(?:\\.\\d+)?)s (?:call|setup|teardown)\\s+(?P<pkg>[^:\\s]+)::"
+    ],
+    "verify.env": [
+      "uv"
+    ],
+    "test.coverage.docker": [
+      "python3 {DF}/modules/python/coverage.py .  # dependencies without the repository's code (uv sync --no-install-project), then the project and the tests offline without network, pytest-cov, python:<.python-version> image"
+    ],
+    "test.coverage": [
+      "d=$(mktemp -d) && COVERAGE_FILE=\"$d/cov\" UV_PROJECT_ENVIRONMENT=\"$d/venv\" uv run --frozen --with pytest-cov pytest -q -p no:cacheprovider -m 'not integration' --cov --cov-report=\"json:$d/cov.json\" >/dev/null && python3 -c 'import json,sys; print(\"total: %.1f%%\" % json.load(open(sys.argv[1]))[\"totals\"][\"percent_covered\"])' \"$d/cov.json\"; s=$?; rm -rf \"$d\"; exit $s  # the last line: «total: NN.N%»; the environment and the data — in a temp folder"
+    ]
+  },
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "style.md",
+      "structure.md",
+      "security.md",
+      "review-checks.md"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "review-checks.md",
+      "security.md"
+    ]
+  }
+}

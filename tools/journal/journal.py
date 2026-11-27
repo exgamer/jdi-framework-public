@@ -254,7 +254,7 @@ def check_rows_by_journal(task_dir: Path) -> list[list[dict]]:
     return [jsonl(p) for p in check_journals(task_dir)]
 
 
-NOT_RUNS = ("baseline", "attempt", "next")  # attempts, escalations — models.py; not a check run
+NOT_RUNS = ("baseline", "attempt", "next", "time-base")  # attempts, escalations — models.py; not a check run
 
 
 def red_base(task_dir: Path) -> str:

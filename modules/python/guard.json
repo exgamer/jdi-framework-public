@@ -1,0 +1,12 @@
+{
+  "about": "Python stack stops (core/contract.md, «Stops before action»).",
+  "rules": [
+    {
+      "id": "python-dependency-source",
+      "tool": "Edit",
+      "path": "(?-i:^\\.?venv/)|/site-packages/",
+      "decision": "deny",
+      "reason": "Dependency code (the project environment `.venv/`, any `site-packages/`) is not edited: the package has its own owner and versions (core/principles.md, «Where»). What you need goes into the project; shared fixes — into the task result as a proposal to the package owner."
+    }
+  ]
+}

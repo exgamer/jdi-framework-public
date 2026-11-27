@@ -8,17 +8,19 @@ import re
 
 # a protecting middleware: authentication, a token, a key, a signature, a required user or client credentials
 PROTECT = re.compile(r"auth|jwt|token|bearer|apikey|signature|signed|hmac|basic|sanctum|passport|guard|protect|verify|"
-                     r"session|login|oauth|oidc|keycloak|requireuser|credential|clientcert|mtls")
+                     r"session|login|oauth|oidc|keycloak|requireuser|currentuser|currentadmin|principal|requireadmin|requirepermission|"
+                     r"credential|clientcert|mtls|^requires?$")  # `require(Permission.X)`, Starlette `requires(...)`
 # names with a protecting word that do not protect (checked first)
 NOT_PROTECT = re.compile(r"csrf|startsession|^authsession$|authenticatesession|throttl|ratelimit|limiter|sharederrors|"
-                         r"errorsfromsession|redirectifauthenticated|^guest$|sessionlog(?!in)|logsession")
+                         r"errorsfromsession|redirectifauthenticated|^guest$|sessionlog(?!in)|logsession|"
+                         r"^get(async|db)?session$|^getdb$|sessionmaker|unitofwork|^getuow$")  # a DB session dependency (FastAPI)
 # known not to protect: rate limits, CORS, CSRF, bindings, body format, logging, tracing, recovery, headers, caching
 PLAIN = re.compile(r"cors|bindings|json|"
-                   r"^log(?!in)|logger|logging|logrequest|requestlog|httplog|recover|panic|requestid|requestinfo|gzip|compress|"
+                   r"^log(?!in)|logger|logging|logrequest|requestlog|httplog|recover|panic|requestid|requestinfo|requestcontext|gzip|compress|"
                    r"timeout|metric|trace|tracing|otel|sentry|debug|etag|cache|secureheaders|responseheaders|securityheaders|"
                    r"cookie|trimstrings|convertemptystring|maintenance|trustprox|trusthost|validatepostsize|apiresponse|"
                    r"formattedresponse|responseformat|^api$|^web$|realip|stripslash|cleanpath|heartbeat|nocache|locale|"
-                   r"contenttype|requirejson|jsonbody|bodylimit|bodysize|methodoverride|static")
+                   r"contenttype|requirejson|jsonbody|bodylimit|bodysize|methodoverride|static|readiness|liveness")
 # a header or query parameter carrying credentials; an env variable holding them
 CRED_NAME = re.compile(r"authorization|apikey|accesskey|token|secret|signature|xauth|bearer|password|credential|cookie")
 CRED_ENV = re.compile(r"TOKEN|KEY|SECRET|PASS|AUTH|CRED|SIGN")

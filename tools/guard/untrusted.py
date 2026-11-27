@@ -3,7 +3,8 @@
 `.jdi/settings.json` `untrusted_code` (`tools/modules/settings.py`) — paths from the folder that holds that `.jdi/` (a
 module that brings in foreign code writes it, e.g. a system audit's clones; the user's «yes» to run one here takes it off
 the list). The framework's host runners (`tools/lint/lint.py`, `tools/selfcheck/selfcheck.py`)
-refuse a target inside one; a container run is the caller's own. Every `.jdi/settings.json`
+refuse a target inside one (`lint.py --layers` — static, runs none of its code: allowed, the engine is told); a
+container run is the caller's own. Every `.jdi/settings.json`
 above the target counts: a clone's own file does not lift the list of the folder holding it.
 """
 

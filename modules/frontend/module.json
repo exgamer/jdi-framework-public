@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "version": "0.3.0",
-  "contract": "0.26",
+  "contract": "0.28",
   "kind": "direction",
   "title": "Frontend development",
   "description": "Frontend direction: web client — layers, data and state, forms, lists, routing, design system, accessibility, locales, performance, real time, tests, client-side security",
@@ -80,12 +80,17 @@
     "verify.failures": [
       "^\\s*[×✕]\\s+(.+?)(?:\\s+\\(?\\d+(?:\\.\\d+)?\\s?ms\\)?)?$"
     ],
+    "verify.durations": [
+      "^\\s*[✓√]\\s+(?P<pkg>\\S+)\\s+\\(\\d+ tests?[^)]*\\)\\s+(?P<ms>\\d+(?:\\.\\d+)?)\\s?ms\\b",
+      "^\\s*PASS\\s+(?P<pkg>\\S+)\\s+\\((?P<sec>\\d+(?:\\.\\d+)?) s\\)"
+    ],
     "lint": [
       "python3 {DF}/tools/lint/greps.py <project root> frontend --base <base>",
       "python3 {DF}/modules/frontend/lint/layers.py <project root> --base <base>",
       "python3 {DF}/modules/frontend/lint/locales.py <project root> --base <base>",
       "python3 {DF}/modules/frontend/lint/ts_silence.py <project root> --base <base>"
-    ]
+    ],
+    "layers.check": ["python3 {DF}/modules/frontend/lint/layers.py <project root> --static"]
   },
   "overrides": {},
   "ab": {

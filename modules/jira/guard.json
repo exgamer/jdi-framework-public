@@ -11,9 +11,9 @@
     {
       "id": "jira-publish",
       "tool": "Bash",
-      "command": "\\bpublish\\.py[ \\t]+(?:create|update|link)\\b(?=[^\\n]*[ \\t]--apply\\b)",
+      "command": "\\bpublish\\.py[ \\t]+(?:create|update|link|result)\\b(?=[^\\n]*[ \\t]--apply\\b)",
       "decision": "ask",
-      "reason": "`publish.py … --apply` creates or changes Jira issues: visible to the team, notifies people — only on the user's «yes» after the plan (modules/jira/publish.md)."
+      "reason": "`publish.py … --apply` creates or changes Jira issues or comments on one: visible to the team, notifies people — only on the user's «yes» after the plan (modules/jira/publish.md)."
     }
   ]
 }

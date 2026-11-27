@@ -270,5 +270,56 @@
       "*_test.go"
     ],
     "regex": "^func \\([^)]*\\) (?:Change|Set|Update)Status\\("
+  },
+  {
+    "id": "migration-name",
+    "tag": "file-wrong-location",
+    "diff_only": true,
+    "message": "a migration file name not in the form `{YYYYMMDDHHMMSS}_{what_it_does}.up.sql` / `.down.sql` (lower case, `_`) (go structure.md, «What each layer holds»)",
+    "include": [
+      "internal/migrations/sql/*.sql"
+    ],
+    "exclude": [],
+    "name": "^\\d{14}_[a-z0-9_]+\\.(?:up|down)\\.sql$"
+  },
+  {
+    "id": "migration-no-down",
+    "tag": "file-wrong-location",
+    "diff_only": true,
+    "message": "a migration without its `.down.sql` pair (go structure.md, «What each layer holds»)",
+    "include": [
+      "internal/migrations/sql/*.up.sql"
+    ],
+    "exclude": [],
+    "sibling": [
+      "\\.up\\.sql$",
+      ".down.sql"
+    ]
+  },
+  {
+    "id": "fk-implicit",
+    "tag": "foreign-key-implicit",
+    "diff_only": true,
+    "message": "a foreign key without explicit `ON UPDATE` and `ON DELETE` (default `RESTRICT`) (backend patterns/migrations.md)",
+    "include": [
+      "internal/migrations/*.up.sql"
+    ],
+    "exclude": [],
+    "regex": "(?i)\\bREFERENCES\\s+(?>[\\w.\"]+\\s*(?:\\([^)]*\\))?)(?:(?!(?:\\s*(?:MATCH\\s+\\w+|ON\\s+(?:UPDATE|DELETE)\\s+(?:NO\\s+ACTION|SET\\s+NULL|SET\\s+DEFAULT|\\w+)|NOT\\s+DEFERRABLE|DEFERRABLE|INITIALLY\\s+\\w+))*\\s*ON\\s+DELETE\\b)|(?!(?:\\s*(?:MATCH\\s+\\w+|ON\\s+(?:UPDATE|DELETE)\\s+(?:NO\\s+ACTION|SET\\s+NULL|SET\\s+DEFAULT|\\w+)|NOT\\s+DEFERRABLE|DEFERRABLE|INITIALLY\\s+\\w+))*\\s*ON\\s+UPDATE\\b))",
+    "skip": "^\\s*--"
+  },
+  {
+    "id": "integration-map",
+    "tag": "integration-without-dto",
+    "message": "an external API body or response as `map[string]any` — an integration DTO and a mapper (software architecture/contracts.md, «External integrations»)",
+    "include": [
+      "internal/infrastructure/http/*.go"
+    ],
+    "exclude": [
+      "*_test.go"
+    ],
+    "regex": "\\bmap\\[string\\](?:any|interface\\{\\})",
+    "code": "go",
+    "unless": "\\A(?![\\s\\S]*(?:\\bjson\\.Unmarshal\\(|\\.Decode\\())"
   }
 ]

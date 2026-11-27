@@ -22,7 +22,8 @@ the core, a direction, a stack — and this file links to it; a check written on
 - **Manifest** `system.yaml` — the user gives only the repositories (a link or a path, a branch); the rest is detected and
   shown to confirm: stack — the repository's modules, role — the stack chain's direction, trust zone — by role, what stands in front (`front`: ingress,
   gateway, WAF, mesh, NetworkPolicy, rate limit, TLS) — by the deploy files, else a question (`approaches/process/security.md#front`), links —
-  the system map, tracker — the workspace modules. Format, keys and defaults — `modules/audit/manifest.py`, an example — `modules/audit/README.md`; a reference system with seeded defects — `modules/audit/examples/system/README.md`.
+  the system map, tracker — the workspace modules; the project's decisions (`decisions`) — asked with the repositories
+  (`#decisions`). Format, keys and defaults — `modules/audit/manifest.py`, an example — `modules/audit/README.md`; a reference system with seeded defects — `modules/audit/examples/system/README.md`.
 - First run — `manifest.py init` (a wizard of questions); an edit — one command (`add-repo`, `edit`, `confirm`); `check`
   before each run.
 - A local path is read as it is locally: for what runs in production — the link (`core/principles.md#checked-state`). The user's local copy of a linked repository — `local` of the repository (`manifest.py init --local-dir`, the wizard asks): `pin` clones from the server with `--reference` to it — fast, the state stays the server's.
@@ -34,9 +35,10 @@ the core, a direction, a stack — and this file links to it; a check written on
 |---|---|---|---|
 | 0 | Manifest | `manifest.py init`, `check` | `system.yaml` |
 | 1 | Checked state | `audit.py pin` | clones at `ref`, `state.json` — the commit of each repository |
-| 1a | Scanners' programs — the first question | `audit.py pin` (`tools`), coordinator | `scan/tools.json`: the missing programs with install commands; the user installs, declines (`tools --declined`), allows the downloads and, for a scanner that runs the code (Larastan), running each repository's code (`scan --run`) |
-| 2 | Scanners | `audit.py scan` | `scan/findings.jsonl`, `scan/hints.jsonl`, `scan/cross-hints.jsonl`, `scan/not-run.txt` |
+| 1a | Scanners' programs — the first question | `audit.py pin` (`tools`), coordinator | `scan/tools.json`: the missing programs with install commands; the user installs, declines (`tools --declined`), allows the downloads (also the layer checks' tools: import-linter, the PHP tools image; their programs — `tools` entries marked `slots: ["layers.check"]`) and, for a scanner that runs the code (Larastan), running each repository's code (`scan --run`) |
+| 2 | Scanners | `audit.py scan` | `scan/findings.jsonl`, `scan/hints.jsonl`, `scan/cross-hints.jsonl`, `scan/not-run.txt`, `scan/layers.json` |
 | 3 | System map and C4 | `audit.py map` | `map/system.json`, `map/findings.jsonl`, `map/pd.json`, `c4/` (C1, C2, C3 per repository, deployment) |
+| 3a | Project decisions | `audit.py pin` (copy, parse; none listed — the phase skipped), coordinator | `decisions/decisions.json`, `decisions.md` |
 | 4 | One list of questions | coordinator | `answers.md`, confirmed `system.yaml`, `map` again |
 | 5 | System threat model | coordinator, from the map | `threats.md` |
 | 6 | Components | agents | `<id>/security.md`, `<id>/review.md`, `<id>/design.md`, `design/<id>/` (screenshots) |
@@ -69,15 +71,38 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   vulnerability database, semgrep's rules) and the dependency installs of composer-unused and knip — only on the
   phase 1a permission, without it trivy runs on a cached
   database or not at all, semgrep, composer-unused and knip — not at all.
+- <a id="layers-check"></a>**Layers by program** — `audit.py scan` runs, per component, the slot `layers.check` of its
+  modules: the same layer rules the stack's development run builds (`tools/lint/lint.py <stack> --layers`, a direction's
+  own checker), static and read-only on the clone, so they run without the «yes» to run code; the stack is not named in
+  the audit — a new stack plugs in by filling the slot (`core/modules.md`). Without the phase 1a download permission —
+  `--no-install`: a tool not on the machine — not run. Findings — with their catalog tags (`layer-dependency-forbidden`,
+  `domain-cross-domain-access`…), source `scanner:layers`; each result → `scan/layers.json`. The report names the
+  component's layers level: «by program (<tool>)» with the findings, or «by eye» with the reason (layout not recognized,
+  a tool missing or not downloaded, no slot for the stack); a check not run — also «Not checked».
 - **Links — by the system map** — edges, authorization of edges, shared credentials and what to check by reading
   (`auth_check`, `unresolved`) come from `tools/map/system.py`; an agent checks what the map could not determine. A
   component without a stack module — mapped by its direction's part when the direction has slot `map.build` (a web
   client's calls — the frontend direction); an address variable not matched by name — `links` confirmed in phase 4.
 - **C4 is mandatory** — C1 and C2 of the system and C3 of each mapped repository, generated (`tools/c4/c4.py`), with the
-  checked commits; a repository without a map — named under the diagram. Deployment — from docker-compose, Kubernetes
+  checked commits; a repository without a map — «C3 not built — no stack map» in its architecture section. Deployment — from docker-compose, Kubernetes
   and Helm of any repository (none — «not drawn»); scenarios — from phase 7, a step without an edge of the map marked.
+- <a id="decisions"></a>**Project decisions** — the ADR and architecture documents the manifest lists (`decisions`: of a
+  repository — paths in it; system-wide — local folders). Read-only. `audit.py pin` reads a repository's paths in its
+  clone and copies a system-wide folder's documents into `decisions/` of the run. Agents read only these copies and
+  clones. No other path outside the workspace opens. The records are parsed by script (`modules/audit/decisions.py`:
+  Nygard, MADR): id, title, status, date, the decision. A record not parsed — the coordinator reads it.
+  - Phase 3a — the coordinator checks each accepted decision against the map, C4 and the manifest. Facts: the stack of
+    each component (the script's stack candidates), the deployment unit, integration paths. Result — `decisions.md`
+    (format — `/jdi-audit`, Phase 3a). The phase mark — `decisions`.
+  - Phase 6 — a component's agent checks what needs the code: a DB schema per module, id types.
+  - A mismatch — a finding with the column «ADR». `decision-violated` — one part departs, the decision holds
+    elsewhere. `decision-outdated` — the whole scope departs the same way, and the code is newer than the decision. It
+    is a question in the Phase 4 list; the team's answer sets the tag.
+  - The decisions are context of the system threat model and of C2: a named gateway is a boundary an edge crosses.
+  - None listed — the report says «decisions: not listed». It is not a failure.
 - **System threat model** — per edge of C2: the trust boundary it crosses and what proves each side — the link question
-  of `security.md` ("`design` mode — threat model"); zones — from the manifest.
+  of `security.md` ("`design` mode — threat model"); zones — from the manifest; the project's decisions — context
+  (`#decisions`).
 - **Component security** — the method of `approaches/process/security-audit.md` (B–D) on the component's clone, not a copy of it: the
   perimeter — the clone, scanners — done (phase 2), the report — `<id>/security.md` of the run instead of
   `review_result/`.
@@ -90,7 +115,7 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   checklist and tags into the same `review.md`.
 - **Agent rules** — `brief.md` of the run, for every agent of phases 6–7: the findings table (a section per level,
   the header with «Fix»), the report's language — one sentence per cell, code and paths only in File and Line;
-  reading — only the workspace (the clones, `{DF}`), not another project of the machine; env files with values — closed
+  reading — only the workspace (the clones, `{DF}`, the run's `decisions/` copy), not another project of the machine; env files with values — closed
   by the secret read deny: templates and the masked scanner findings, a test env file — «not checked».
 - **Between services** — the direction checklist (slot `checklist`, `#between-services`, `#between-services-state`) on each edge and the tags of the
   security catalog (`approaches/process/security.md#catalog`); business invariants of the manifest — where each can break
@@ -183,10 +208,15 @@ stand by «yes» (`core/principles.md#env-runs`). In the result — hot spots by
     risks (whose, the task, the reason);
   - the appendices: the conclusions by direction (each direction's row and text), UX/UI (the «UX», «Scenarios»,
     «Opinion», «Research plan» of `design.md`, screenshots), tests (the tests fact, coverage), personal data (the map);
-    architecture — C4 and every link between services; the tasks «Срочно» and «В бэклог» (the rest — `tasks.csv`); the last —
+    architecture — C4, the project's decisions, every link between services, then each component's architecture
+    (slot `audit.assessment`, `#component-architecture`: its C3, the layers' check level, its decision mismatches); the tasks «Срочно» and «В бэклог» (the rest — `tasks.csv`); the last —
     evidence and the run: findings by level, scores and the penalties by component and axis, checked commits, the
     delta, the scanners' output, everything not checked, the file of every finding (`findings.jsonl`: id, commit,
     file:line, source, confirmation), the precision of the previous run, the actual cost (`usage.md`).
+- **System context** — `system/` of the workspace (`audit.py context`, also a finished report): components, links,
+  invariants, open findings for `/jdi` tasks in the components' projects (`approaches/process/systems.md#context`); the
+  last run replaces it and folds the projects' events its commits contain. A light run «context only» refreshes the
+  links and invariants without a review (`modules/audit/skills/jdi-audit/SKILL.md#context-only`).
 - **Clones** — deleted after the run (`audit.py clean`); `--keep` — on the user's word.
 - **`result.md`** — the checked commits, the scores, findings by level and component, the delta, C4 files, the
-  invariants table, «Not checked» (`core/principles.md#not-checked`), the report path.
+  decisions checked and broken, the invariants table, «Not checked» (`core/principles.md#not-checked`), the report path.

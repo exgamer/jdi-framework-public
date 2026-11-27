@@ -446,3 +446,40 @@ func TestIsAuthMw(t *testing.T) {
 		}
 	}
 }
+
+func TestSwaggerBodyCodes(t *testing.T) {
+	const dir = "internal/entrypoints/admin/http/billing/zz/"
+	const routes = "package zz\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc SetRoutes(router *gin.Engine, h *Handler, adminAuth gin.HandlerFunc) {\n\tg := router.Group(\"/api/admin\")\n\tg.Use(adminAuth)\n\tg.POST(\"/zz\", adminmiddleware.RequireJSONBodyMiddleware(), h.Create())\n\tg.GET(\"/zz\", h.Index())\n}\n"
+	const groupRoutes = "package zz\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc SetRoutes(router *gin.Engine, h *Handler) {\n\tg := router.Group(\"/api/admin\")\n\tg.Use(RequireJSONBodyMiddleware())\n\tg.POST(\"/zz\", h.Create())\n}\n"
+	const head = "package zz\n\nimport (\n\t\"github.com/exgamer/gosdk-http-core/pkg/validators\"\n\t\"github.com/gin-gonic/gin\"\n)\n\ntype Handler struct{ svc *int }\n\n"
+	create := func(failures string, validate string) string {
+		return head + "// @Summary x\n" + failures + "// @Router /api/admin/zz [post]\nfunc (h *Handler) Create() gin.HandlerFunc {\n\treturn func(c *gin.Context) {\n\t\t" + validate + "\n\t}\n}\n"
+	}
+	const all = "// @Failure 413 {object} x\n// @Failure 415 {object} x\n// @Failure 422 {object} x\n"
+	const req = "var r struct{}\n\t\t_ = validators.ValidateRequestBody(c, &r)"
+	const index = "\n// @Router /api/admin/zz [get]\nfunc (h *Handler) Index() gin.HandlerFunc {\n\treturn func(c *gin.Context) { _ = h.svc }\n}\n"
+	const parse = "\n// parseID ID из пути\nfunc parseID(c *gin.Context) (int, error) { return validators.GetIntQueryParam(c, \"id\") }\n"
+	for _, c := range []struct {
+		name   string
+		routes string
+		code   string
+		want   int
+	}{
+		{"разрешено: маршрут с телом и все коды", routes, create(all, req) + index, 0},
+		{"маршрут с телом без 415 и 413", routes, create("// @Failure 422 {object} x\n", req), 2},
+		{"body middleware в Use группы — без 415 и 413", groupRoutes, create("// @Failure 422 {object} x\n", req), 2},
+		{"валидация тела без 422", routes, create("// @Failure 413 {object} x\n// @Failure 415 {object} x\n", req), 1},
+		{"id пути через функцию пакета без 422", "", create("", "_, _ = parseID(c)") + parse, 1},
+		{"разрешено: GET без тела и без валидации", routes, create(all, req) + index, 0},
+		{"разрешено: вызов сервиса с именем валидирующей функции — не валидация", "", create("", "_ = h.svc") + "\n// @Router /x [get]\nfunc (h *Handler) View() gin.HandlerFunc {\n\treturn func(c *gin.Context) { h.svc2.Create() }\n}\n", 0},
+	} {
+		files := map[string]string{dir + "handler.go": c.code}
+		if c.routes != "" {
+			files[dir+"routes.go"] = c.routes
+		}
+		msgs := checkSDKProject(t, files, dir+"handler.go")
+		if countTag(msgs, "swagger-status-mismatch") != c.want {
+			t.Errorf("%s: ждали swagger-status-mismatch=%d, получили %v", c.name, c.want, msgs)
+		}
+	}
+}

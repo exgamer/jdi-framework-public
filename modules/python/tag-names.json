@@ -1,0 +1,21 @@
+{
+  "about": "Report names of this module's own tags (`tools/findings/tag-names.json`, «about»): 2–5 words, what is wrong.",
+  "ru": {
+    "mypy-errors": "Ошибки проверки типов mypy",
+    "any-type-leak": "Тип Any в интерфейсе",
+    "python-exception-generic": "Общее исключение вместо своего",
+    "exception-chain-lost": "Потеряна причина исключения",
+    "blocking-call-in-async": "Блокирующий вызов в async",
+    "async-task-unmanaged": "Задачи asyncio без контроля",
+    "python-enum-form": "Значения домена не через enum",
+    "mutable-default-argument": "Изменяемое значение по умолчанию",
+    "assert-as-check": "assert вместо проверки",
+    "naive-datetime": "Дата без часового пояса",
+    "python-dynamic-code": "eval или exec над данными",
+    "insecure-temp-file": "Небезопасный временный файл",
+    "python-format": "Файл не в форме ruff format",
+    "python-naming": "Имя не по PEP 8",
+    "python-legacy-syntax": "Устаревший синтаксис Python",
+    "integration-test-unmarked": "Интеграционный тест без маркера"
+  }
+}

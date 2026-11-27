@@ -369,6 +369,7 @@ func checkFile(fset *token.FileSet, root, rel string) []finding {
 		if strings.HasPrefix(rel, "internal/workflows/") {
 			out = append(out, workflowSingleDomain(fset, file, pos, root, rel)...)
 		}
+		out = append(out, crossContextImports(file, pos, modulePath(root), rel)...)
 	}
 	skip := map[*ast.BasicLit]bool{}
 	for _, imp := range file.Imports {
@@ -1240,6 +1241,30 @@ func embeddedFixtureIDs(dir string, patterns []string, out map[string]bool) {
 
 func artifactRefMsg(ref string) string {
 	return fmt.Sprintf("task artifact reference %q: docs/tasks/ is not in the repository — write what and why, without an item ID (task-artifact-ref-in-code)", ref)
+}
+
+const crossContextMsg = "entry point of context %s imports context %s — contexts share code only through workflows, domains or internal/common (layer-dependency-forbidden)"
+
+// crossContextImports — импорт `internal/entrypoints/{B}/…` из файла `internal/entrypoints/{A}/…` (backend
+// architecture/layers.md, «Context A → Context B»); depguard так не выразить без списка контекстов.
+func crossContextImports(file *ast.File, pos func(token.Pos) token.Position, module, rel string) []finding {
+	parts := strings.SplitN(rel, "/", 4)
+	if module == "" || len(parts) < 4 || parts[0] != "internal" || parts[1] != "entrypoints" {
+		return nil
+	}
+	prefix := module + "/internal/entrypoints/"
+	var out []finding
+	for _, imp := range file.Imports {
+		path, _ := strconv.Unquote(imp.Path.Value)
+		if !strings.HasPrefix(path, prefix) {
+			continue
+		}
+		if other := strings.SplitN(strings.TrimPrefix(path, prefix), "/", 2)[0]; other != parts[2] {
+			out = append(out, finding{pos(imp.Pos()), fmt.Sprintf(crossContextMsg, parts[2], other)})
+		}
+	}
+
+	return out
 }
 
 // isTestCode: тесты и тестовая обвязка (tests/, internal/testsupport/) — в них фиктивные токены и сверка текста ошибки.

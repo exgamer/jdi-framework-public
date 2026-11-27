@@ -1,7 +1,7 @@
 // Rules of module gosdk-github for gocheck (-sdk gosdk-github): file names and paths, constants in a service file, validate tags
 // and request bounds, paginator SetTimeout, manual correlation id, DI container, HTTP response status, transaction closures and write order, abort without an error response,
 // error reporting, query timeout and whole query, column maps, scope slices, SDK bypass (HTTP, server, RabbitMQ), route group chains
-// (response middleware, auth). The file is part of the module profile (lint/profile.py, GOCHECK): the go module
+// (response middleware, auth), Swagger 413/415/422 of a body route and validation. The file is part of the module profile (lint/profile.py, GOCHECK): the go module
 // engine (modules/go/lint/engine.py) builds it together with its gocheck into one package; rules register in init().
 package main
 
@@ -430,6 +430,7 @@ func gosdkFile(file *ast.File, rel string, pos func(token.Pos) token.Position) (
 		decls = append(decls, scopeSlice(file, rel, pos)...)
 		decls = append(decls, sdkBypass(file, rel, pos)...)
 		decls = append(decls, routeChains(file, rel, pos)...)
+		decls = append(decls, swaggerBodyCodes(file, rel, pos)...)
 	}
 	if isModuleConstFile(rel) {
 		for _, decl := range file.Decls {
@@ -1446,6 +1447,157 @@ func contextHasAuth(ctx string) bool {
 		return nil
 	})
 	contextAuthCache[key] = found
+
+	return found
+}
+
+var swagFailure = regexp.MustCompile(`@Failure\s+(\d{3})\b`)
+var validationCall = regexp.MustCompile(`^(ValidateRequestBody|ValidateRequestQuery|GetIntQueryParam)$`)
+
+const bodyCodesMsg = "%s: %s — no @Failure %s (swagger-status-mismatch)"
+
+// swaggerBodyCodes — swagger-status-mismatch (sdk/entrypoint/http.md, «Swagger»; structure.md, «Routes with a body»): обработчик
+// со swag @Router в internal/entrypoints/**/http/** (не тест) — routes.go пакета ставит его маршруту (аргумент или Use группы)
+// body middleware (слова json и body в имени, RequireJSONBodyMiddleware эталона) — нужны @Failure 415 и 413; тело обработчика
+// вызывает ValidateRequestBody/ValidateRequestQuery/GetIntQueryParam — прямо или через функцию пакета, которая их вызывает, — @Failure 422.
+func swaggerBodyCodes(file *ast.File, rel string, pos func(token.Pos) token.Position) []finding {
+	if !strings.HasPrefix(rel, "internal/entrypoints/") || !strings.Contains(rel, "/http/") {
+		return nil
+	}
+	dir := filepath.Join(currentRoot, filepath.Dir(rel))
+	body := bodyRoutes(dir)
+	validating := validatingFuncs(dir)
+	var out []finding
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Doc == nil || fn.Body == nil || !swagAnyRouter.MatchString(fn.Doc.Text()) {
+			continue
+		}
+		have := map[string]bool{}
+		for _, m := range swagFailure.FindAllStringSubmatch(fn.Doc.Text(), -1) {
+			have[m[1]] = true
+		}
+		if body[fn.Name.Name] {
+			for _, code := range []string{"415", "413"} {
+				if !have[code] {
+					out = append(out, finding{pos(fn.Pos()), fmt.Sprintf(bodyCodesMsg, fn.Name.Name, "routes.go puts the JSON body middleware on its route", code)})
+				}
+			}
+		}
+		if !have["422"] && callsValidation(fn.Body, validating) {
+			out = append(out, finding{pos(fn.Pos()), fmt.Sprintf(bodyCodesMsg, fn.Name.Name, "it validates the request or the path id", "422")})
+		}
+	}
+
+	return out
+}
+
+// isJSONBodyMw — middleware строгого тела: в словах имени есть json и body (RequireJSONBodyMiddleware).
+func isJSONBodyMw(label string) bool {
+	json, body := false, false
+	for _, w := range nameWords(label) {
+		json, body = json || w == "json", body || w == "body"
+	}
+
+	return json && body
+}
+
+// handlerName — имя обработчика из последнего аргумента регистрации маршрута: h.Name(), h.Name, Name.
+func handlerName(e ast.Expr) string {
+	if c, ok := e.(*ast.CallExpr); ok {
+		e = c.Fun
+	}
+	switch h := e.(type) {
+	case *ast.SelectorExpr:
+		return h.Sel.Name
+	case *ast.Ident:
+		return h.Name
+	}
+
+	return ""
+}
+
+var bodyRoutesCache = map[string]map[string]bool{}
+
+// bodyRoutes — обработчики routes.go каталога, на маршруте которых (аргумент или цепочка групп) стоит body middleware.
+func bodyRoutes(dir string) map[string]bool {
+	if v, ok := bodyRoutesCache[dir]; ok {
+		return v
+	}
+	out := map[string]bool{}
+	if f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, "routes.go"), nil, 0); err == nil {
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			groups := routeGroups(fn.Body)
+			for name, g := range groups {
+				group := anyMatch(chain(groups, name), isJSONBodyMw)
+				for _, args := range g.routes {
+					if len(args) > 0 && (group || anyMatch(routeMws(args), isJSONBodyMw)) {
+						out[handlerName(args[len(args)-1])] = true
+					}
+				}
+			}
+		}
+	}
+	bodyRoutesCache[dir] = out
+
+	return out
+}
+
+var validatingCache = map[string]map[string]bool{}
+
+// validatingFuncs — функции и методы пакета (не тест, не обработчик со swag @Router), тело которых вызывает ValidateRequestBody/ValidateRequestQuery/GetIntQueryParam.
+func validatingFuncs(dir string) map[string]bool {
+	if v, ok := validatingCache[dir]; ok {
+		return v
+	}
+	out := map[string]bool{}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, 0)
+		if err != nil {
+			continue
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if ok && fn.Body != nil && (fn.Doc == nil || !swagAnyRouter.MatchString(fn.Doc.Text())) && callsValidation(fn.Body, nil) {
+				out[fn.Name.Name] = true
+			}
+		}
+	}
+	validatingCache[dir] = out
+
+	return out
+}
+
+// callsValidation — в теле вызов x.ValidateRequestBody/ValidateRequestQuery/GetIntQueryParam или функции (метода) из own.
+func callsValidation(body *ast.BlockStmt, own map[string]bool) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok || found {
+			return !found
+		}
+		switch f := c.Fun.(type) {
+		case *ast.SelectorExpr: // own — only a direct receiver (h.parseID), not a field chain (h.service.Create)
+			_, direct := f.X.(*ast.Ident)
+			found = validationCall.MatchString(f.Sel.Name) || direct && own[f.Sel.Name]
+		case *ast.Ident:
+			found = own[f.Name]
+		case *ast.IndexExpr: // validators.ValidateRequestBody[T](…)
+			if s, ok := f.X.(*ast.SelectorExpr); ok {
+				found = validationCall.MatchString(s.Sel.Name)
+			}
+		}
+
+		return !found
+	})
 
 	return found
 }

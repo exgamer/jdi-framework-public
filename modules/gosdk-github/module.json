@@ -1,7 +1,7 @@
 {
   "name": "gosdk-github",
   "version": "0.1.0",
-  "contract": "0.26",
+  "contract": "0.28",
   "kind": "stack",
   "description": "Go SDK gosdk-* — public version (GitHub, github.com/exgamer)",
   "requires": [
@@ -75,6 +75,7 @@
     "lint.engine": {
       "gosdk-github": "lint/profile.py"
     },
+    "layers.check": ["python3 {DF}/tools/lint/lint.py go <project root> --layers"],
     "design.questions": "conventions.md#sdk-source",
     "module.selfcheck": [
       "cd {DF}/modules/gosdk-github/examples/tariff && go build ./... && go vet ./... && go test ./... && test -z \"$(gofmt -l .)\"",

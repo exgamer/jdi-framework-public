@@ -15,7 +15,8 @@ the same form as `outdated.py`: modules give the command in slot `deps.audit`, t
       the code reaches), `composer` (`composer audit --locked --format=json`; composer.json), `npm` (`npm audit --json`;
       package.json), `pnpm` (`pnpm audit --json`), `yarn` (yarn classic `yarn audit --json`) — a JS probe runs only
       for the folder's own package manager (by its lock file: pnpm-lock.yaml, yarn.lock, else npm), the others skip
-      quietly (`slot.py` `js_skip`). Tests: `DF_AUDIT_OUTPUT` — a file with the command's output, `DF_AUDIT_EXIT` — its exit code.
+      quietly (`slot.py` `js_skip`); `pip-audit` (`pip-audit -f json` over the requirements exported from the lock file;
+      uv.lock — a duplicate advisory of one package folded). Tests: `DF_AUDIT_OUTPUT` — a file with the command's output, `DF_AUDIT_EXIT` — its exit code.
 """
 from __future__ import annotations
 
@@ -34,9 +35,9 @@ from slot import command_output, js_skip, slot_results  # noqa: E402 — the one
 TIMEOUT = 300
 LIMIT = 30
 MANIFEST = {"govulncheck": "go.mod", "composer": "composer.json", "npm": "package.json", "pnpm": "package.json",
-            "yarn": "package.json"}
+            "yarn": "package.json", "pip-audit": "uv.lock"}
 EXIT_OK = {"govulncheck": (0, 3), "composer": (0, 1, 2, 3, 4, 5, 6, 7), "npm": (0, 1), "pnpm": (0, 1),
-           "yarn": tuple(range(32))}  # «found» is not a failure; yarn — a bit mask of the severities
+           "yarn": tuple(range(32)), "pip-audit": (0, 1)}  # «found» is not a failure; yarn — a bit mask of the severities
 
 
 def parse_govulncheck(out: str) -> list[dict]:
@@ -128,8 +129,28 @@ def parse_yarn(out: str) -> list[dict]:
     return out
 
 
+def parse_pip_audit(out: str) -> list[dict]:
+    """`{"dependencies": [{"name", "version", "vulns": [{"id", "fix_versions", "aliases", "description"}]}]}`; a skipped
+    package (`skip_reason`) carries no vulns."""
+    data = json.loads(out or "{}")
+    if not isinstance(data, dict) or "dependencies" not in data:
+        raise ValueError("pip-audit: no `dependencies` in the output")
+    vulns, seen = [], set()
+    for d in data["dependencies"]:
+        for v in d.get("vulns") or []:
+            if (d.get("name"), v.get("id")) in seen:
+                continue
+            seen.add((d.get("name"), v.get("id")))
+            cve = next((a for a in v.get("aliases") or [] if str(a).startswith("CVE-")), "")
+            vulns.append({"package": d.get("name", "?"), "version": d.get("version", ""),
+                          "id": v.get("id", "?") + (f" ({cve})" if cve else ""),
+                          "title": " ".join(str(v.get("description") or "").split())[:160],
+                          "fixed": ", ".join(v.get("fix_versions") or []), "severity": ""})
+    return vulns
+
+
 PARSE = {"govulncheck": parse_govulncheck, "composer": parse_composer, "npm": parse_npm, "pnpm": parse_pnpm,
-         "yarn": parse_yarn}
+         "yarn": parse_yarn, "pip-audit": parse_pip_audit}
 
 
 def probe(fmt: str, cmd: list[str]) -> dict:

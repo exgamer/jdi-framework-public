@@ -697,3 +697,40 @@ func TestWorkflowSingleDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestCrossContextImport(t *testing.T) {
+	run := func(rel, imp string) []string {
+		t.Helper()
+		root := t.TempDir()
+		files := map[string]string{"go.mod": "module example.com/svc\n\ngo 1.22\n", rel: "package x\n\nimport _ \"" + imp + "\"\n"}
+		for name, code := range files {
+			full := filepath.Join(root, name)
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(code), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var msgs []string
+		for _, f := range checkFile(token.NewFileSet(), root, rel) {
+			msgs = append(msgs, f.msg)
+		}
+
+		return msgs
+	}
+	msgs := run("internal/entrypoints/admin/http/x/x.go", "example.com/svc/internal/entrypoints/system/http/healthcheck")
+	if len(msgs) != 1 || !strings.Contains(msgs[0], "(layer-dependency-forbidden)") {
+		t.Errorf("admin→system: ждали layer-dependency-forbidden, получили %v", msgs)
+	}
+	for _, c := range []struct{ rel, imp string }{
+		{"internal/entrypoints/admin/http/x/x.go", "example.com/svc/internal/entrypoints/admin/http/middleware"},
+		{"internal/entrypoints/admin/http/x/x.go", "example.com/svc/internal/workflows/billing/tariff"},
+		{"internal/entrypoints/admin/http/x/x_test.go", "example.com/svc/internal/entrypoints/system/http/healthcheck"},
+		{"internal/app/x.go", "example.com/svc/internal/entrypoints/system/http/healthcheck"},
+	} {
+		if msgs := run(c.rel, c.imp); len(msgs) != 0 {
+			t.Errorf("%s → %s: ждали 0 находок, получили %v", c.rel, c.imp, msgs)
+		}
+	}
+}

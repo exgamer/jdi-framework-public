@@ -1,0 +1,12 @@
+{
+  "about": "FastAPI stops (core/contract.md, «Stops before action»).",
+  "rules": [
+    {
+      "id": "alembic-migrate",
+      "tool": "Bash",
+      "command": "\\balembic(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*?\\s+(?:upgrade|downgrade|stamp)\\b",
+      "decision": "ask",
+      "reason": "Migrations (alembic upgrade, downgrade, stamp) — only on the user's «yes», each time (core/principles.md, «Database actions»)."
+    }
+  ]
+}

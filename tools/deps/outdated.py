@@ -23,7 +23,10 @@
       "replaced", "deps": [{"name", "current", "latest"}]}; formats: `go-list` (`go list -m -u -json all`; go.mod),
       `composer` (`composer outdated --direct --locked --format=json`; composer.json), `npm` (`npm outdated --json`; package.json),
       `pnpm` (`pnpm outdated --format json` — npm's shape), `yarn` (yarn classic `yarn outdated --json`) — a JS probe
-      only for the folder's own package manager (`slot.py` `js_skip`).
+      only for the folder's own package manager (`slot.py` `js_skip`); `pip-json` (`uv pip list --outdated --format
+      json --python .venv`, pip's `pip list --outdated --format json` shape; pyproject.toml) — the environment lists
+      every installed package: kept only the direct ones of pyproject.toml (`pylock.py` `direct`), current versions
+      offline — from uv.lock or poetry.lock.
       Only direct dependencies. «not run»: the command failed (a non-zero exit; npm — exit 1 with JSON is its normal
       «outdated» answer), its output not parsed; Go — also `GOPROXY=off` (environment or `go env`), `-mod=vendor` in
       `GOFLAGS`, every module with `Error`; some with `Error` — `partial` (their count and the first error). The command
@@ -47,11 +50,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from slot import command_output, js_skip, modules_api, run_cmd, slot_results  # noqa: E402 — the one slot runner
 sys.path.insert(0, str(DF / "tools" / "findings"))
 from findings import make, write  # noqa: E402
+import pylock  # noqa: E402 — the one reader of Python dependency files
 LIMIT = 30
 TIMEOUT = 300
 LEVELS = ("sdk", "major", "minor", "patch", "other")
 MANIFEST = {"go-list": "go.mod", "composer": "composer.json", "npm": "package.json", "pnpm": "package.json",
-            "yarn": "package.json"}
+            "yarn": "package.json", "pip-json": "pyproject.toml"}
 
 
 def version(v: str | None):
@@ -139,6 +143,11 @@ def local_npm(root: Path) -> list[dict]:
     return [{"name": n, "current": have.get(n), "latest": None} for n in names if have.get(n)]
 
 
+def local_python(root: Path) -> list[dict]:
+    have = pylock.locked(root)
+    return [{"name": n, "current": have[n], "latest": None} for n in sorted(pylock.direct(root)) if n in have]
+
+
 # ---- command output parsers: (deps, modules with an error, first error) -------------------------------------------
 
 def parse_go(out: str):
@@ -190,8 +199,20 @@ def parse_yarn(out: str):
     raise ValueError("yarn outdated: no table row (yarn 2+ is not supported)")
 
 
-PARSE = {"go-list": parse_go, "composer": parse_composer, "npm": parse_npm, "pnpm": parse_npm, "yarn": parse_yarn}
-LOCAL = {"go-list": local_go, "composer": local_composer, "npm": local_npm, "pnpm": local_npm, "yarn": local_npm}
+def parse_pip(out: str):
+    """`[{"name", "version", "latest_version"}]` — every installed package behind; direct ones kept by `probe`."""
+    data = json.loads(out or "[]")
+    if not isinstance(data, list):
+        raise ValueError("not a JSON list")
+    return [{"name": pylock.norm(p.get("name", "")), "current": p.get("version"), "latest": p.get("latest_version")}
+            for p in data if isinstance(p, dict)], []
+
+
+PARSE = {"go-list": parse_go, "composer": parse_composer, "npm": parse_npm, "pnpm": parse_npm, "yarn": parse_yarn,
+         "pip-json": parse_pip}
+LOCAL = {"go-list": local_go, "composer": local_composer, "npm": local_npm, "pnpm": local_npm, "yarn": local_npm,
+         "pip-json": local_python}
+DIRECT = {"pip-json": pylock.direct}  # the command lists more than the direct dependencies
 EXIT_OK = {"npm": (0, 1), "pnpm": (0, 1), "yarn": (0, 1)}  # exit 1 — outdated packages found
 
 
@@ -236,6 +257,12 @@ def probe(fmt: str, cmd: list[str]) -> dict:
         deps, errs = PARSE[fmt](out)
     except (OSError, ValueError, AttributeError, TypeError) as e:
         return {**res, "status": "not run", "reason": f"output not parsed: {str(e)[:120]}", "deps": local}
+    if fmt in DIRECT:
+        try:
+            keep = DIRECT[fmt](root)
+        except (OSError, ValueError) as e:
+            return {**res, "status": "not run", "reason": f"{MANIFEST[fmt]} not read: {str(e)[:120]}", "deps": local}
+        deps = [d for d in deps if d["name"] in keep]
     res["replaced"] += sum(1 for d in deps if d.pop("replace", False) and d["name"] not in replaced)
     deps = [d for d in deps if d["name"] not in replaced and not d.get("replace")]
     known = {d["name"] for d in deps}

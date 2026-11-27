@@ -1,0 +1,81 @@
+[
+  {
+    "id": "integration-unmarked",
+    "tag": "integration-test-unmarked",
+    "regex": "^\\s*(?:from|import)\\s+testcontainers\\b",
+    "unless": "\\bpytest\\.mark\\.integration\\b|^pytestmark\\s*=",
+    "include": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py"
+    ],
+    "message": "a test starts a container without the `integration` marker — `pytestmark = pytest.mark.integration` and a skip with a reason without its environment (modules/python/structure.md#tests)"
+  },
+  {
+    "id": "tls-verify-off",
+    "tag": "tls-client-insecure",
+    "regex": "\\bCERT_NONE\\b|\\.check_hostname\\s*=\\s*False\\b",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "TLS verification turned off (`CERT_NONE`, `check_hostname = False`) — keep the default verification, a custom CA bundle by path (modules/python/security.md#tls-client-insecure)"
+  },
+  {
+    "id": "module-mutable-state",
+    "tag": "global-mutable-state",
+    "regex": "^(?!__)[A-Za-z_][A-Za-z0-9_]*\\s*(?::\\s*[^=\\n]+)?=\\s*(?:\\[\\]|\\{\\}|dict\\(\\)|list\\(\\)|set\\(\\)|defaultdict\\([^)\\n]*\\)|OrderedDict\\(\\))\\s*(?:#.*)?$",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "an empty mutable container at module level — state written after import (a cache, a registry); it belongs to an object the composition root creates (modules/python/conventions.md#global-state)"
+  },
+  {
+    "id": "gather-unbounded",
+    "tag": "async-task-unmanaged",
+    "candidate": true,
+    "regex": "\\basyncio\\.gather\\(\\s*\\*\\s*[\\[(][^\\n]*\\bfor\\b",
+    "include": [
+      "*.py"
+    ],
+    "message": "`asyncio.gather` over a comprehension — bound it (a semaphore, chunks) unless the list is short and fixed (modules/python/conventions.md#async)"
+  },
+  {
+    "id": "test-sleep",
+    "tag": "test-fixed-sleep",
+    "regex": "\\b(?:time|asyncio)\\.sleep\\(\\s*(?:0?\\.\\d*[1-9]\\d*|[1-9][\\d.]*)\\s*\\)",
+    "include": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py"
+    ],
+    "message": "a test waits with a fixed pause — wait for the condition (polling with a deadline, an event) (modules/python/structure.md#tests)"
+  },
+  {
+    "id": "env-default",
+    "tag": "config-missing-validation",
+    "candidate": true,
+    "regex": "\\bos\\.(?:getenv|environ\\.get)\\(\\s*[^,()\\n]+,\\s*[^)\\s]",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "a setting read with a default outside the settings object — a required value must stop the start (modules/python/conventions.md#config)"
+  }
+]

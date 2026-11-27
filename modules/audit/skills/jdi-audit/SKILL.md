@@ -14,6 +14,7 @@ system's repositories and run `install.sh --directions audit <workspace>`, then 
 /jdi-audit --only security,contracts   # a subset of the dimensions: security, contracts, quality, tests, performance, design
 /jdi-audit <key>       # resume a run: docs/tasks/<key>/
 /jdi-audit respond <the team's answer>   # the team's answer to the last report — section «Respond»
+/jdi-audit --context   # a light run: only the links and invariants of the system context — section «Context only»
 ```
 
 ## Phase 0 — Context
@@ -25,8 +26,11 @@ agent.
 
 - **Manifest** — `python3 {DF}/modules/audit/manifest.py check <workspace>`; no `system.yaml` — the wizard in the user's
   terminal is the runtime's: ask the same questions yourself in one message (system name, default branch, the
-  repositories — links or paths, a branch where it differs, and a folder with the user's local copies of them) and
-  write it with `manifest.py init <workspace> --system … --ref … --repo … [--local-dir …]` (a copy found by its
+  repositories — links or paths, a branch where it differs, a folder with the user's local copies of them, and where the
+  project's architecture decisions are: ADR folders in a repository or a local folder) and
+  write it with `manifest.py init <workspace> --system … --ref … --repo … [--local-dir …]`, the decisions — `manifest.py
+  edit <workspace> --repo <id> decisions=<path in it>` or `decisions=<folder>` (`{DF}/modules/audit/system-audit.md#decisions`;
+  none — leave it out) (a copy found by its
   `origin` — `local`: `pin` clones from the server with `--reference` to it); then `install.sh --update <workspace>` from the clone (the copy installed before `system.yaml` has
   no component stack modules — `audit.py pin` stops until then). A `check` warning «organization module: none in the
   workspace» — ask in the same message (or with the first question after pin): connect it — its command, then
@@ -48,7 +52,7 @@ agent.
 **The first question after pin — the scanners' programs.** One list from the `pin` output (`scan/tools.json`): each
 missing program — its name, what it gives, the install command for this OS. Options: install all (the user runs each
 command as `! <command>`), some, or accept the gap. In the same message ask the permission to download trivy's
-vulnerability database, semgrep's rules and the dependencies composer-unused and knip install (the code is not sent). A tool line «runs the repository's code» (Larastan:
+vulnerability database, semgrep's rules, the dependencies composer-unused and knip install and the layer checks' tools (the code is not sent). A tool line «runs the repository's code» (Larastan:
 `composer install` in Docker, then the app is booted) — in the same message ask per repository: run its code here, yes/no
 (the same «yes» as Phase 4, not asked again there); for a repository with private packages
 (composer from a company git) — also: install its dependencies by this machine's composer and SSH keys, yes/no (a
@@ -60,13 +64,33 @@ container with `COMPOSER_AUTH`/`auth.json`). Do not run `scan` before the answer
 - downloads allowed — `scan --scanners-network`;
 - running the code allowed — `scan --run <id> …` (Larastan also needs `--scanners-network`); this machine's composer
   allowed — `--host-keys <id> …`; running it on this machine (not only in a container) — `audit.py allow <workspace> <id> …`
-  (`pin` lists every clone without this «yes» in `untrusted_code`: `lint.py`, `selfcheck.py` refuse it; agents of Phases 6–7 run no code —
+  (`pin` lists every clone without this «yes» in `untrusted_code`: `lint.py`, `selfcheck.py` refuse it — not the static
+  `lint.py --layers` of `scan`; agents of Phases 6–7 run no code —
   stop `audit-repo-run`).
 
 Then `audit.py scan <workspace>` → `audit.py map <workspace>` (also `map/pd.json` — personal data candidates; against the
 previous run — `old-client-broken` for routes old clients still call); then `manifest.py show <workspace>`. A repository not pinned (clone, fetch, ref) — a question in Phase 4, the run goes on without it only on
 the user's «yes». `pin` stops on a local path in the manifest. Ask the user for the link. The user agrees to audit the
 local copy — `pin --allow-local`.
+
+## Phase 3a — Project decisions
+
+None listed — `pin` marks the phase skipped, the report says «decisions: not listed». Otherwise, yourself, no agent: read `decisions/decisions.json` — the records (id, title, status, date, decision, file,
+line), `unparsed` (read each file yourself), `candidates` (a component whose stack differs from a decision's). Check each
+accepted decision against `map/system.json`, `c4/`, the deployment diagrams and `manifest.py show`. Facts: the stack per
+component, the deployment unit, integration paths (an edge around a named gateway). Write `docs/tasks/<key>/decisions.md`:
+- `## Decisions` — `| ADR | Checked against | Verdict |`, the verdict starts with `holds`, `broken`, `outdated?` or `not
+  checkable` (a Russian report — `соблюдено`, `нарушено`, `устарело?`, `не проверяемо`), a reason ≤12 words; a decision
+  that needs the code (a DB schema per module, id types) — «Phase 6» there, the agents check it;
+- `## Findings` — `| # | Level | Tag | ADR | File | Line | Description | Fix |` (rows R1…, the Phase 6 rules of the
+  cells): `decision-violated` — a part departs, File and Line — the
+  evidence in the code (`<id>/<path>`), a fact of the map without a line — the file that shows it; `decision-outdated`
+  — the whole scope departs the same way and the code is newer than the decision (the code's first commit after the
+  decision's date).
+
+Each `decision-outdated` and `outdated?` — an item of the Phase 4 list: «update the record or plan the migration?». The
+answer sets the tag: a planned migration — `decision-violated`. A decision about a trust boundary (an integration
+gateway) — into the Phase 5 threat model. Then `audit.py mark <workspace> decisions`.
 
 ## Phase 4 — One list of questions
 
@@ -75,6 +99,7 @@ One message, plain text, numbered, each with options and a recommendation («1 �
   `?` — ask it, links by the variable name, tracker); the answer — `manifest.py confirm <workspace> --all` or `<id>.<key>=<value>`, `--link FROM:VAR=TO`; `front` — only `<id>.front=<list>|none` by the user's answer, `--all` skips it; links
   changed — `audit.py map` again;
 - what is not checked so far — `map/not-mapped.txt`, `scan/not-run.txt` other than the programs of the first question;
+- the project's decisions — each `outdated?` of `decisions.md` (Phase 3a); none listed — ask once where they are;
 - the test stand: none in the manifest — no runs against an environment; named — the runs the confirmation phase may
   propose, each still asked at the action (`core/principles.md#env-runs`);
 - business invariants: none in the manifest — propose them from the system map (money, statuses, identifiers between
@@ -109,8 +134,8 @@ Brief template — `role-chain.md`, «Role context».
 
 ## Phase 5 — System threat model
 
-Yourself, from the map, no code read: per edge of `map/system.json` (with `auth_check`, `shared_cred`, `unresolved`) and
-the zones of `system.yaml` — the trust boundary it crosses and what proves each side, the link question of
+Yourself, from the map, no code read: per edge of `map/system.json` (with `auth_check`, `shared_cred`, `unresolved`),
+the zones of `system.yaml` and the boundaries the project's decisions name (`decisions.md`) — the trust boundary it crosses and what proves each side, the link question of
 `{DF}/approaches/process/security.md` ("`design` mode — threat model") → `docs/tasks/<key>/threats.md` (its format there).
 What needs reading code to settle — into the Phase 7 briefs.
 
@@ -123,7 +148,9 @@ For each pinned repository:
   `threats.md` into the briefs; read-only agents; merged → `docs/tasks/<key>/<id>/security.md` (format — `review.md`,
   «Persistence», type `security-audit`);
 - **quality, tests, performance** — a `jdi-review` agent: «review `<path>` = `repos/<id>/` (no diff, levels by the rules),
-  stack — the component's slot table in `brief.md`; its rows of `scan/hints.jsonl` from jscpd and Larastan — candidates
+  stack — the component's slot table in `brief.md`; its layer findings of `scan/findings.jsonl` (source `scanner:layers`,
+  slot `layers.check`: layers by program — `system-audit.md#layers-check`; `scan/layers.json` — not run: layers by eye);
+  its rows of `scan/hints.jsonl` from jscpd and Larastan — candidates
   to check (duplication — `{DF}/approaches/process/review.md#duplicates`), not findings; report — `docs/tasks/<key>/<id>/review.md`; performance — slot
   `patterns` (`code-performance`, `performance`) and the keys of the clone's «patterns by the code's features» line of
   `brief.md` (money — `payments`), the clone's «delivery» line of `brief.md` — a second pass by the delivery direction
@@ -141,7 +168,8 @@ For each pinned repository:
   appendix. Tags — slot `design.tags` and `ui.look`'s. No slot `design.assess` in the slot table — a `jdi-review`
   agent by slot `design.checklist` (`#built`) as before.
 
-Each brief links the rules for every agent of `brief.md` and repeats three of them: the run's language (`pin --lang`,
+A component's code against the project's decisions — the «Project decisions» line of `brief.md` (the decisions `decisions.md`
+marks «Phase 6»). Each brief links the rules for every agent of `brief.md` and repeats three of them: the run's language (`pin --lang`,
 the «Report language» line of `brief.md`) in every cell; the limits of slot `audit.assessment` (`#limits`, its path — in `brief.md`) («Description» — one
 sentence ≤20 words, «Fix» ≤12, «File» — one path); the report ends with the line «Вывод по направлению: …» (≤20
 words; English report — «Direction conclusion: …»). `audit.py merge` takes the findings from the tables of these reports by the header
@@ -258,11 +286,13 @@ method changed and a finding gone with the scope — quote them in the result, n
    bucket (problems and findings — two units, say which); it prints the cells over the limit and the mostly Latin ones —
    rewrite them at their source and build again; a part over its pages — shorten it as the WARNING says and build
    again; `--draft` — a report marked «Черновик» before `summary.json` is complete
-   (no browser — `report.html` and the line; no `mmdc` — C4 as text).
+   (no browser — `report.html` and the line; no `mmdc` — C4 as text). A finished report (not `--draft`) also writes the
+   system context `system/` for `/jdi` tasks (`approaches/process/systems.md#context`); a report again rewrites it.
 5. `docs/tasks/<key>/result.md` and a short message: the checked commits, the system score and its letter, findings by
-   level and component, the buckets as «N problems (M findings)», the delta, C4 files (C1, C2, C3, deployment, scenarios), coverage, the invariants table, the
+   level and component, the buckets as «N problems (M findings)», the delta, C4 files (C1, C2, C3, deployment, scenarios), the decisions checked and broken, coverage, the invariants table, the
    report and task files (folder `ai/` — to start the fixes by an agent), `Not checked: …`
-   (`scan/not-run.txt`, `map/not-mapped.txt`, cut dimensions, repositories whose code was not run); the last line —
+   (`scan/not-run.txt`, `map/not-mapped.txt`, cut dimensions, repositories whose code was not run); a line — tasks in a
+   component's project see the system context after `systems.py link-audit <project> <workspace>`; the last line —
    the team's answer to the report goes in by `/jdi-audit respond <answer>`.
 6. `audit.py clean <workspace>` — the clones are deleted. The user asked to keep them — `--keep` (all) or `--keep <id> …`.
    `audit.py mark <workspace> result`; clear the mark — `resume.py done jdi-audit <key> --project <workspace>`. Commits —
@@ -286,3 +316,20 @@ theirs, a question to the product. Without it the next run shows the same.
    `audit.py tasks`, `audit.py report` of the same run — the report shows the excluded as suppressed and the moved
    ones under «outside the component».
 4. A line into `result.md`: «Ответ команды <date>: принято N, исключено M, переведено K».
+
+## Context only <a id="context-only"></a>
+
+`/jdi-audit --context` — the links changed since the last audit (a `/jdi` task's block says «the invariants may be
+stale»), a full audit is not needed. No component review, no findings, no report.
+
+1. Phase 0; `audit.py pin <workspace> --only contracts`.
+2. `audit.py mark <workspace> scan --skipped "context only"`; then `audit.py map <workspace>`; Phase 3a, when `pin` did
+   not skip it — `audit.py mark <workspace> decisions --skipped "context only"`.
+3. Phase 4 — only the map's targets to confirm and the invariants.
+4. Phases 5 and 6 — `mark … --skipped "context only"`.
+5. Phase 7 — the groups whose links changed (the block names the components): only the tables `## Links` and
+   `## Invariants` of `cross/<group>.md`, no findings tables.
+6. Phases 8, 9 and `tasks`, `report` — `mark … --skipped "context only"`.
+7. `audit.py context <workspace> --light` — the snapshot replaces the previous one; the findings of the last full run
+   stay; the events these commits contain are folded; the phase `result` is marked. Then `audit.py clean <workspace>`.
+8. A short message: the links and invariants that changed against the previous snapshot.

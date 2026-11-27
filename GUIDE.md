@@ -7,7 +7,7 @@ Everything specific plugs in as modules (`modules/`); the core knows none of the
 | Kind | Modules |
 |---|---|
 | Direction — what the task is | Backend, Frontend, Mobile development (shared base `software`), DevOps (delivery and operation); Business analysis, Product (requirements), Documentation, Data analysis, Marketing (copy), Research, Legal documents, Books & courses |
-| Stack — language and framework | Go, Go SDK (`gosdk-*`), PHP, Laravel, Vue, Nuxt; SDK and organization modules of other sources plug into the same chains; mobile and other web frameworks — general rules of the direction until a stack module exists |
+| Stack — language and framework | Go, Go SDK (`gosdk-*`), PHP, Laravel, Python, FastAPI, Vue, Nuxt; SDK and organization modules of other sources plug into the same chains; mobile and other web frameworks — general rules of the direction until a stack module exists |
 | Environment — where the agents run | Claude Code, opencode (any model: cloud or local via Ollama / OpenAI-compatible API) |
 | Organization, hosting, IDE, tests | organization module (template `modules/_template/org/`), GitLab, IntelliJ IDEA (MCP), Playwright, visual check of screens (`ui-look`) |
 
@@ -60,7 +60,7 @@ The steps below are the development chain (directions Backend, Frontend, Mobile)
 6. **Result:** what was done, how it was verified and what was not, rollout and rollback, commit messages. Commit — on "yes".
 7. **Deviation log review:** everything disputable in the task — one table: to the framework / to project rules / leave.
 
-Between tasks — the project backlog `docs/backlog.md` (any direction): a task starts with its rows on the topic, ends by adding what was deferred, found outside the change or accepted as a risk; `/jdi` without a task shows the project summary — backlog, recent results, tasks and where they stopped (`approaches/process/role-chain.md#backlog`). The systems map `docs/systems.md` — what the project calls, who calls it, events and shared data — and the company infrastructure summary: give `/jdi` a file, a folder or text, it proposes rows or a summary and writes on «yes»; the analyst and the architect start from them (`approaches/process/systems.md`).
+Between tasks — the project backlog `docs/backlog.md` (any direction): a task starts with its rows on the topic, ends by adding what was deferred, found outside the change or accepted as a risk; `/jdi` without a task shows the project summary — backlog, recent results, tasks and where they stopped (`approaches/process/role-chain.md#backlog`). The systems map `docs/systems.md` — what the project calls, who calls it, events and shared data — and the company infrastructure summary: give `/jdi` a file, a folder or text, it proposes rows or a summary and writes on «yes»; the analyst and the architect start from them (`approaches/process/systems.md`). After a system audit (`/jdi-audit`) — `systems.py link-audit <project> <workspace>`: each task of the project also sees the system context — its links, invariants, open findings and how fresh it is; git hooks and the end of each task keep it current, branches in work and two branches changing one link are shown; `/jdi-audit --context` refreshes the links and invariants without a full audit (`approaches/process/systems.md#context`).
 
 When the user is needed (questions, the log, the commit, a session restart, a DB action) — `approaches/process/role-chain.md`, "Auto mode". Role order and what each reads — `approaches/process/role-chain.md`.
 
@@ -93,7 +93,7 @@ The answer — one sentence: "1 yes, legacy untouched. For the rest — this is 
 | `/jdi-fix` | bug fix: failing test → cause → fix → review; a migration or new contract — to `/jdi`; `--step` — stops after the cause and after the fix, `--hotfix` — hotfix branch per the organization's branch flow |
 | `/jdi-analyst` | requirements from a task, incl. a business one |
 | `/jdi-architect` | technical design and plan with waves; modes feature / refactor / migrate |
-| `/jdi-code` | developer of the project's stack: Go + Go SDK, PHP + Laravel and SDK modules (module `modules/`); a direct run — only a small change, otherwise it proposes `/jdi` |
+| `/jdi-code` | developer of the project's stack: Go + Go SDK, PHP + Laravel and SDK modules, Python + FastAPI, Vue + Nuxt (module `modules/`); a direct run — only a small change, otherwise it proposes `/jdi` |
 | `/jdi-security` | threat model before code (`design [<key>]`) and deep service audit (`audit [path]`) |
 | `/jdi-audit` | audit of a system of several repositories from a workspace: manifest of repositories (a wizard), pinned commits, scanners, system map and C4, each component's security and quality, checks between services, findings with a delta to the last run |
 | `/jdi-review` | Go/PHP review by the same rules; `--mr <id>` — MR via the hosting module, findings into the MR on «yes» to the plan (`--no-post` — the report only) |
@@ -111,14 +111,14 @@ Scenarios:
 - **New feature:** `/jdi <task>`. A small one — short path: questions → developer → gates → review (signs — `approaches/process/role-chain.md`, «Short path»); you can also run `/jdi-code` directly on the same small change, without questions and review.
 - **Non-code task** (analysis, requirements, docs, copy, research, legal review, a course): `/jdi <task>` — the installed direction's chain; a direction not installed — `./install.sh <project>`, step «Directions» (`--directions` lists all of them, it replaces the list).
 - **Document opinion** (spec, design, plan, article): `/jdi look at <document> and give your opinion` — one role, edits nothing.
-- **Stack without a module** (Python, Node…): `/jdi` works at the "no stack module" level — core and direction checklists, gates — the project's commands, no reference example (`core/contract.md`, «No stack module»).
+- **Stack without a module** (Node backend, Kotlin, Wails…): `/jdi` works at the "no stack module" level — core and direction checklists, gates — the project's commands, no reference example (`core/contract.md`, «No stack module»).
 **Stack level** (`tools/modules/check.py` prints it per stack module with its chain; `core/modules.md`, «Stack module level»):
 
 | Level | Needs in the chain | What roles get | Stacks |
 |---|---|---|---|
-| full | basic + `lint`, `module.selfcheck`, `ab.task` | architecture analyzer, self-check of the module, A/B | Go, Go SDK (`gosdk-*`), Laravel |
+| full | basic + `lint`, `module.selfcheck`, `ab.task`; a chain with layer rules — also `layers.check` (the layer check a system audit runs) | architecture analyzer, self-check of the module, A/B | Go, Go SDK (`gosdk-*`), Laravel, FastAPI |
 | basic | `checklist`, `structure`, `review.tags`, `example` | layers, paths and a reference example to compare with | Nuxt (analyzer and stand already there; no `ab.task`) |
-| incomplete | `checklist`, `structure` | the form is taken from neighbouring project code, «no reference example» in the result | PHP without a framework (`php`): backend architecture and PHP rules apply; no layer tree and paths, reference example or architecture analyzer; Vue without Nuxt (`vue`): rules and analyzer; no own reference example (the Nuxt one is for reading, not in the slot) |
+| incomplete | `checklist`, `structure` | the form is taken from neighbouring project code, «no reference example» in the result | PHP without a framework (`php`): backend architecture and PHP rules apply; no layer tree and paths, reference example or architecture analyzer; Vue without Nuxt (`vue`): rules and analyzer; no own reference example (the Nuxt one is for reading, not in the slot); Python without a framework (`python`): backend architecture, Python rules and analyzer (ruff, mypy strict); no layer tree, reference example or layer contracts |
 | no stack module | — | core and direction checklists, gates — the project's commands | other languages |
 
 - **Legacy refactor:** `/jdi refactor <module>` — `approaches/process/legacy-refactor.md`.
@@ -191,6 +191,10 @@ modules/         modules (core/modules.md): each has a module.json manifest with
   php/, laravel/  PHP stacks (backend → php → laravel → an SDK module): the same, reference example in laravel/examples/tariff/
                  the chain's checklist, conventions, style, tags, review checks, security, structure — assembled from
                  direction to SDK (layers assembly)
+  python/        Python language stack (backend → python): checklist, conventions, style, tags, review checks, security,
+                 packaging and tests; analyzer lint.py python (ruff, mypy strict at pinned versions through uv)
+  fastapi/       FastAPI framework (python → fastapi): layers in src/<package>/, Pydantic, SQLAlchemy, Alembic;
+                 profile fastapi (FAST rules, layer contracts by import-linter), project map part map.py
   vue/, nuxt/    web client stacks (frontend → vue → nuxt): checklist, conventions, tags, security, structure;
                  nuxt — FSD layers in src/ with thin app/pages, server routes server/api/, deploy image
   claude-code/, opencode/  runtimes: separate context, background, restart, usage, stops

@@ -1,7 +1,7 @@
 {
   "name": "laravel",
   "version": "0.1.0",
-  "contract": "0.26",
+  "contract": "0.28",
   "kind": "stack",
   "description": "Laravel — PHP framework",
   "requires": [
@@ -63,6 +63,7 @@
     "lint.engine": {
       "laravel": "lint/profile.py"
     },
+    "layers.check": ["python3 {DF}/tools/lint/lint.py php <project root> --layers"],
     "verify.stand": [
       "{DF}/modules/laravel/php-check/run.sh  # a project not mounted into the container: --project <dir>, the stand's vendor"
     ],

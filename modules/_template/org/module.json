@@ -1,7 +1,7 @@
 {
   "name": "org-company",
   "version": "0.1.0",
-  "contract": "0.26",
+  "contract": "0.28",
   "kind": "org",
   "description": "<Company> organization conventions: branches and MRs, approvals, API format, text language",
   "requires": [],

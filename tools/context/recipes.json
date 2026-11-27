@@ -120,6 +120,7 @@
         {"p": 8, "slot": "org.service"}
       ],
       "not_in_pack": {
+        "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "slot:ui.look": "the UI check procedure — reading screenshots and look.py --last, read in place",
         "skills/jdi-review/SKILL.md": "the role reads it itself; the pack replaces only Steps 1–2",
         "skills/jdi-security/SKILL.md": "--security-audit — another role",
@@ -156,6 +157,7 @@
         {"p": 5, "slot": "patterns", "keys": ["web-testing"]}, {"p": 6, "referenced": true}
       ],
       "not_in_pack": {
+        "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "slot:ui.look": "the UI check procedure — scenarios of states and roles, read in place",
         "skills/jdi-qa/SKILL.md": "the role reads it itself; the pack replaces only Step 0",
         "approaches/process/self-check.md": "running tests — the selfcheck.py procedure",
@@ -175,6 +177,7 @@
         {"p": 4, "file": "approaches/process/before-start.md"}
       ],
       "not_in_pack": {
+        "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "skills/jdi-analyst/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
         "approaches/process/legacy-refactor.md": "legacy refactor — full path",
         "core/rules-evolution.md": "rules-log format — the summary, in place",
@@ -210,6 +213,7 @@
         {"p": 8, "slot": "patterns", "keys": "all"}
       ],
       "not_in_pack": {
+        "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "skills/jdi-architect/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
         "approaches/process/code-navigation.md": "Step 2 — navigation, a tool",
         "approaches/process/legacy-refactor.md": "refactor mode — full path",
@@ -238,6 +242,7 @@
         {"p": 5, "slot": "sdk.capabilities"}
       ],
       "not_in_pack": {
+        "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "skills/jdi-security/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
         "approaches/process/legacy-refactor.md": "legacy measure — full path",
         "approaches/process/review.md": "audit mode — not via the agent",

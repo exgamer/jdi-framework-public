@@ -57,7 +57,7 @@ PHASES = {"": {0: "context", 1: "exploration", 2: "questions", 3: "answers", 4: 
                8: "rules-log"},
           "bug.md": {0: "context", 1: "analysis", 2: "questions", 3: "fix", 4: "review", 5: "report"}}
 PLAN_STATUSES = ("plan.status.done", "plan.status.progress", "plan.status.pending", "plan.status.deferred", "plan.status.blocked")
-NOT_RUNS = ("baseline", "attempt", "next", "prefix")  # checks.jsonl rows that are not a check run of the task
+NOT_RUNS = ("baseline", "attempt", "next", "prefix", "time-base")  # checks.jsonl rows that are not a check run of the task
 WORSE_THRESHOLD = 30  # %, as `metrics.py summary` by default
 # fixed value lists — one source, the schema (`--vocab` prints them)
 _TASK = json.loads((Path(__file__).with_name("schema.json")).read_text(encoding="utf-8"))["$defs"]["task"]["properties"]

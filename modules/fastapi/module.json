@@ -1,0 +1,105 @@
+{
+  "name": "fastapi",
+  "version": "0.1.0",
+  "contract": "0.28",
+  "kind": "stack",
+  "description": "FastAPI — Python web framework (Pydantic v2, SQLAlchemy 2, Alembic)",
+  "requires": [
+    "python"
+  ],
+  "detect": [
+    {
+      "file": "pyproject.toml",
+      "contains": "fastapi"
+    }
+  ],
+  "tools": [],
+  "slots": {
+    "checklist": "checklist.md",
+    "structure": "structure.md",
+    "structure.layers": "structure.md#layers",
+    "structure.layer-contents": "structure.md#layer-contents",
+    "structure.paths": [
+      "structure.md#paths",
+      "structure.md#paths-table"
+    ],
+    "structure.new-module": "structure.md#new-module",
+    "structure.tests": "structure.md#tests",
+    "conventions": "conventions.md",
+    "security": "security.md",
+    "review.tags": "review-tags.md",
+    "review.checks": "review-checks.md",
+    "guard": "guard.json",
+    "paths.domain": [
+      "*/src/*/domains/**",
+      "*/src/*/workflows/**"
+    ],
+    "map.build": [
+      "python3 {DF}/modules/fastapi/map.py <project root>"
+    ],
+    "lint": [
+      "python3 {DF}/tools/lint/lint.py python <project root> --base <base>"
+    ],
+    "lint.engine": {
+      "fastapi": "lint/profile.py"
+    },
+    "layers.check": ["python3 {DF}/tools/lint/lint.py python <project root> --layers"],
+    "example": [
+      "examples/tariff/",
+      "examples/tariff/README.md"
+    ],
+    "structure.sample": {
+      "root": "examples/tariff",
+      "module": "billing/vatrate",
+      "name": "VatRate",
+      "format": "python3 {DF}/modules/python/lint/engine.py format",
+      "package": {
+        "file": "pyproject.toml",
+        "cmd": "python3 {DF}/modules/fastapi/lint/profile.py package",
+        "folder": "src/{package}/"
+      },
+      "import": {
+        "re": "^from {package}\\.([\\w.]+) import",
+        "sep": ".",
+        "suffix": ".py"
+      },
+      "stamp": "%Y_%m_%d_%H%M%S",
+      "chained": true,
+      "sorted": "^from [\\w.]+ import "
+    },
+    "module.selfcheck": [
+      "{DF}/modules/fastapi/py-check/run.sh",
+      "python3 {DF}/tools/lint/lint.py python {DF}/modules/fastapi/examples/tariff"
+    ],
+    "ab.task": "{DF}/maintain/tools/ab/task/fastapi"
+  },
+  "vocab": [
+    "FastAPI",
+    "APIRouter",
+    "Depends(",
+    "pydantic",
+    "BaseModel",
+    "SQLAlchemy",
+    "AsyncSession",
+    "alembic",
+    "Starlette",
+    "uvicorn"
+  ],
+  "overrides": {},
+  "ab": {
+    "code": [
+      "checklist.md",
+      "conventions.md",
+      "structure.md",
+      "security.md",
+      "review-checks.md",
+      "examples/**"
+    ],
+    "review": [
+      "checklist.md",
+      "review-tags.md",
+      "review-checks.md",
+      "security.md"
+    ]
+  }
+}

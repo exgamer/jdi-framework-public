@@ -10,8 +10,9 @@ detected and confirmed.
         to it — fast, the server stays the source)
   manifest.py add-repo <ws> <url|path> [--ref REF] [--id ID]
   manifest.py edit <ws> KEY=VALUE … [--repo ID] [--remove-repo ID]
-      — one command per edit: a top-level key, or a key of repository ID (`ref`, `role`, `stack`, `zone`, `front`, `local`);
-        `KEY=` removes it; `front=ingress,waf` — a comma list, `front=none` — confirmed nothing in front
+      — one command per edit: a top-level key, or a key of repository ID (`ref`, `role`, `stack`, `zone`, `front`, `local`,
+        `decisions`); `KEY=` removes it; `front=ingress,waf` — a comma list, `front=none` — confirmed nothing in front;
+        `decisions=docs/adr,docs/arch` — a comma list
   manifest.py show <ws>
       — the manifest and what is detected for each repository, marked «detected — confirm» (up to SHOW_LINES lines)
   manifest.py confirm <ws> (--all | ID.KEY=VALUE … | --link FROM:VAR=TO …)
@@ -19,7 +20,10 @@ detected and confirmed.
         too), except `front` — it weakens findings: only `ID.front=…` from the user's answer
   manifest.py check <ws>
       — validation: `system.yaml:N: what` per problem; a local path — a warning (read as it is locally, not fresh;
-        `audit.py pin` takes it only with `--allow-local`)
+        `audit.py pin` takes it only with `--allow-local`); decision paths (`check_decisions`): a repository's — relative,
+        inside it, its existence checked by `pin` in the clone; a system-wide one — resolved, exists, a folder or a
+        document, not the root, the home folder or above it, not the workspace, around it or inside it (a clone too); a
+        secrets file name — an error; a folder without documents or over MAX_FILES of them — a warning
 
 Format — a strict small subset of YAML (block mappings and lists, scalars: plain or quoted strings, numbers, true/false/null,
 `[a, b]` lists of scalars, `#` comments); anything else is an error with its line, never a silent misread. Edits rewrite
@@ -32,8 +36,11 @@ the file in the same subset: comments are not kept. Minimal manifest:
       - ../web
 
 Keys: `system` (required), `ref` (default branch or tag, `main`), `repos` (required: a string or {repo, ref, id, role,
-stack, zone, front, local}; `local` — a local copy of the linked repository to clone from; `front` — the measures in
-front of the component, FRONTS or `none`, `approaches/process/security.md#front`), `links` ([{from, var, to}] — the confirmed target of an address variable, or of a caller's file when its address
+stack, zone, front, local, decisions}; `local` — a local copy of the linked repository to clone from; `front` — the measures in
+front of the component, FRONTS or `none`, `approaches/process/security.md#front`; `decisions` — paths in the repository of
+the project's architecture decisions, ADR folders or documents), `decisions` (system-wide decision folders or documents
+outside the repositories — a local path, absolute or from the workspace; `audit.py pin` copies their documents into the
+run, read-only, `modules/audit/system-audit.md#decisions`), `links` ([{from, var, to}] — the confirmed target of an address variable, or of a caller's file when its address
 is runtime data, `system.py --targets`), `stand`
 (the URL of a test stand the user named — `core/principles.md#env-runs`), `invariants` ([{id, text}]), `tracker` (a tracker
 module or `none`), `max_agents` (default MAX_AGENTS), `recipients` (who receives the report — names or roles, shown in its
@@ -57,8 +64,8 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 FILE = "system.yaml"
 LINK_VAR = r"[A-Za-z_]\w*|[\w.-]+(?:/[\w.-]+)+"  # an env variable, or the caller's file (an address from runtime data)
-TOP = ("system", "ref", "repos", "links", "stand", "invariants", "tracker", "max_agents", "recipients")
-REPO_KEYS = ("repo", "ref", "id", "role", "stack", "zone", "front", "local")
+TOP = ("system", "ref", "repos", "links", "decisions", "stand", "invariants", "tracker", "max_agents", "recipients")
+REPO_KEYS = ("repo", "ref", "id", "role", "stack", "zone", "front", "local", "decisions")
 FRONTS = ("ingress", "gateway", "waf", "mesh", "network-policy", "rate-limit", "tls")  # `approaches/process/security.md#front`
 ROLES = ("backend", "frontend", "mobile", "infra", "edge", "data", "library", "external", "unknown")
 ZONES = ("client", "internal", "infra", "partner", "external")
@@ -70,7 +77,7 @@ CLIENT_ROLES = ("frontend", "mobile")  # + the design modules and the screen che
 DEFAULT_REF, MAX_AGENTS, SHOW_LINES = "main", 24, 40
 RUN_PREFIX = "system-audit-"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-RESERVED = ("scan", "map", "c4", "cross", "design", "repos")  # folders of a run: a component's reports go to `<run>/<id>/`
+RESERVED = ("scan", "map", "c4", "cross", "design", "repos", "decisions")  # folders of a run: a component's reports go to `<run>/<id>/`
 
 
 class ManifestError(ValueError):
@@ -409,7 +416,82 @@ def check(ws: Path) -> tuple[list[str], list[str]]:
     rec = data.get("recipients")
     if rec is not None and (not isinstance(rec, list) or not all(isinstance(x, str) and x for x in rec)):
         errs.append(f"{at('recipients')}: recipients — a list of names or roles")
+    e, w = check_decisions(ws, data, at)
+    errs, warns = errs + e, warns + w
     warns += org_hint(ws, data)
+    return errs, warns
+
+
+def paths_of(v) -> list:
+    """`decisions` — a path or a list of them."""
+    return [v] if isinstance(v, str) else list(v) if isinstance(v, list) else []
+
+
+def system_decisions(ws: Path, data: dict) -> list[Path]:
+    """The system-wide decision paths, resolved (absolute, or from the workspace; symlinks followed)."""
+    out = []
+    for x in paths_of(data.get("decisions")):
+        p = Path(str(x)).expanduser()
+        out.append((p if p.is_absolute() else ws / p).resolve())
+    return out
+
+
+_DEC = None
+
+
+def decisions_lib():
+    """`modules/audit/decisions.py` under its own name."""
+    global _DEC
+    if _DEC is None:
+        spec = importlib.util.spec_from_file_location("audit_decisions", Path(__file__).resolve().parent / "decisions.py")
+        _DEC = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_DEC)
+    return _DEC
+
+
+def check_decisions(ws: Path, data: dict, at) -> tuple[list[str], list[str]]:
+    """The decision paths (`system-audit.md#decisions`): read-only sources of the project's decisions; nothing else
+    outside the workspace becomes readable."""
+    dec = decisions_lib()
+    DOC_EXT, SECRET_NAME = dec.DOC_EXT, dec.SECRET_NAME  # noqa: N806
+    home, wsr = Path.home().resolve(), ws.resolve()
+    errs, warns = [], []
+    v = data.get("decisions")
+    if v is not None and (not paths_of(v) or not all(isinstance(x, str) and x for x in paths_of(v))):
+        errs.append(f"{at('decisions')}: decisions — a list of folders or documents")
+    for i, (x, p) in enumerate(zip(paths_of(v), system_decisions(ws, data))):
+        if not isinstance(x, str):
+            continue
+        if SECRET_NAME.search(p.name):
+            errs.append(f"{at('decisions', i)}: decisions {x} — a secrets file name: never a decision source")
+        elif not p.exists():
+            errs.append(f"{at('decisions', i)}: decisions {x} — not found")
+        elif p == Path(p.anchor) or p == home or p in home.parents:
+            errs.append(f"{at('decisions', i)}: decisions {x} — the file system root or the home folder: list the "
+                        "decision folder itself")
+        elif wsr in (p, *p.parents) or p in wsr.parents:
+            errs.append(f"{at('decisions', i)}: decisions {x} — the workspace, a folder around it or inside it (a clone "
+                        "too): a folder outside it; a repository's decisions — its `decisions` key")
+        else:
+            files, whole = dec.doc_walk(p)
+            if not files:
+                warns.append(f"{at('decisions', i)}: decisions {x} — no document files ({', '.join(DOC_EXT)})")
+            elif not whole:
+                warns.append(f"{at('decisions', i)}: decisions {x} — over {dec.MAX_FILES} documents: only the first "
+                             f"{dec.MAX_FILES} are read; list the decision folder itself")
+    for i, raw in enumerate(data.get("repos") or []):
+        rv = raw.get("decisions") if isinstance(raw, dict) else None
+        if rv is None:
+            continue
+        if not paths_of(rv) or not all(isinstance(x, str) and x for x in paths_of(rv)):
+            errs.append(f"{at('repos', i, 'decisions')}: decisions — a list of paths in the repository")
+            continue
+        for x in paths_of(rv):
+            parts = Path(x).parts
+            if Path(x).is_absolute() or x.startswith("~") or ".." in parts:
+                errs.append(f"{at('repos', i, 'decisions')}: decisions {x} — a path inside the repository, from its root")
+            elif SECRET_NAME.search(Path(x).name):
+                errs.append(f"{at('repos', i, 'decisions')}: decisions {x} — a secrets file name: never a decision source")
     return errs, warns
 
 
@@ -763,7 +845,9 @@ def set_repo_key(data: dict, i: int, key: str, value) -> None:
 
 
 def value_of(text: str, key: str = ""):
-    """A value of KEY=VALUE: `front` — a comma list (`ingress,waf`) or `none`."""
+    """A value of KEY=VALUE: `front` — a comma list (`ingress,waf`) or `none`; `decisions` — a comma list of paths."""
+    if key == "decisions" and text and not text.startswith("["):
+        return [x.strip() for x in text.split(",") if x.strip()]
     if key == "front" and text not in ("", "none") and not text.startswith("["):
         return [x.strip() for x in text.split(",") if x.strip()]
     return None if text == "" else _scalar(text, 0)
@@ -791,10 +875,10 @@ def cmd_edit(ws: Path, a) -> int:
                 print(f"{k}: a top-level scalar key ({', '.join(x for x in TOP if x not in ('repos', 'links', 'invariants'))});"
                       " repositories — add-repo / --repo / --remove-repo, links — confirm --link", file=sys.stderr)
                 return 2
-            if value_of(v) is None:
+            if value_of(v, k) is None:
                 data.pop(k, None)
             else:
-                data[k] = value_of(v)
+                data[k] = value_of(v, k)
     save(ws, data)
     print("saved")
     return report_check(ws)
@@ -844,6 +928,11 @@ def cmd_show(ws: Path, a) -> int:
         out.append(f"    {fr} {var} → {to} (confirmed)")
     out.append(f"tracker: {data['tracker']} (confirmed)" if data.get("tracker") else
                f"tracker: {tracker_of(ws)} — detected (workspace modules) — confirm")
+    dec = [str(x) for x in paths_of(data.get("decisions"))] + [f"{r['id']}:{x}" for r in repos(data)
+                                                               for x in paths_of(r.get("decisions"))]
+    out.append(f"decisions (read-only): {', '.join(dec)}" if dec else
+               "decisions: not listed — the code is not checked against the project's decisions (ADR); add: "
+               f"manifest.py edit {ws} decisions=<folder> or --repo <id> decisions=<path in it>")
     out.append(f"stand: {data.get('stand') or 'none — no runs against an environment'}; invariants: "
                f"{len(data.get('invariants') or [])}; max_agents: {data.get('max_agents', MAX_AGENTS)}")
     out.append(f"confirm all: manifest.py confirm {ws} --all; correct one: confirm {ws} <id>.<key>=<value>")

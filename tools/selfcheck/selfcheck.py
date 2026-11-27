@@ -14,8 +14,12 @@
       file; each side check only for changes under its folders; failure paths from the side folder — to the project's); a row —
       in docs/tasks/<KEY>/checks.jsonl, full output — in docs/tasks/<KEY>/checks-<mode>-<hash>.log (the newest KEEP_LOGS
       of a mode kept, older ones removed by the run); after a full run —
-      «checks slow down» when the full runs' median is over `selfcheck.budget` (minutes) or 1.5× the first runs
-  selfcheck.py slow <project>  — that check-time line alone (testing.md#check-budget; `parallel.py status`)
+      «checks slow down» when the full runs' median is over `selfcheck.budget` (minutes) or 1.5× the first runs since
+      the time base; a row keeps the load average at the start and the end (`load`) and the cores (`cpus`): a run with
+      load over the cores is «under load», not in the medians
+  selfcheck.py slow <project> [--time-reset --task KEY]  — that check-time line alone (testing.md#check-budget;
+      `parallel.py status`); `--time-reset` — a `time-base` row into the task's journal: growth counts from the runs after
+      it (the end of a «test infrastructure» task)
   selfcheck.py run [--project DIR] -- <command>  — a test or build command outside the gate (a narrow test while
       debugging, a wide run the guard stopped: `go test ./...`, `vitest run`, `playwright test` without files): the
       project's run lock and a machine slot, `nice`, the runner capped to `DF_CPUS`; its output and exit code, no journal row
@@ -546,13 +550,16 @@ def not_own(failure: str, files: list[str], sub) -> bool:
 
 # dependency files: a version change (SDK upgrade) changes the result of the same code — they enter the run hash
 DEP_FILES = ("go.mod", "go.sum", "go.work", "go.work.sum", "composer.json", "composer.lock",
-             "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml")
+             "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+             "pyproject.toml", "uv.lock", "poetry.lock", "requirements*.txt")
 
 
 def dep_files(project: Path, sub) -> list[str]:
-    """Dependency files of the project root and of the subproject `sub` that exist."""
+    """Dependency files of the project root and of the subproject `sub` that exist (a name with `*` — a glob)."""
     roots = [""] + ([f"{sub}/"] if sub else [])
-    return [r + n for r in roots for n in DEP_FILES if (project / (r + n)).is_file()]
+    return [r + n for r in roots for g in DEP_FILES
+            for n in (sorted(x.name for x in (project / r).glob(g) if x.is_file()) if "*" in g
+                      else [g] if (project / (r + g)).is_file() else [])]
 
 
 def tree_hash(project: Path, files) -> str:
@@ -983,7 +990,7 @@ ITG_ENV: dict = {}  # an integration run: DF_INTEGRATION_TIMEOUT (`-timeout` of 
 
 
 def format_files(project: Path, slots: dict, files: list[str], sub, container) -> list[str]:
-    """Slot `format` ({glob of the file name: command with `<files>`}): the formatter on the run's files before the checks
+    """Slot `format` ({glob of the file name: command with `<files>`, `{DF}` — the framework folder}): the formatter on the run's files before the checks
     — the form is fixed, not reported; the command runs from the check root (`--sub` with `composer.json`), in
     `--container` when given (a project not mounted there — «not run», never a stand copy). Lines for the output; a
     missing tool or config, a non-zero exit — «format: not run — …», not a failure: the checks then find the form."""
@@ -1001,7 +1008,7 @@ def format_files(project: Path, slots: dict, files: list[str], sub, container) -
         if not own:
             continue
         before = {f: (root / f).read_bytes() for f in own}
-        c = cmd.replace("<files>", " ".join(shlex.quote(f) for f in own))
+        c = cmd.replace("{DF}", shlex.quote(str(DF))).replace("<files>", " ".join(shlex.quote(f) for f in own))
         res = run_part("format", c, root, container, _Null(), [])
         touched = [f for f in own if (root / f).is_file() and (root / f).read_bytes() != before[f]]  # also on a failure:
         names = (": " + ", ".join(pre + f for f in touched[:5]) + (f" … {len(touched) - 5} more" if len(touched) > 5 else "")
@@ -1014,7 +1021,26 @@ def format_files(project: Path, slots: dict, files: list[str], sub, container) -
     return out
 
 
-def run_part(name, cmd, cwd: Path, container, log, fail_re, skip_re=(), pass_re=()) -> dict:
+PKGS_KEPT = 50  # the slowest packages a part keeps (slot `verify.durations`)
+
+
+def durations(lines: list[str], dur_re) -> dict[str, float]:
+    """{package: seconds} of a part's output by slot `verify.durations` (named groups `pkg` and `sec` or `ms`), the
+    PKGS_KEPT slowest."""
+    got: dict[str, float] = {}
+    for l in lines:
+        for rx_ in dur_re:
+            m = rx_.match(l)
+            if m:
+                d = m.groupdict()
+                t = float(d["sec"]) if d.get("sec") else float(d["ms"]) / 1000 if d.get("ms") else None
+                if t is not None and d.get("pkg"):
+                    got[d["pkg"]] = round(max(got.get(d["pkg"], 0.0), t), 2)
+                break
+    return dict(sorted(got.items(), key=lambda x: -x[1])[:PKGS_KEPT])
+
+
+def run_part(name, cmd, cwd: Path, container, log, fail_re, skip_re=(), pass_re=(), dur_re=()) -> dict:
     env = limit_env(dict(os.environ, DF_CPUS=cpus(), **stand_env(container), **ITG_ENV))
     argv = ["nice", "-n", "10", "sh", "-c", limited(cmd, cwd)]
     start = time.monotonic()
@@ -1052,8 +1078,9 @@ def run_part(name, cmd, cwd: Path, container, log, fail_re, skip_re=(), pass_re=
                                                                                        if rx.match(l)), None)] if m})
     passed = sorted({m.group(1) for l in lines for rx_ in pass_re for m in [rx_.match(l)] if m})
     took = [float(t.group(1)) for l in lines if any(rx_.match(l) for rx_ in pass_re) for t in [PASS_TIME.search(l)] if t]
+    pkgs = durations(lines, dur_re)
     return {"name": name, "cmd": cmd, "code": r.returncode, "sec": sec, "missing": missing, "eyes": eyes,
-            "skipped": skipped, "passed": passed, **({"slowest": max(took)} if took else {}),
+            "skipped": skipped, "passed": passed, **({"slowest": max(took)} if took else {}), **({"pkgs": pkgs} if pkgs else {}),
             "failures": [] if missing else failures(name, out, r.returncode, fail_re),
             "tail": (hits or lines[-15:])[:NEW_SHOWN] if r.returncode else []}
 
@@ -1585,6 +1612,22 @@ def settings_selfcheck(project: Path) -> dict:
 
 
 SLOW_GROWTH = 1.5  # the median of the last full runs over the first ones — «checks slow down»
+TIME_BASE = "time-base"  # a checks.jsonl row: growth counts from the full runs after the last one
+
+
+def load_avg() -> float | None:
+    """The 1-minute load average; none on a system without it."""
+    try:
+        return round(os.getloadavg()[0], 1)
+    except (OSError, AttributeError):
+        return None
+
+
+def loaded(r: dict) -> bool:
+    """A run under load: its load average over its cores at the start (after the run lock) or, less its own parallelism
+    (`par`, its own load), at the end; a row without them — not loaded."""
+    n, (start, end) = r.get("cpus"), ((r.get("load") or []) + [None, None])[:2]
+    return bool(n) and (start is not None and start > n or end is not None and end > n + (r.get("par") or 0))
 
 
 def run_kind(mode: str) -> str | None:
@@ -1596,28 +1639,44 @@ def run_kind(mode: str) -> str | None:
 
 def slow_lines(project: Path) -> list[str]:
     """Check time against the project's budget and its own first runs (testing.md#check-budget): the median of the
-    last 3 full runs over the budget or over 1.5× the first 3 — a line with the likely cause; point runs — the median of
-    the last 10 over the budget. Durations — the parts' `sec` of every task's checks.jsonl."""
+    last 3 full runs over the budget or over 1.5× the first 3 since the last `time-base` row — a line with the base and the
+    likely cause; point runs — the median of the last 10 over the budget. Runs under load (`loaded`) are not in the
+    medians — counted in the line; fewer than 3 clean runs — «too few clean runs», no signal. Durations — the parts'
+    `sec` of every task's checks.jsonl."""
     budget = settings_selfcheck(project).get("budget") or {}
     runs: dict[tuple, list] = {}
+    base = ""
     for j in checks.project_check_journals(project / "docs" / "tasks"):
         for line in j.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 r = json.loads(line)
             except ValueError:
                 continue
+            if isinstance(r, dict) and r.get("mode") == TIME_BASE:
+                base = max(base, str(r.get("time", "")))
+                continue
             kind = run_kind(r.get("mode", "")) if isinstance(r, dict) and r.get("parts") else None
             if kind and r.get("code") in (0, 1) and not any(x.get("missing") for x in r["parts"]):
                 runs.setdefault((kind, r.get("sub") or ""), []).append((r.get("time", ""), sum(x.get("sec") or 0 for x in r["parts"]) / 60, r))
     out = []
     for (kind, sub), xs in sorted(runs.items()):
-        xs.sort(key=lambda x: x[0])
+        print_kind = kind.replace("_", " ") + (f" ({sub})" if sub else "")
+        xs = sorted(xs, key=lambda x: x[0])
+        busy = [x for x in xs if loaded(x[2]) and str(x[0]) > base]
+        clean_rows = [x for x in xs if not loaded(x[2])]
+        clean = [x[1] for x in clean_rows]  # the budget — over every clean run
+        xs = [x for x in xs if not loaded(x[2]) and str(x[0]) > base]  # the growth — since the time base
         mins = [x[1] for x in xs]
         full = kind.endswith("full")
-        last = statistics.median(mins[-3:] if full else mins[-10:])
+        if len(clean) < 3:
+            if busy and full:
+                out.append(f"check time: {print_kind} — too few clean runs ({len(clean)}), under load: {len(busy)}, "
+                           f"median {statistics.median(x[1] for x in busy):.1f} min — no signal")
+            continue
+        last = statistics.median(clean[-3:] if full else clean[-10:])
         cap = budget.get(kind) if isinstance(budget.get(kind), (int, float)) else None
         first = statistics.median(mins[:3]) if full and len(mins) >= 6 else None
-        over = cap is not None and last > cap and len(mins) >= (3 if full else 5)
+        over = cap is not None and last > cap and len(clean) >= (3 if full else 5)
         grew = first is not None and first > 0 and last > SLOW_GROWTH * first
         if not (over or grew):
             continue
@@ -1626,12 +1685,62 @@ def slow_lines(project: Path) -> list[str]:
         esc = sum(any(str(w).startswith("full run:") for w in r.get("warn", [])) for r in integ)
         if kind.startswith("integration") and integ and esc * 3 >= len(integ):
             why.append(f"{esc} of the last {len(integ)} point integration runs were over integration_full_over packages")
-        why.append(f"{len(xs)} runs")
-        print_kind = kind.replace("_", " ") + (f" ({sub})" if sub else "")
+        why.append(f"{len(xs)} clean runs since " + (f"the time base {base[:10]}" if base else "the first")
+                   if grew else f"{len(clean)} clean runs")
+        if busy:
+            why.append(f"under load: {len(busy)}, median {statistics.median(x[1] for x in busy):.1f} min")
+        pk = grown(xs) if grew else slowest_pkgs(clean_rows[-1][2])
+        if pk:
+            why.append(pk)
         out.append(f"checks slow down: {print_kind} " + (f"{first:.1f} → " if first is not None else "") + f"{last:.1f} min"
                    + (f" (budget {cap} min)" if cap is not None else "") + "; " + ", ".join(why)
                    + " — propose a «test infrastructure» task to the user (approaches/process/testing.md#check-budget)")
     return out
+
+
+def run_pkgs(r: dict) -> dict[str, float]:
+    """{package: seconds} of a run — its parts' `pkgs` summed by package."""
+    out: dict[str, float] = {}
+    for p in r.get("parts") or []:
+        for k, v in (p.get("pkgs") or {}).items():
+            if isinstance(v, (int, float)):
+                out[k] = out.get(k, 0.0) + v
+    return out
+
+
+def grown(xs: list) -> str:
+    """The 3 packages grown most (seconds) from the first 3 runs to the last 3 (`xs` — (time, minutes, row), oldest
+    first), each with the first run over 1.5× its base median — its date and commit; no package times — ''."""
+    runs = [(x[0], x[2], run_pkgs(x[2])) for x in xs]
+    if not any(p for _, _, p in runs):
+        return ""
+    def med(rs, k):
+        vals = [p[k] for _, _, p in rs if k in p]
+        return statistics.median(vals) if vals else None
+    first, last = runs[:3], runs[-3:]
+    rows = []
+    for k in {k for _, _, p in runs for k in p}:
+        a, b = med(first, k), med(last, k)
+        if a is not None and b is not None and b > a:
+            rows.append((b - a, k, a, b))
+    out = []
+    for _, k, a, b in sorted(rows, reverse=True)[:3]:
+        since = next(((t, r) for t, r, p in runs[3:] if p.get(k, 0) > SLOW_GROWTH * a), None)
+        out.append(f"{k} {a:.0f} → {b:.0f} s" + (f" (from {str(since[0])[:10]}"
+                                                 + (f", {since[1]['head'][:8]}" if since[1].get("head") else "") + ")" if since else ""))
+    return "grew most: " + "; ".join(out) if out else ""
+
+
+def slowest_pkgs(r: dict) -> str:
+    """The 3 slowest packages of a run — a budget signal without a growth base."""
+    p = sorted(run_pkgs(r).items(), key=lambda x: -x[1])[:3]
+    return "slowest: " + "; ".join(f"{k} {v:.0f} s" for k, v in p) if p else ""
+
+
+def time_reset(project: Path, task: str) -> str:
+    """A `time-base` row into the task's journal: check-time growth counts from the full runs after it."""
+    write_row(project, task, {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": TIME_BASE})
+    return f"check time: the time base set ({task}) — growth counts from the next full runs"
 
 
 def integration_full_over(project: Path) -> int:
@@ -1880,6 +1989,7 @@ def cmd_run(args):
     fail_re = [re.compile(x, re.M) for x in slots.get("verify.failures", [])]  # slot of the stack module
     skip_re = [re.compile(x) for x in slots.get("verify.skipped", [])]
     pass_re = [re.compile(x) for x in slots.get("verify.passed", [])]
+    dur_re = [re.compile(x) for x in slots.get("verify.durations", [])]
     itg = [] if args.integration or mode == "baseline" else integration_files(project, slots, files)
     if itg:
         warn.append(f"files built only by the integration run ({len(itg)}: {', '.join(itg[:3])}) — tests in them are not "
@@ -1912,6 +2022,7 @@ def cmd_run(args):
             warn.append(f"-timeout {go_v} ≥ the part limit {PART_TIMEOUT} s: a hung package is killed by the part limit "
                         "without Go's goroutine dump — lower selfcheck.integration_timeout or raise selfcheck.part_timeout")
     held = lock(project, mode)
+    load0 = load_avg()  # after the wait: the neighbours' load, not the queue's
     log_path = journal(project, args.task).with_name(f"checks-{mode}-{digest[:8]}.log")  # one per run
     log_path.parent.mkdir(parents=True, exist_ok=True)
     prune_logs(log_path, mode)
@@ -1921,11 +2032,11 @@ def cmd_run(args):
             log.write(itg_line + "\n\n")
         for name, cmd in parts:
             print(f"$ {cmd}", flush=True)
-            res = run_part(name, cmd, cwd, args.container, log, fail_re, skip_re, pass_re)
+            res = run_part(name, cmd, cwd, args.container, log, fail_re, skip_re, pass_re, dur_re)
             alt = spare.get(cmd)
             if res["missing"] and alt:  # main command missing in the project — the slot fallback
                 print(f"  {en('selfcheck.not-run')} — fallback: $ {alt}", flush=True)
-                res = run_part(part_name(alt), alt, cwd, args.container, log, fail_re, skip_re, pass_re)
+                res = run_part(part_name(alt), alt, cwd, args.container, log, fail_re, skip_re, pass_re, dur_re)
             results.append(res)
             state = f"{en('selfcheck.not-run')}: {res['timeout']}" if res.get("timeout") else en("selfcheck.not-run") if res["missing"] else (
                 "ok" if res["code"] == 0 else f"{en('selfcheck.red')} ({len(res['failures'])})")
@@ -2019,8 +2130,9 @@ def cmd_run(args):
            **({"full_tree": itg_tree} if args.integration and "+full" in mode else {}),
            "hash": digest, "framework": stamp, "code": code,
            "failures": found, "new": new, "foreign": foreign, "expected": expected, "inherited": inherited, "base_note": lazy_note,
-           "parts": [{k: r[k] for k in ("name", "code", "sec", "missing", "eyes", "skipped", "slowest") if k in r} for r in results],
-           "warn": warn,
+           "parts": [{k: r[k] for k in ("name", "code", "sec", "missing", "eyes", "skipped", "slowest", "pkgs") if k in r} for r in results],
+           "head": rev(project, "HEAD"),
+           "warn": warn, "load": [load0, load_avg()], "cpus": os.cpu_count(), "par": int(cpus()),
            **({"status": "not-run", "reason": f"own tests not run: {', '.join(unrun[:5])} — the planned break "
                f"({', '.join(breaks[:3])}) stops their build"} if unrun else {})}
     write_row(project, args.task, row)
@@ -2357,7 +2469,18 @@ def main():
         p.add_argument("--container")
         return cmd_prefix(p.parse_args(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "slow":  # check time against the budget and the first runs (parallel.py status)
-        for line in slow_lines(Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else Path.cwd()):
+        p = argparse.ArgumentParser(prog="selfcheck.py slow")
+        p.add_argument("project", nargs="?", default=".")
+        p.add_argument("--time-reset", action="store_true", help="a time-base row: growth counts from the runs after it")
+        p.add_argument("--task", help="the task whose journal gets the time-base row")
+        a = p.parse_args(sys.argv[2:])
+        project = Path(a.project).resolve()
+        if a.time_reset:
+            if not a.task:
+                p.error("--time-reset needs --task")
+            print(time_reset(project, a.task))
+            return 0
+        for line in slow_lines(project):
             print(line)
         return 0
     if len(sys.argv) > 1 and sys.argv[1] == "gate":

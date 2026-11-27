@@ -34,7 +34,8 @@ carry a fixed folder up to two levels (`.github/workflows/*.yml`).
 `tools` (machine requirements, `tools/install/doctor.py`) — when present: a list of objects with `name`, `why`, `required`
 (bool), optional `check`, `version` (regex with a group, needs `check`), `min` (needs `version`), `ready` {check, fix},
 `install` {macos, linux, url}; the same for `core/tools.json` and `maintain/tools.json`.
-Prints the level of each stack module by its chain (incomplete / basic / full); an organization has no level.
+Prints the level of each stack module by its chain (incomplete / basic / full; full of a chain with layer rules —
+`structure.layers` or `structure.layer-contents` — also needs `layers.check`); an organization has no level.
 """
 import argparse
 import json
@@ -62,6 +63,9 @@ BASIC = REQUIRED + ("review.tags", "example")
 OVERRIDABLE = en("modules.overridable")
 GUARD = "guard"  # stops before action: a slot of any module kind, for hosting — next to host.*
 FULL = BASIC + ("lint", "module.selfcheck", "ab.task")
+# a stack with layer rules (its chain declares the layout's layers) — full only with their program check (an audit runs it)
+LAYERED = ("structure.layers", "structure.layer-contents")
+LAYERS_CHECK = "layers.check"
 MAINTENANCE = ("module.selfcheck", "ab.task")  # run from the framework repository; slots.py hides them from roles
 TITLE_MAX = 40
 
@@ -188,7 +192,7 @@ def check_template(path, version, slots, problems, directions=None):
                 check_path(v, path.parent, problems, w, anchors=False)
 
 
-TOOL_KEYS = {"name", "why", "required", "check", "version", "min", "ready", "install"}
+TOOL_KEYS = {"name", "why", "required", "check", "version", "min", "ready", "install", "slots"}
 
 
 def check_tools(value):
@@ -219,6 +223,9 @@ def check_tools(value):
                 out.append(f"{w}: version — regular expression does not parse — {e}")
         if isinstance(x.get("min"), str) and not re.fullmatch(r"\d+(\.\d+){0,2}", x["min"]):
             out.append(f"{w}: min — a version like 3.10")
+        if "slots" in x and not (isinstance(x["slots"], list) and x["slots"]
+                                 and all(isinstance(v, str) and v for v in x["slots"])):
+            out.append(f"{w}: slots — a list of slot names")
         ready = x.get("ready")
         if ready is not None and not (isinstance(ready, dict) and set(ready) <= {"check", "fix"}
                                       and all(isinstance(ready.get(k), str) and ready[k] for k in ("check", "fix"))):
@@ -361,9 +368,14 @@ def check_override(target, mine, name, mychain, allm, mdir, problems, where):
         check_path(mine, mdir, problems, w)
 
 
+def full_slots(inchain) -> tuple:
+    """Slots of the full level for this chain: `FULL`, plus `layers.check` when the chain has layer rules (`LAYERED`)."""
+    return FULL + ((LAYERS_CHECK,) if any(s in inchain for s in LAYERED) else ())
+
+
 def level_low(inchain) -> bool:
-    """The chain's slots give a level below full (`FULL`)."""
-    return not all(s in inchain for s in FULL)
+    """The chain's slots give a level below full (`full_slots`)."""
+    return not all(s in inchain for s in full_slots(inchain))
 
 
 def main(argv=None):
@@ -482,7 +494,7 @@ def main(argv=None):
             if lack:
                 problems.append(f"{where}: no mandatory slots in the chain {' → '.join(mychain)}: {', '.join(lack)}")
             else:
-                level = "full" if all(s in inchain for s in FULL) else "basic" if all(
+                level = "full" if all(s in inchain for s in full_slots(inchain)) else "basic" if all(
                     s in inchain for s in BASIC) else "incomplete"
                 info.append(f"{name}: level {level} (chain {' → '.join(mychain)})")
             mine = m.get("slots", {})

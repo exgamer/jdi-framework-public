@@ -150,5 +150,111 @@
       "*/tests/*"
     ],
     "message": "a scope, a boot()/booted() hook or a column-list constant in a model — the model has no queries or hook side effects; a query — whole in the repository method (backend architecture/layers.md, «Layer rules shared by stacks»)"
+  },
+  {
+    "id": "blade-raw-output",
+    "tag": "xss",
+    "candidate": true,
+    "regex": "\\{!!",
+    "include": [
+      "resources/views/*.blade.php",
+      "*/resources/views/*.blade.php"
+    ],
+    "exclude": [],
+    "message": "unescaped Blade output `{!! !!}` — `{{ }}`; raw HTML only with a stated reason and sanitizing (laravel/security.md#xss)"
+  },
+  {
+    "id": "csrf-except",
+    "tag": "csrf",
+    "candidate": true,
+    "regex": "validateCsrfTokens\\(\\s*except:\\s*\\[(?:\\s|//[^\\n]*)*['\"\\w\\\\]|(?:Verify|Validate)CsrfToken::except\\(\\s*\\[(?:\\s|//[^\\n]*)*['\"\\w\\\\]|class\\s+\\w*CsrfToken\\b[\\s\\S]*?\\$except\\s*=\\s*\\[(?:\\s|//[^\\n]*)*['\"\\w\\\\]",
+    "include": [
+      "*.php",
+      "bootstrap/app.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "routes excluded from CSRF — each exclusion needs a reason (a webhook with a signature); a state-changing browser route — no exclusion (laravel/security.md#csrf)"
+  },
+  {
+    "id": "dynamic-model",
+    "tag": "dynamic-mass-assignment",
+    "candidate": true,
+    "regex": "['\"]\\\\?App\\\\{1,2}(?:\\w+\\\\{1,2})*Models\\\\{1,2}['\"]\\s*\\.|\"\\\\?App\\\\{1,2}(?:\\w+\\\\{1,2})*Models\\\\{1,2}\\{?\\$|->(?:update|fill|forceFill|create|forceCreate|updateOrCreate|insert)\\(\\s*\\[\\s*\\$\\w+\\s*=>",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "include": [
+      "*.php"
+    ],
+    "exclude": [
+      "*/tests/*",
+      "*/database/*"
+    ],
+    "message": "model class or field name built from a variable — without a model and field allowlist it bypasses $fillable (laravel/security.md#dynamic-mass-assignment)"
+  },
+  {
+    "id": "trust-proxies-any",
+    "tag": "spoofable-rate-limit",
+    "candidate": true,
+    "regex": "trustProxies\\(\\s*(?:at:\\s*)?['\"]\\*['\"]|TrustProxies::at\\(\\s*['\"]\\*['\"]|class\\s+TrustProxies\\b[\\s\\S]*?\\$proxies\\s*=\\s*['\"]\\*['\"]",
+    "include": [
+      "*.php",
+      "bootstrap/app.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "every proxy trusted — X-Forwarded-For sets $request->ip(), a limit by IP is bypassed; list own proxies (laravel/security.md#spoofable-rate-limit)"
+  },
+  {
+    "id": "pgsql-no-statement-timeout",
+    "tag": "query-without-timeout",
+    "candidate": true,
+    "missing": "statement_timeout",
+    "unless": "\\A(?![\\s\\S]*'default'\\s*=>\\s*(?:env\\(\\s*'DB_CONNECTION'\\s*,\\s*)?'pgsql')",
+    "include": [
+      "config/database.php",
+      "*/config/database.php"
+    ],
+    "exclude": [],
+    "message": "default connection pgsql without statement_timeout — server_options, value from env; another way (listener, ALTER ROLE) — by Laravel version and pgbouncer (laravel/conventions.md#big-queries)"
+  },
+  {
+    "id": "foreign-key-implicit",
+    "tag": "foreign-key-implicit",
+    "regex": "->(?:foreign|constrained)\\((?=[^;]*;)(?:(?![^;]*(?:->o|O)nUpdate\\()|(?![^;]*(?:->o|O)nDelete\\())",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "include": [
+      "database/migrations/*.php",
+      "*/database/migrations/*.php"
+    ],
+    "exclude": [],
+    "message": "foreign key without explicit onUpdate()/onDelete() — both explicit, RESTRICT by default (laravel/sdk/migrations.md, «Foreign key constraints»)"
+  },
+  {
+    "id": "drop-index-schema",
+    "tag": "drop-index-without-schema",
+    "regex": "->dropIndex\\(",
+    "skip": "^\\s*(?:\\*|//|#(?!\\[))",
+    "unless": "\\A(?![\\s\\S]*(?:\\$tableName\\s*=|Schema::(?:table|create)\\()\\s*['\"]\\w+\\.\\w+['\"])",
+    "include": [
+      "database/migrations/*.php",
+      "*/database/migrations/*.php"
+    ],
+    "exclude": [],
+    "message": "dropIndex() on a table in its own schema omits the schema — DB::statement('DROP INDEX <schema>.<name>') (laravel/sdk/migrations.md, «Required rules»)"
+  },
+  {
+    "id": "raw-sql-value-interpolated",
+    "tag": "sql-injection",
+    "regex": "DB::(?:select|update|insert|delete|statement|unprepared)\\(\\s*(?!['\"]\\s*(?i:CREATE|ALTER|DROP|COMMENT|GRANT|SET)\\b)(?:\"[^\"]*?(?:=|<|>|(?i:\\bIN\\s*\\(|\\bVALUES\\s*\\(|\\bLIKE))\\s*'?\\{?\\$(?!this->)[A-Za-z_]|(?:'[^']*|\"[^\"]*)(?:=|<|>|(?i:\\bIN\\s*\\(|\\bVALUES\\s*\\(|\\bLIKE))\\s*'?['\"]\\s*\\.\\s*\\$(?!this->)[A-Za-z_])",
+    "include": [
+      "*.php",
+      "database/migrations/*.php"
+    ],
+    "exclude": [
+      "*/tests/*"
+    ],
+    "message": "a value interpolated or concatenated into raw SQL (not DDL) — `?` placeholders and bindings; an identifier — a `$this->` property (laravel/sdk/migrations.md, data migration; laravel/security.md#sql-injection)"
   }
 ]

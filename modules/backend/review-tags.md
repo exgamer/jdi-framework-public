@@ -93,6 +93,8 @@ Tags of any server stack: layers and code placement, transactions, concurrency, 
 
 | Tag | Level | Essence | Rule source |
 |---|---|---|---|
+| `foreign-key-implicit` | [ERROR] | A new foreign key without explicit `ON DELETE`/`ON UPDATE` behavior | `patterns/migrations.md`; `checklist.md#migration-safe` |
+| `migration-run-at-startup` | [ERROR] | Migrations or schema creation run by the application at startup instead of a separate command | `patterns/migrations.md` |
 | `schema-not-approved` | [ERROR] / [WARNING] | A DB structure change is not in «DB schema» of `design.md` or not approved; review without `design.md` — [WARNING] "check schema approval" | `patterns/migrations.md`, «DB schema»; slot `org.approval`; `approaches/process/review.md`, «Beyond the diff», item 4a |
 
 ## Style and text

@@ -645,6 +645,8 @@ term("facts.stale", "stale", "устарел", where="tools/facts/facts.py: `sta
 term("facts.data-age", "Data age", "Давность данных", where="tools/facts/facts.py: `Data age: <N> months` in requirements.md (sources.md#fresh)")
 # answers.md approval of a migration (skills/jdi, Phase 2; tools/plan/plan.py)
 term("answers.db-schema", "DB schema", "Схема БД", "схема БД", where="answers.md line approving a migration: `DB schema: yes`")
+term("answers.decisions", "Decisions", "Решения", where="answers.md section with the user's answers (role-chain.md, artifacts; tools/plan/plan.py: "
+     "a non-empty section — Phase 2 passed)")
 term("answers.yes", "yes", "approved", "agreed", "ok", "да", "согласовано", "одобрено", "ок", where="answers.md approval word on the «DB schema» line")
 # other artifact templates checked by tools/guard/result.py
 _BUG = "bug.md section (approaches/process/bugfix.md, «bug.md»)"
@@ -656,6 +658,29 @@ _TH = "threats.md table column (approaches/process/security.md, mode `design`)"
 for _k, _en, _ru in (("where", "Where", "Где"), ("threat", "Threat", "Угроза"), ("tag", "Tag", "Тег"),
                      ("measure", "Measure", "Мера"), ("layer", "Layer", "Слой"), ("test", "Test", "Тест")):
     term(f"threats.col.{_k}", _en, _ru, where=_TH + "; matched as a prefix")
+term("threats.section.decisions", "Decisions needed", "Решения", "Нужные решения", "Требуются решения",
+     where="threats.md: the only `## ` heading (prefix; approaches/process/security.md, mode `design`; tools/guard/result.py)")
+# `## ` headings of requirements.md and mr-<number>.md — prefix (tools/guard/result.py: a heading off the list)
+_REQ = "requirements.md heading (prefix; approaches/process/analysis.md, format; tools/guard/result.py: a heading off the list)"
+for _k, _en, *_ru in (("participants", "Participants", "Участники"), ("scenarios", "Scenarios", "Сценарии"),
+                      ("rules", "Business rules", "Бизнес-правила", "Бизнес правила", "Правила"),
+                      ("invariants", "Invariants", "Инварианты"), ("nfr", "Non-functional", "Нефункциональные"),
+                      ("boundaries", "Boundaries", "Границы"), ("screens", "Screens", "Экраны"),
+                      ("terms", "Terms", "Термины", "Глоссарий"),
+                      ("ambiguities", "Ambiguities", "Неясности", "Неоднозначности", "Открытые вопросы")):
+    term(f"req.section.{_k}", _en, *_ru, where=_REQ)
+_MR = "mr-<number>.md heading (prefix; approaches/process/mr-threads.md, Step 4; tools/guard/result.py mr)"
+for _k, _en, *_ru in (("comments", "Comments", "Комментарии"), ("asks", "Author asks", "Автор просит", "Просьбы автора"),
+                      ("decisions", "Decisions", "Решения"), ("plan", "Fix plan", "План исправлений", "План правок"),
+                      ("replies", "Thread replies", "Ответы в треды", "Ответы на треды", "Ответы"),
+                      ("result", "Result", "Итог", "Результат")):
+    term(f"mr.section.{_k}", _en, *_ru, where=_MR)
+# rules-log.md header columns (core/rules-evolution.md, entry format; tools/guard/result.py) — prefix
+_RLC = "rules-log.md header column (prefix; core/rules-evolution.md, entry format; tools/guard/result.py)"
+for _k, _en, *_ru in (("type", "Type", "Тип"), ("where", "Where", "Где"), ("what", "What happened", "Что произошло", "Что случилось"),
+                      ("rule", "Rule", "Правило"), ("done", "What was done", "Что сделано"),
+                      ("who", "Who decided", "Кто решил"), ("proposal", "Proposal", "Предлож")):
+    term(f"rlog.col.{_k}", _en, *_ru, where=_RLC)
 # review / critique / factcheck reports (approaches/process/review.md «Report», «Persistence»; tools/guard/result.py)
 _REP = "review.md report (approaches/process/review.md, «Persistence»)"
 term("report.sec.security", "Security", "Безопасность", where=_REP + ": finding section heading (after an emoji), level [SECURITY]")

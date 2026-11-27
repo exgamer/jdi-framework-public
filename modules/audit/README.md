@@ -22,6 +22,17 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
     ref: release
 ```
 
+Optional `decisions` — the project's architecture decisions (ADR), read-only: of a repository — paths in it, system-wide — a
+local folder (`system-audit.md#decisions`). `pin` copies a local folder's documents into the run and parses the records
+(`decisions.py`):
+
+```yaml
+decisions: [../Документация/Техника/adr]
+repos:
+  - repo: git@git.example.com:shop/api.git
+    decisions: [docs/adr]
+```
+
 - `manifest.py init <ws>` — the wizard; `add-repo`, `edit`, `confirm` — edits; `check` — validation.
 - `audit.py pin|scan|map|merge|delta|status <ws>` — the phases done by script; the run — `<ws>/docs/tasks/system-audit-<date>/`.
   `pin` puts the clones without the user's «yes» into `untrusted_code` of `<ws>/.jdi/settings.json` (`tools/guard/untrusted.py`):
@@ -51,6 +62,9 @@ repositories, tracker. Optional `recipients` — who receives the report. A repo
   decision on tasks (the team's answer, `/jdi-audit respond`): exceptions per finding into `<ws>/.jdi/suppressions.json`,
   applied to the run's `findings.jsonl` at once, kept for the next runs; then `tasks`, `report` (after `clean` —
   the components' role, stack and tests fact kept in `state.json`, the owner — from the last `tasks.json`).
+- `audit.py context <ws> [--light]` — the system context `system/` for `/jdi` tasks in the components' projects
+  (`approaches/process/systems.md#context`); a finished `report` writes it too; `--light` — a run «context only»
+  (`/jdi-audit --context`): the findings of the last full run kept.
 - `audit.py report <ws> [--html-only] [--lang ru|en] [--draft]` — `report/report.pdf` of the run by `modules/pdf`,
   «confidential», by slot `audit.assessment`. The coordinator's `summary.json` is required (schema —
   `modules/audit/skills/jdi-audit/SKILL.md`, Phase 10): a field missing — exit 1 naming it; `--draft` — a report stamped «Черновик».

@@ -603,6 +603,65 @@ def run(a, project: Path) -> int:
     return run_go(project, a.base, a.profile)
 
 
+DEPGUARD = re.compile(r"^(\S+?\.go):(\d+):\d+: (import '([^']+)' is not allowed from list '([\w-]+)'.*?) \(depguard\)$")
+
+
+def layers(a, project: Path) -> tuple[int | None, str]:
+    """`lint.py go <project> --layers` (slot `layers.check`): only depguard of the config `render_go` builds — the layer and
+    domain rules of the full run (`--enable-only depguard`); static (packages are type-checked, nothing of the project
+    runs: no cgo for a folder of `untrusted_code`, the local Go toolchain, no go.work), nothing written into the project;
+    `--no-install` — the module cache only (`GOPROXY=off`). Findings — `file:line: message (tag) 🪪 depguard:<rule>`, the
+    tag — the rule's `RULES.md` row (`lint.rule_tag`); a layer folder the rules do not know (`layer_notes`), only `pkg/` —
+    printed and «partial» in the summary."""
+    if not (project / "go.mod").is_file():
+        return None, "layout not recognized — no go.mod at the root"
+    inner = {p.name for p in (project / "internal").iterdir() if p.is_dir()} if (project / "internal").is_dir() else set()
+    known = inner & (set(LAYER_DIRS) | {"common", "pkg"})
+    if not known and not (project / "pkg").is_dir():
+        return None, f"layout not recognized — no internal/{{{','.join(LAYER_DIRS)}}} (modules/go/structure.md)"
+    if not shutil.which("golangci-lint"):
+        return None, "golangci-lint is not installed"
+    partial = layer_notes(project) + ([] if known else ["no internal/ layers — only the pkg/ rules applied"])
+    for note in partial:
+        print(note)
+    cfg_dir = CACHE / (project.name + "-" + hashlib.sha1(str(project).encode()).hexdigest()[:8])
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    cfg = cfg_dir / "golangci-layers.yml"
+    cfg.write_text(render_go(project, a.profile), encoding="utf-8")
+    offline = getattr(a, "no_install", False)
+    env = dict(os.environ, PWD=str(project), GOTOOLCHAIN="local", GOWORK="off",
+               **({"GOPROXY": "off"} if offline else {}),
+               **({"CGO_ENABLED": "0"} if getattr(a, "untrusted", False) else {}))
+    cmd = ["golangci-lint", "run", "--config", str(cfg), "--enable-only", "depguard", "--concurrency", lint.cpus(),
+           "--max-same-issues", "0", "--max-issues-per-linter", "0", "--allow-serial-runners", "./..."]
+    try:
+        res = subprocess.run(cmd, cwd=project, env=env, capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, f"golangci-lint: {type(e).__name__}"
+    out = res.stdout + res.stderr
+    broken = [x for x in out.splitlines() if "(typecheck)" in x or "level=error" in x]
+    if broken or res.returncode not in (0, 1) or not re.search(r"^\d+ issues?[.:]", out, re.M):
+        tail = broken[:1] or [x for x in out.splitlines() if x.strip()][-1:] or [f"exit {res.returncode}"]
+        if broken and offline and re.search(r"GOPROXY=off|module lookup disabled|cannot find module|missing go\.sum", out):
+            return None, f"dependencies not downloaded (no network permission) — {tail[0][:200]}"
+        return None, f"packages did not load — {tail[0][:300]}" if broken else f"golangci-lint: {tail[0][:300]}"
+    n = 0
+    mod = module_of(project)
+    for line in out.splitlines():
+        m = DEPGUARD.match(line)
+        if not m:
+            continue
+        rule, pkg = m.group(5), m.group(4)
+        hint = "/".join(pkg.removeprefix(mod + "/").split("/")[:2])  # internal/workflows — the row naming it
+        tag = lint.rule_tag(a.profile or "go", rule, hint)
+        n += tag is not None
+        print(f"{m.group(1)}:{m.group(2)}: {m.group(3)} ({tag}) 🪪 depguard:{rule}" if tag else
+              f"{m.group(1)}:{m.group(2)}: candidate — verify: {m.group(3)} — no RULES.md row for this rule 🪪 depguard:{rule}")
+    version = re.search(r"version (\S+)", subprocess.run(["golangci-lint", "--version"], capture_output=True, text=True).stdout)
+    tool = f"depguard, golangci-lint {version.group(1) if version else '?'}"
+    return n, tool + (f"; partial: {'; '.join(partial)}" if partial else "")
+
+
 def finished(output: str) -> bool:
     """The run reached the end (with or without findings) rather than crashed."""
     # typecheck outside tests — code not parsed, other linters skipped the package; tests — rerun with --tests=false

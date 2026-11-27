@@ -16,6 +16,13 @@ so the proof on the example proves the template too.
   lint.py go <project> --render     — print the built config (for comparison and reading)
   lint.py php <project> --sub <subproject> [--container NAME] [--base REV]  (no container — found by mount or asked once and
                                      remembered) — PHP: the framework's phpstan in the project's PHP container
+  lint.py <stack> <project> --layers [--no-install] — only the layer check of the stack and its profile (slot `layers.check`,
+                                     `core/modules.md`): the same rules the full run builds (the engine's `layers` hook),
+                                     static — no code of the project runs, nothing is written into it (a folder of
+                                     `untrusted_code` too: a system audit's clone); findings `file:line: message (tag) 🪪
+                                     <tool>:<rule>`, the last line `layers: ran (<tool>); findings: N` or `layers: not run —
+                                     <reason>`; exit 0 — ran clean, 1 — findings, 2 — not run; `--no-install` — no downloads;
+                                     the first LAYERS_SHOWN finding lines and «… N more», `--all` — every one
   Rules — of the engine (language, core layers) and of the profile chain (framework, SDK module). Two profiles of one stack
   not on one chain — exit 2 with the reason. What each stack and profile catches — the `RULES.md` table next to the
   module's `lint.engine` slot file.
@@ -45,6 +52,16 @@ CACHE = Path.home() / ".cache" / "jdi-lint"
 
 # Agents used `git add -N` so new files get checked: they are counted anyway (git ls-files --others)
 NEW_FILES_NOTE = "new task files (not in git): {} — included, no `git add` needed"
+
+# The summary of `--layers` (slot `layers.check`, `core/modules.md`) — the one form its callers read (a system audit)
+LAYERS_SHOWN = 40  # finding lines `--layers` prints; `--all` — every one (a system audit reads the whole list)
+LAYERS_FINDING = re.compile(r"^\S[^:]*:\d+: .* 🪪 \S+$")
+LAYERS_LINE = re.compile(r"^layers: (?:ran \((?P<tool>.+)\); findings: (?P<n>\d+)|not run — (?P<why>.+))$")
+
+
+def layers_summary(tool: str | None, n: int | None = None, why: str = "") -> str:
+    """`layers: ran (<tool>); findings: N` or `layers: not run — <why>` (`n` None — not run)."""
+    return f"layers: ran ({tool}); findings: {n}" if n is not None else f"layers: not run — {why}"
 
 
 def cpus() -> str:
@@ -95,6 +112,46 @@ def profile_of(project: Path, stack: str):
     return lint_profile(project, stack, allm)
 
 
+def rule_key(rule: str) -> str:
+    """One form of a config rule name: camelCase and `-` → snake_case (phpat `testXDoesY` = RULES.md `test_x_does_y`)."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", rule).replace("-", "_").lower()
+
+
+@functools.lru_cache(maxsize=None)
+def rule_rows(name: str) -> tuple[tuple[str, str, str], ...]:
+    """(config rule key, tag, «Catches exactly») of every row of the chain's `RULES.md` tables — the one rule → tag source."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ruleset import TAG, _rows  # noqa: PLC0415 — the one reader of the rule tables
+    out = []
+    for _, _, path in links(name):
+        table = path.parent / "RULES.md"
+        if not table.is_file():
+            continue
+        for cells in _rows(table.read_text(encoding="utf-8")):
+            tags = TAG.findall(cells[1]) if len(cells) >= 7 else []
+            out += [(rule_key(r.strip()), tags[0], cells[3]) for r in cells[2].split(";") if tags and r.strip()]
+    return tuple(out)
+
+
+def rule_tag(name: str, rule: str, hint: str = "") -> str | None:
+    """The tag of a concrete config rule by the chain's `RULES.md` rows (`rule_rows`): the same key, else the row whose
+    key shares the longest ending of at least two words (a rule generated per domain or module — `orders-no-other-domains`
+    ~ the table's `billing-no-other-domains`); several rows of that key — the one whose «Catches exactly» names `hint`
+    (the imported path part); none — None (the caller prints a candidate)."""
+    key, rows = rule_key(rule), rule_rows(name)
+    same = [r for r in rows if r[0] == key]
+    if not same:
+        def tail(k: str) -> int:
+            a, b = k.split("_")[::-1], key.split("_")[::-1]
+            n = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            return n if n >= 2 else 0
+        best = max((tail(r[0]) for r in rows), default=0)
+        same = [r for r in rows if best and tail(r[0]) == best]
+    if not same:
+        return None
+    return next((r[1] for r in same if hint and hint in r[2]), same[0][1])
+
+
 def remainder(chain_: list[tuple[str, str, Path]]) -> str:
     """Remainder of the chain's rules from the modules' `RULES.md` tables — what the run cannot see: the reviewer need not open the tables."""
     lines = []
@@ -127,8 +184,16 @@ def main():
     p.add_argument("--container", help="php: the project PHP container (default — found or asked, php_container.py of module php)")
     p.add_argument("--setup", action="store_true", help="project install (install.sh): what the stack engine needs once "
                    "(PHP — pick the container and remember it); engines without setup — nothing")
+    p.add_argument("--layers", action="store_true", help="only the layer check (slot layers.check): static, read-only; "
+                   "the last line — `layers: ran (<tool>); findings: N` or `layers: not run — <reason>`")
+    p.add_argument("--all", action="store_true", help="--layers: every finding line (default — the first LAYERS_SHOWN)")
     a = p.parse_args()
     why = untrusted(a.project, Path(a.project) / a.sub if a.sub else None)
+    if a.layers:
+        if a.base or a.render or a.setup:
+            p.error("--layers — the whole project, without --base, --render, --setup")
+        a.untrusted = bool(why)  # static: allowed on a folder whose code does not run here, the engine runs none of it
+        return layers(a)
     if why:
         print(f"lint.py: run not performed — {why}", flush=True)
         return 2
@@ -157,6 +222,44 @@ def main():
     else:
         sys.stdout.write("\nthe run did not reach the end — no remainder: check checklist items in full\n")
     return code
+
+
+def layers(a) -> int:
+    """`--layers`: the engine's `layers(a, project)` hook — prints finding lines, returns (findings, tool) when it ran or
+    (None, reason); a stack without the hook, an engine that exits early (`sys.exit`, a `not run: …` line) — «not run»."""
+    project = Path(a.project).expanduser().resolve()
+    try:
+        a.profile = profile_of(project, a.stack)
+    except ValueError as e:
+        print(layers_summary(None, why=str(e)), flush=True)
+        return 2
+    engine = load(a.stack)
+    if not hasattr(engine, "layers"):
+        print(layers_summary(None, why=f"stack {a.stack} has no layer check"), flush=True)
+        return 2
+    import io
+    buf, out = io.StringIO(), sys.stdout
+    sys.stdout = buf  # the engine's lines — kept, then printed with the finding lines capped
+    try:
+        n, tool = engine.layers(a, project)
+    except SystemExit as e:
+        last = [x for x in buf.getvalue().splitlines() if x.strip()][-1:] or [f"exit {e.code}"]
+        n, tool = None, re.sub(r"^(?:\S+: )?not run:?\s*(?:— )?", "", last[0]) if isinstance(e.code, int) else str(e.code)
+    except Exception as e:  # noqa: BLE001 — an engine crash is «not run» (exit 2), never «findings» (exit 1)
+        n, tool = None, f"{type(e).__name__}: {' '.join(str(e).split())[:300]}"
+    finally:
+        sys.stdout = out
+    lines = buf.getvalue().splitlines()
+    hits = [x for x in lines if LAYERS_FINDING.match(x)]
+    shown = hits if a.all else hits[:LAYERS_SHOWN]
+    keep = set(shown)
+    body = [x for x in lines if not LAYERS_FINDING.match(x) or x in keep]
+    if body:
+        print("\n".join(body))
+    if len(hits) > len(shown):
+        print(f"… {len(hits) - len(shown)} more — `--all` prints every finding")
+    print(layers_summary(tool, n) if n is not None else layers_summary(None, why=tool), flush=True)
+    return 2 if n is None else 1 if n else 0
 
 
 class Tee:

@@ -25,11 +25,15 @@ from files.
         `--lang` — the run's language (default ru, kept for a pin of the same run): `brief.md`, `merge`'s Latin
         warning, the C4 labels, task titles, the report's default; no repository pinned on a new run (a server down) —
         exit 1 and no run folder left; every clone — into `untrusted_code` of `<ws>/.jdi/settings.json`
-        (`tools/guard/untrusted.py`: `lint.py`, `selfcheck.py` do not run it on this machine)
+        (`tools/guard/untrusted.py`: `lint.py`, `selfcheck.py` do not run it on this machine); the project's decisions
+        (`pin_decisions`: a repository's `decisions` — in its clone, a system-wide folder — its documents copied
+        read-only into `decisions/<name>/`; parsed with the stack candidates → `decisions/decisions.json`; the brief's
+        line names only these paths; none listed — «decisions: not listed», phase `decisions` marked skipped)
       — then the scanners' programs (`write_tools`, also `audit.py tools`)
   audit.py tools <ws> [--key KEY] [--declined NAME,NAME]
       — the programs `scan` runs for these clones (`scan_tools`: each clone's slot `deps.audit` and
-        `deps.outdated` program, the modules' scanners of the slot `scanners` whose files the clone has)
+        `deps.outdated` program, the modules' scanners of the slot `scanners` whose files the clone has, the programs
+        of its layer checks — `tools` entries marked `"slots": ["layers.check"]`)
         with their state and install command for this OS (the `tools` entries of the manifests, `core/tools.json`) and
         the downloads they need (a scanner's `downloads`) → `scan/tools.json` ({os, tools, declined}); prints the missing ones; `--declined` —
         the ones the user chose not to install (kept for the run; `''` — none): `scan` writes their «not run» as
@@ -47,7 +51,10 @@ from files.
         `--host-keys` — the user's «yes» to install its dependencies by this machine's composer and keys, private git
         packages), `tools/deps/licenses.py --json` (`dependency-license-copyleft`, slot `deps.licenses`), once over all
         clones `scan.py --cross` (code duplicated between repositories → `scan/cross-hints.jsonl` for the Phase 7
-        agents), `modules/audit/hotspots.py --rev <pinned commit> --json` (`code-hotspot`, `single-owner-module`) per
+        agents), `modules/audit/hotspots.py --rev <pinned commit> --json` (`code-hotspot`, `single-owner-module`), the
+        program layer checks of the clone's modules (slot `layers.check`, `layer_checks`: static, read-only on the clone;
+        without `--scanners-network` — `--no-install` appended; each result → `scan/layers.json`, the report's layers
+        level «by program» or «by eye» with the reason; findings with their catalog tags, source `scanner:layers`) per
         clone → `scan/findings.jsonl` (file `<id>/<path>`, id re-keyed by the repository); a module scanner's rule
         with no tag in its `scanners.json`, abandoned code of the history → `scan/hints.jsonl` (for the Phase 6 briefs,
         not findings); «not run» → `scan/not-run.txt`, the tools not run by component → `scan/not-run.json` (`not_run_of`, the delta's scope)
@@ -82,7 +89,7 @@ from files.
         `tools/findings`) and the finding tables of the components' reports `<id>/review.md`, `<id>/security.md`,
         `<id>/design.md` (its rows — `dimension: design`), the finding tables of the Phase 7 reports `cross/<group>.md`
         (a header with a tag and description column; file `<id>/<path>`, a column «Invariant» — `invariant`; the other
-        tables skipped)
+        tables skipped) and of the coordinator's `decisions.md` (the same form, a column «ADR» — `decision`, in any report)
         (`approaches/process/review.md`, «Persistence»: columns by the header names — English or Russian (COLUMNS), a
         header without a tag or description column over finding rows — a WARNING; the level — a «Level» column or the
         section, the file into `<id>/<path>`, an optional column «Fix» — `fix`; a finding row not read — a WARNING line); a `cross/` row keeps its `fix` and `invariant`; the
@@ -153,6 +160,14 @@ from files.
         texts as written, cut to LIMITS at a sentence end with «…» (a [SECURITY] description — whole), a scanner's — by a
         template of its kind; prints the cells over LIMITS, the mostly Latin ones, the pages and risks against PAGES
         and RISKS
+  audit.py context <ws> [--key KEY] [--light]
+      — the system context for `/jdi` tasks in the workspace's `system/` (`tools/systems/context.py`, no date — the last
+        run replaces it): `context.json` (components with purpose, pinned commit, calls and routes; links — the map's
+        calls and the `cross/` verdicts, invariants with their state, personal data, externals) and `findings.json`
+        (open tasks of `tasks.json` — key, bucket, places; restricted); the events of the projects' hooks this run's
+        commits contain — folded; also written by a finished `report` (not `--draft`); `--light` — a run «context
+        only» (`/jdi-audit --context`: map and cross-service phase, no tasks): the findings of the last full run kept,
+        the phase `result` marked
   audit.py clean <ws> [--key KEY] [--keep [ID …]]
       — after the run: the run's clones `<ws>/repos/<id>` removed (`--keep` — all stay, `--keep ID …` — those); nothing
         outside `<ws>/repos/` is touched
@@ -235,10 +250,11 @@ SHOTS, SHOTS_PER_COMPONENT = "design", 6  # screenshots of slot `ui.look`: `<run
 SECTIONS = (("security", "[SECURITY]"), ("безопасн", "[SECURITY]"), ("уязвим", "[SECURITY]"), ("error", "[ERROR]"),
             ("ошибк", "[ERROR]"), ("warning", "[WARNING]"), ("предупрежд", "[WARNING]"), ("info", "[INFO]"),
             ("замечани", "[INFO]"), ("инфо", "[INFO]"))  # a report's level sections, English and Russian
-PHASES = ("manifest", "pin", "scan", "map", "questions", "threats", "components", "cross", "confirm", "merge", "delta",
+PHASES = ("manifest", "pin", "scan", "map", "decisions", "questions", "threats", "components", "cross", "confirm", "merge", "delta",
           "tasks", "report", "result")
 NEXT = {"manifest": "manifest.py init|check <ws>", "pin": "audit.py pin <ws>", "scan": "audit.py scan <ws>",
-        "map": "audit.py map <ws>", "questions": "/jdi-audit Phase 4 — answers.md, then audit.py mark <ws> questions",
+        "map": "audit.py map <ws>",
+        "decisions": "/jdi-audit Phase 3a — decisions.md, then audit.py mark <ws> decisions", "questions": "/jdi-audit Phase 4 — answers.md, then audit.py mark <ws> questions",
         "threats": "/jdi-audit Phase 5 — threats.md, then mark threats",
         "components": "/jdi-audit Phase 6 — <id>/review.md, <id>/security.md, then mark components",
         "cross": "/jdi-audit Phase 7 — cross/, then mark cross", "confirm": "/jdi-audit Phase 8 — qa.md, then mark confirm",
@@ -391,7 +407,7 @@ COMMON_BRIEF = ("Every agent of Phases 6–7: the findings tables — as `approa
                 "`## Invariants` (`| Invariant | Component | State | Evidence |`, the manifest's id first, state `holds` or "
                 "`broken`); `cross/context.json` — the actors, external systems and links (`/jdi-audit`, Phase 7); "
                 "scenario titles and notes — in the report's language. Read only inside the "
-                "workspace — the clones and `{DF}`: a dependency not installed in the clone — «not read: dependency not "
+                "workspace — the clones, `{DF}` and the run's `decisions/` copy: a dependency not installed in the clone — «not read: dependency not "
                 "installed», never another project of this machine. Env files with values are closed to reading by the "
                 "secret read deny: templates (`.env.example`) and `scan/findings.jsonl` (secrets masked) only; a test env "
                 "file — «not checked: secret read deny». No agent of Phases 6–7 runs a repository's code — tests, "
@@ -470,6 +486,19 @@ def agent_slots(table: str) -> str:
     return "\n".join(x for x in table.splitlines() if not skip(x))
 
 
+def decisions_brief(run: Path, state: dict) -> str:
+    """The brief's line of the project's decisions (`system-audit.md#decisions`)."""
+    d = state.get("decisions") or {}
+    if not d.get("listed"):
+        return "Project decisions: not listed — no check against the project's decisions (ADR)."
+    src = json.loads((run / DECISIONS).read_text(encoding="utf-8")).get("sources", []) if (run / DECISIONS).is_file() else []
+    return ("Project decisions (ADR, read-only; a copy of the listed paths — only these): "
+            + ", ".join(f"`{x['path']}`" for x in src) + f"; parsed — `docs/tasks/{state['key']}/{DECISIONS}`. A component's "
+            "code against each accepted decision in its scope (stack, a DB schema per module, id types, integration "
+            "paths): a mismatch — `decision-violated` with the column «ADR» (the decision id) and the evidence in File and "
+            "Line; the code departing from it consistently and newer than it — `decision-outdated`, a question.")
+
+
 def write_brief(ws: Path, run: Path, state: dict) -> None:
     """`brief.md` of the run: what every agent brief links to — the project root, the dimensions of the run (`--only`),
     each clone, its dimensions and its slot table."""
@@ -482,7 +511,8 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
              f"Report language: {state.get('lang', 'ru')} — every text an agent writes for the report (`pin --lang`).", "",
              COMMON_BRIEF, "",
              f"The report form (slot `audit.assessment`) — `{slot_file('audit.assessment') or 'no module fills it'}`, on its "
-             f"base (slot `report.base`) — `{slot_file('report.base') or 'no module fills it'}`.", ""]
+             f"base (slot `report.base`) — `{slot_file('report.base') or 'no module fills it'}`.", "",
+             decisions_brief(run, state), ""]
     comps = components(ws, state)
     for r in pinned(state):
         clone = ws / r["path"]
@@ -588,6 +618,7 @@ def cmd_pin(ws: Path, a) -> int:
         out.append("- commits moved — marks of the later phases dropped, they run again on the new commits")
     for r in pinned(state):  # the agents' report folders `<run>/<id>/`: a stop forbids them mkdir there
         (run / r["id"]).mkdir(exist_ok=True)
+    out += pin_decisions(ws, run, state, data, old)
     write_brief(ws, run, state)
     # clones are not run on this machine until the user's «yes» (`allow`, `coverage --run`): lint.py, selfcheck.py
     # refuse; the user's «yes» of this run (`state.json` `allowed`) stays over a repin
@@ -601,6 +632,82 @@ def cmd_pin(ws: Path, a) -> int:
     print("\n".join(bounded(out, str(run / "state.json"))))
     print("\n".join(bounded(write_tools(ws, run, state, None)[0], str(run / TOOLS))))
     return 1 if bad else 0
+
+
+DECISIONS = "decisions/decisions.json"  # the project's decisions of the run (`pin_decisions`, `system-audit.md#decisions`)
+DECISIONS_MD = "decisions.md"  # the coordinator's check against them: `## Decisions` and a findings table (`/jdi-audit`, Phase 3a)
+
+
+def pin_decisions(ws: Path, run: Path, state: dict, data: dict, old: dict | None = None) -> list[str]:
+    """The project's architecture decisions (`system-audit.md#decisions`), read-only: a repository's paths — in its clone
+    at the pinned commit; a system-wide folder — its documents copied into `decisions/<name>/` of the run (the agents
+    read the copy inside the workspace, nothing outside it is opened to them; the folder's commit when it is in git);
+    the records parsed (`decisions.py`) with the stack candidates → `decisions/decisions.json`; `state.json`
+    `decisions` — the counts and the fingerprint of the documents. None listed — `listed: false` («decisions: not
+    listed» in the report), phase `decisions` skipped; listed — a kept mark dropped when it was skipped or the documents
+    changed against `old` (the same run pinned again): Phase 3a runs again. Output lines."""
+    dec = mf.decisions_lib()
+    folder = run / "decisions"
+    if folder.exists():
+        dec.unlock(folder)
+        shutil.rmtree(folder)
+    files, sources, missing, used, cut = [], [], [], set(), []
+    by_id = {r["id"]: r for r in pinned(state)}
+    for r in mf.repos(data):
+        for x in mf.paths_of(r.get("decisions")):
+            if r["id"] not in by_id:
+                missing.append(f"{r['id']}:{x} — the repository is not pinned")
+                continue
+            clone = (ws / by_id[r["id"]]["path"]).resolve()
+            p = (clone / x).resolve()
+            got, whole = dec.doc_walk(p) if p.exists() and clone in (p, *p.parents) else ([], True)
+            cut += [] if whole else [f"{r['id']}:{x}"]
+            if not got:
+                missing.append(f"{r['id']}:{x} — {'no documents' if p.exists() else 'not in the clone'} at "
+                               f"{by_id[r['id']]['commit'][:12]}")
+                continue
+            files += [(f, f.relative_to(ws.resolve()).as_posix(), r["id"]) for f in got]
+            sources.append({"path": f"{by_id[r['id']]['path']}/{x}", "files": len(got),
+                            "commit": by_id[r["id"]]["commit"]})
+    for x, p in zip(mf.paths_of(data.get("decisions")), mf.system_decisions(ws, data)):
+        if not p.exists():
+            missing.append(f"{x} — not found")
+            continue
+        name = re.sub(r"[^\w.-]+", "-", p.stem if p.is_file() else p.name).strip("-") or "docs"
+        label, n = name, 2
+        while label in used:
+            label, n = f"{name}-{n}", n + 1
+        used.add(label)
+        dest = folder / label
+        count, whole = dec.snapshot(p, dest)
+        cut += [] if whole else [str(x)]
+        files += [(f, f.resolve().relative_to(ws.resolve()).as_posix(), label) for f in sorted(dest.rglob("*"))
+                  if f.is_file()]
+        sources.append({"path": dest.relative_to(ws).as_posix(), "from": brief(str(p), ws), "files": count,
+                        **dec.git_state(p)})
+    listed = bool(sources or missing)
+    found, unparsed = dec.extract(files) if files else ([], [])
+    cands = dec.stack_candidates(found, components(ws, state)) if found else []
+    missing += [f"{x} — over {dec.MAX_FILES} documents, only the first read" for x in cut]
+    print_ = dec.fingerprint(files)
+    state["decisions"] = {"listed": listed, "records": len(found), "unparsed": len(unparsed), "missing": missing,
+                          "candidates": len(cands), "fingerprint": print_}
+    kept = state["phases"].get("decisions")
+    if listed and isinstance(kept, dict) and (kept.get("status") == "skipped"
+                                              or (old or {}).get("decisions", {}).get("fingerprint") != print_):
+        del state["phases"]["decisions"]  # newly listed or changed decisions: Phase 3a again
+    if not listed:  # nothing to check: Phase 3a marked skipped by itself; listed — the coordinator marks it
+        state["phases"]["decisions"] = {"status": "skipped", "reason": "decisions not listed",
+                                        "at": dt.datetime.now().isoformat(timespec="seconds")}
+        return ["- decisions: not listed — the code is not checked against the project's decisions (ADR); "
+                "`manifest.py edit <ws> decisions=<folder>` or `--repo <id> decisions=<path>`"]
+    folder.mkdir(exist_ok=True)
+    (run / DECISIONS).write_text(json.dumps({"sources": sources, "missing": missing, "decisions": found,
+                                             "unparsed": unparsed, "candidates": cands}, ensure_ascii=False, indent=2)
+                                 + "\n", encoding="utf-8")
+    return ([f"- decisions: {len(found)} records from {len(sources)} sources, {len(unparsed)} not parsed — the "
+             f"coordinator reads them, {len(cands)} stack candidates — {run / DECISIONS}"]
+            + [f"- decisions: {x}" for x in missing])
 
 
 def pinned(state: dict) -> list[dict]:
@@ -655,7 +762,8 @@ def role_modules(ws: Path, r: dict) -> list[str]:
 def scan_tools(ws: Path, state: dict) -> list[dict]:
     """The programs `scan` runs for these clones: the dependency programs of the clone's slots
     `deps.audit` and `deps.outdated` (the program after `--` of a `probe` command, the modules `tools/deps/*.py` read),
-    the modules' scanners whose files the clone has (slot `scanners`); of the JS package managers — only the clone's own
+    the modules' scanners whose files the clone has (slot `scanners`), the programs of its layer checks (`layer_tools`,
+    slot `layers.check`); of the JS package managers — only the clone's own
     (`tools/deps/slot.py` `js_manager`). Each — its
     entry of the manifests' `tools` and `core/tools.json` (`tools/install/doctor.py`: state, the install command for this
     OS, the url), what it downloads (a scanner's `downloads`); [{name, why, for, state, install, url, downloads?}]."""
@@ -687,7 +795,7 @@ def scan_tools(ws: Path, state: dict) -> list[dict]:
                 downloads[s["tool"]] = s["downloads"]
         progs = [m.group(1) for c in cmds for m in [re.search(r"\s--\s+(\S+)", c)] if m]
         js = js_manager(ws / r["path"])  # a JS probe runs only for the clone's own package manager
-        for n in [*[x for x in progs if x not in JS_LOCKS or x == js], *[s["tool"] for s in mods]]:
+        for n in [*[x for x in progs if x not in JS_LOCKS or x == js], *[s["tool"] for s in mods], *layer_tools(ws, r)]:
             if r["id"] not in need.setdefault(n, []):
                 need[n].append(r["id"])
     out = []
@@ -780,7 +888,7 @@ def scan_group(f: dict) -> str:
     «module scanners»), a dependency row — by its tag (the package manager's name is the source)."""
     src = str(f.get("source", ""))
     fixed = {"scanner:leaks": "secrets in history", "scanner:eol": "end of support", "scanner:licenses": "licenses",
-             "scanner:git": "git hot spots"}
+             "scanner:git": "git hot spots", "scanner:layers": "layer check"}
     if src in fixed:
         return fixed[src]
     if src.removeprefix("scanner:") in module_scanner_names():
@@ -910,6 +1018,61 @@ def dep_origin(rows: list[dict], clone: Path) -> None:
                         + (f" to `{fixed.group(1)}`" if fixed else "") + f" — {OVERRIDE[got['manager']].format(top=got['chain'][0])}")
 
 
+LAYERS = "scan/layers.json"  # {component: [{cmd, status: ran | not run | none, tool, findings, reason}]} — the report's level
+LAYER_FINDING = re.compile(r"^(?P<file>\S[^:]*):(?P<line>\d+): (?P<what>.+) \((?P<tag>[a-z][\w-]*)\) 🪪 (?P<rule>\S+)$")
+LAYERS_TIMEOUT = 1800
+
+
+def layer_checks(ws: Path, r: dict, network: bool) -> tuple[list[dict], list[dict], list[dict], list[str]]:
+    """The program layer checks of a clone — slot `layers.check` of its modules (as `coverage_commands`: detected, plus
+    the role's direction; the stack is not named here, a new stack plugs in by its slot): each command static, read-only
+    on the clone (`core/modules.md`); `--all` appended (every finding line), without the download permission
+    (`scan --scanners-network`) — also `--no-install`. (results for `scan/layers.json`, findings with their catalog tags, hints — a tag outside the catalog, notes
+    «not run» for «not checked»)."""
+    sys.path.insert(0, str(DF / "tools" / "lint"))
+    from lint import LAYERS_LINE  # noqa: PLC0415 — the one form of the slot's summary
+    from catalog import tag_levels  # noqa: PLC0415 — the catalog levels
+    from findings import make  # noqa: PLC0415
+    cmds = coverage_commands(ws, r, "layers.check")
+    if not cmds:
+        return [{"status": "none"}], [], [], []
+    levels, clone = tag_levels(DF), ws / r["path"]
+    results, found, hints, notes = [], [], [], []
+    for cmd in cmds:
+        cmd = f"{cmd} --all" + ("" if network else " --no-install")  # every finding; no downloads without the permission
+        try:
+            p = subprocess.run(["/bin/sh", "-c", cmd], capture_output=True, text=True, timeout=LAYERS_TIMEOUT)
+            lines = [x for x in p.stdout.splitlines() if x.strip()]
+            last = next((m for m in map(LAYERS_LINE.match, reversed(lines)) if m), None)
+            tail = [x for x in (p.stderr + p.stdout).splitlines() if x.strip()][-1:] or [f"exit {p.returncode}"]
+        except subprocess.TimeoutExpired:
+            last, lines, tail, p = None, [], [f"over {LAYERS_TIMEOUT} s"], None
+        except OSError as e:  # no shell or interpreter on this machine: not run, never a traceback
+            last, lines, tail, p = None, [], [f"{type(e).__name__}: {e}"], None
+        name = cmd.split("{DF}")[-1][:200]
+        if last is None or last.group("why") or (p is not None and p.returncode not in (0, 1, 2)):
+            why = last.group("why") if last is not None and last.group("why") else brief(tail[0], ws)
+            results.append({"cmd": name, "status": "not run", "reason": why})
+            notes.append(f"{r['id']}: layer check — not run: {why}")
+            continue
+        n = 0
+        for x in lines:
+            m = LAYER_FINDING.match(x)
+            if not m:
+                continue
+            what, tag = brief(m.group("what"), ws), m.group("tag")
+            if tag in levels:
+                n += 1
+                found.append(make(tag, levels[tag], "scanner:layers", what, file=m.group("file"), line=int(m.group("line")),
+                                  key=m.group("rule"), project=clone))
+            else:
+                hints.append({"file": m.group("file"), "line": int(m.group("line")), "source": "scanner:layers",
+                              "rule": m.group("rule"), "what": f"{what} ({tag})"})
+        tool, _, part = last.group("tool").partition("; partial: ")  # `ran (<tool>; partial: <why>)` — not every rule
+        results.append({"cmd": name, "status": "ran", "tool": tool, "findings": n, **({"partial": part} if part else {})})
+    return results, found, hints, notes
+
+
 def cmd_scan(ws: Path, a) -> int:
     run = run_dir(ws, a.key)
     state = load_state(run)
@@ -919,7 +1082,7 @@ def cmd_scan(ws: Path, a) -> int:
     if unknown:
         print(f"scan --run/--host-keys: not a pinned repository — {', '.join(unknown)}", file=sys.stderr)
         return 2
-    found, hints, notes, out = [], [], [], []
+    found, hints, notes, out, layered = [], [], [], [], {}
     for r in pinned(state):
         clone = str(ws / r["path"])
         leaks = scanner([str(DF / "tools/guard/leaks.py"), "scan", clone, "--history", "--rev", r["commit"], "--json"],
@@ -944,7 +1107,10 @@ def cmd_scan(ws: Path, a) -> int:
         lic = scanner([str(DF / "tools/deps/licenses.py"), clone, "--json"], "licenses", r["id"], notes, own)
         hot = scanner([str(DF / "modules/audit/hotspots.py"), clone, "--rev", r["commit"], "--json"], "git hot spots",
                       r["id"], notes, own)
-        found += rekey(leaks + deps + old + eol + mods + lic + hot, r)
+        layered[r["id"]], lay, lh, ln = layer_checks(ws, r, a.scanners_network)  # slot `layers.check`: static, read-only
+        notes += ln
+        own += lh
+        found += rekey(leaks + deps + old + eol + mods + lic + hot + lay, r)
         hints += [{**x, "component": r["id"], "file": f"{r['id']}/{x['file']}" if x.get("file") else r["id"],
                           "commit": r["commit"]} for x in own]
         out.append(f"- {r['id']}@{r['commit'][:12]}: secrets in history {len(leaks) - tests}"
@@ -952,7 +1118,10 @@ def cmd_scan(ws: Path, a) -> int:
                    + f", outdated {len(old)}, end of support {len(eol)}, module scanners {len(mods)}"
                    + (f" ({', '.join(f'{k} {n}' + (f' (+{h} hints)' if h else '') for k, (n, h) in sorted(by.items()))})"
                       if by else "")
-                   + f", licenses {len(lic)}, hot spots {len(hot)}")
+                   + f", licenses {len(lic)}, hot spots {len(hot)}, layers "
+                   + (", ".join(f"{e['tool']} {e['findings']}" for e in layered[r["id"]] if e["status"] == "ran")
+                      or ("not run" if any(e["status"] == "not run" for e in layered[r["id"]]) else "no check")))
+    (run / LAYERS).write_text(json.dumps(layered, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     cross = cross_hints(ws, state, notes)
     for name, rows in (("findings.jsonl", found), ("hints.jsonl", hints), ("cross-hints.jsonl", cross)):
         with (run / "scan" / name).open("w", encoding="utf-8") as fh:
@@ -1115,21 +1284,42 @@ def coverage_commands(ws: Path, r: dict, slot: str = "test.coverage") -> list[st
     (`manifest.py` `added_modules`, as `brief.md`); a module list or own modules of the repository are not read."""
     sys.path.insert(0, str(DF / "tools" / "deps"))
     from slot import modules_api  # noqa: PLC0415 — the one slot runner's module API: placeholders
-    manifest, session = modules_api()
-    clone = ws / r["path"]
-    allm = manifest.manifests()
+    _, session = modules_api()
+    out = []
+    for ch in clone_chains(ws, r):
+        for m in ch:
+            v = m.get("slots", {}).get(slot) or []
+            out += [x for x in (v if isinstance(v, list) else [v]) if x not in out]
+    return [session.fill(c, ws / r["path"]) for c in out]
+
+
+def clone_chains(ws: Path, r: dict) -> list[list[dict]]:
+    """The module chains of a clone — the framework modules detected in it plus the role's direction and the organization
+    (as `brief.md`), each chain general to specific, the manifests; a broken chain — skipped."""
+    sys.path.insert(0, str(DF / "tools" / "deps"))
+    from slot import modules_api  # noqa: PLC0415
+    manifest, _ = modules_api()
+    clone, allm = ws / r["path"], manifest.manifests()
     names = [n for n, m in allm.items() if manifest.detected(m, clone) or m.get("default")]
     names += [n for n in role_modules(ws, r) if n in allm and n not in names]
     out = []
     for n in names:
         try:
-            ch = manifest.chain(n, allm)
+            out.append([allm[m] for m in manifest.chain(n, allm)])
         except ValueError:
             continue
-        for m in ch:
-            v = allm[m].get("slots", {}).get(slot) or []
-            out += [x for x in (v if isinstance(v, list) else [v]) if x not in out]
-    return [session.fill(c, clone) for c in out]
+    return out
+
+
+def layer_tools(ws: Path, r: dict) -> list[str]:
+    """Programs the clone's layer checks run: the `tools` entries marked `"slots": ["layers.check"]` of a chain that fills
+    the slot `layers.check` (the manifests — no stack named here)."""
+    out: list[str] = []
+    for ch in clone_chains(ws, r):
+        if any(m.get("slots", {}).get("layers.check") for m in ch):
+            out += [t["name"] for m in ch for t in m.get("tools") or []
+                    if "layers.check" in (t.get("slots") or []) and t["name"] not in out]
+    return out
 
 
 def added_tests(clone: Path) -> list[str]:
@@ -1299,7 +1489,8 @@ COLUMNS = {"file": ("file", "where", "location", "файл", "где", "мест
            "what": ("description", "what is wrong", "описание", "что не так"),
            "level": ("level", "severity", "уровень"), "fix": ("fix", "how to fix", "исправление", "как исправить"),
            "confirmation": ("confirmation", "подтверждение"),
-           "invariant": ("invariant", "инвариант")}  # header names, English and Russian (a cell's start)
+           "invariant": ("invariant", "инвариант"),
+           "decision": ("adr", "decision", "решение проекта")}  # header names, English and Russian (a cell's start)
 NEEDED = ("tag", "what")  # a header without them — its rows not read: a WARNING
 ORDER = {"file": 1, "line": 2, "tag": 3, "what": 4, "confirmation": 5}  # no header: `| R<n> | file | line | tag | description |`
 LEVEL_CELL = re.compile(r"\[?(SECURITY|ERROR|WARNING|INFO)\b", re.I)
@@ -1383,6 +1574,8 @@ def report_rows(path: Path, rid: str, notes: list[str] | None = None, headed: bo
             row["fix"] = cell("fix")
         if cell("invariant").strip("` ") not in ("", "—"):
             row["invariant"] = cell("invariant").strip("` ")
+        if cell("decision").strip("` ") not in ("", "—"):
+            row["decision"] = cell("decision").strip("` ")
         out.append(row)
     return out
 
@@ -1480,6 +1673,8 @@ def cmd_merge(ws: Path, a) -> int:
                 for rid in by_id for name in REPORTS if (run / rid / name).is_file()]
     sources += [(f"cross/{p.name}", report_rows(p, "", unread, headed=True))  # Phase 7: the agents' finding tables
                 for p in sorted((run / "cross").glob("*.md"))]
+    if (run / DECISIONS_MD).is_file():  # the coordinator's check against the project's decisions (`#decisions`)
+        sources.append((DECISIONS_MD, report_rows(run / DECISIONS_MD, "", unread, headed=True)))
     seen, rows, per, at, deps = set(), [], {}, {}, {}
     cat, aligned, asked = sc.tag_level_sets(), [], []
     given = getattr(a, "level", None) or []
@@ -1507,7 +1702,7 @@ def cmd_merge(ws: Path, a) -> int:
                     same["_paired"] = sorted({*same.get("_paired", []), str(f.get("source"))})
                 if not same.get("line") and f.get("line"):
                     same["line"] = f["line"]
-                for k in ("fix", "confirmation", "invariant", "dev", "via", "manager", "db"):
+                for k in ("fix", "confirmation", "invariant", "decision", "dev", "via", "manager", "db"):
                     if f.get(k) not in (None, "") and same.get(k) in (None, ""):
                         same[k] = f[k]
                 if f["id"] != same["id"]:  # an exception or the last run may name the dropped id (findings.apply, delta)
@@ -2256,6 +2451,21 @@ TEXT = {
            "links_rest": "Остальные связи — РИСК: {risk}, OK: {ok}, без вердикта: {none}; все связи с причинами — {ref}.",
            "links_none": "Связи между сервисами не описаны: проверка связей не выполнена.",
            "links_all": "Связи между сервисами", "invariants": "Бизнес-инварианты", "invariant": "Инвариант",
+           "dec_title": "Решения проекта", "dec_none": "Решения проекта: не указаны в манифесте — сверка с ADR не проводилась.",
+           "dec_cols": ("Решение", "Суть", "Статус", "Сверка"), "dec_unchecked": "не сверено",
+           "dec_unparsed": "Не разобраны скриптом, прочитаны координатором: {n}.", "dec_missing": "Не прочитаны: {items}.",
+           "dec_status": {"accepted": "принято", "proposed": "предложено", "superseded": "заменено",
+                          "deprecated": "устарело", "rejected": "отклонено", "unknown": "не указан"},
+           "comp_arch": "{id}: архитектура", "c3_none": "C3 не построена — нет карты стека.",
+           "arch_cols": ("Часть", "Состояние"), "arch_layers": "Слои", "arch_decisions": "Решения проекта",
+           "layers_stack": "по чек-листу стека (на глаз)",
+           "layers_lint": "; программная проверка слоёв стека в аудите не запускалась",
+           "layers_prog": "программой ({tool}): находок {n}", "layers_prog_part": "; не запускалась: {why}",
+           "layers_partial": "; частично — {why}",
+           "layers_why": "; программа не запускалась — {why}", "layers_no_slot": "у стека нет программной проверки слоёв",
+           "layers_general": "по общему чек-листу направления (на глаз)",
+           "layers_cut": "не проверено — исключено из прогона", "layers_na": "не применимо — роль {role}",
+           "dec_comp_none": "расхождений нет", "dec_comp_found": "расхождения: {refs}",
            "state_col": "Состояние", "broken_in": "Где нарушен",
            "inv_states": {"broken": "нарушен", "holds": "нарушений не найдено", "unknown": "не проверен"},
            "no_inv": "Бизнес-инварианты не заданы.", "aspects": "Аспекты по сервисам",
@@ -2379,11 +2589,12 @@ TEXT = {
                           "единиц цены ввода, доля оркестратора — {share}",
            "spend_agents": "все агенты: {n}, всего {tok} токенов, стоимость {cost}", "na": "нет данных",
            "kinds": {"scanner": "Сканеры", "map": "Карта", "pin": "Репозитории", "coverage": "Покрытие",
-                     "cut": "Направления", "design": "UX/UI", "phase": "Этапы"},
+                     "cut": "Направления", "design": "UX/UI", "phase": "Этапы", "decisions": "Решения проекта"},
+           "dec_gap": "не указаны в манифесте — сверка с ADR не проводилась",
            "kind_line": "{kind}: {reason} ({subjects})", "more_gaps": "и ещё {n} ограничений",
            "dims": {"security": "безопасность", "contracts": "контракты", "quality": "качество", "tests": "тесты",
                     "performance": "производительность", "design": "UX/UI"},
-           "phases": {"manifest": "манифест", "pin": "закрепление коммитов", "scan": "сканеры", "map": "карта",
+           "phases": {"manifest": "манифест", "pin": "закрепление коммитов", "scan": "сканеры", "map": "карта", "decisions": "сверка с решениями проекта",
                       "questions": "вопросы", "threats": "модель угроз", "components": "проверка компонентов",
                       "cross": "проверка связей", "confirm": "подтверждение тестом", "merge": "сведение находок",
                       "delta": "сравнение с прошлым"},
@@ -2393,7 +2604,8 @@ TEXT = {
                              "dependency freshness": "устаревание зависимостей", "end of support": "конец поддержки",
                              "module scanners": "сканеры модулей", "git hot spots": "горячие точки git",
                              "licenses": "лицензии зависимостей",
-                             "code duplication between repositories": "дублирование кода между репозиториями"},
+                             "code duplication between repositories": "дублирование кода между репозиториями",
+                             "layer check": "проверка слоёв"},
            "phrases": [
                (r"^deps (?:audit|outdated): not run — no slot deps\.\w+ in the project modules$",
                 "не запускался: нет инструмента для стека"),
@@ -2428,6 +2640,14 @@ TEXT = {
                (r"^not installed$", "не установлен"),
                (r"^leaks history: older commits past (\d+) added lines — not scanned$",
                 r"старые коммиты после \1 добавленных строк не просканированы"),
+               (r"^not run: layout not recognized.*$", "не запускался: раскладка не распознана"),
+               (r"^not run: .*--no-install.*$", "не запускался: инструмент не скачан — нет разрешения на загрузку"),
+               (r"^not run: ([\w.-]+) is not installed$", r"не запускался: не установлен \1"),
+               (r"^not run: Docker is not running$", "не запускался: Docker не запущен"),
+               (r"^not run: packages did not load.*$", "не запускался: пакеты не загрузились"),
+               (r"^not run: dependencies not downloaded.*$", "не запускался: зависимости не скачаны — нет разрешения на загрузку"),
+               (r"^not run: no import resolved.*$", "не запускался: импорты не разрешены — псевдонимы не поняты"),
+               (r"^not run: no layer rules for this project.*$", "не запускался: у проекта нет правил слоёв"),
                (r"^not run: over (\d+) s$", r"не запускался: дольше \1 с"),
                (r"^not run \(exit (\d+)\).*$", r"не запускался: код выхода \1"),
                (r"^not run: no permission to download the vulnerability database.*$", "нет разрешения загрузить базу уязвимостей"),
@@ -2506,6 +2726,21 @@ TEXT = {
            "links_rest": "Other links — RISK: {risk}, OK: {ok}, without a verdict: {none}; every link with its reason — {ref}.",
            "links_none": "Links between services not described: the link check not done.",
            "links_all": "Links between services", "invariants": "Business invariants", "invariant": "Invariant",
+           "dec_title": "Project decisions", "dec_none": "Project decisions: not listed in the manifest — no check against ADR.",
+           "dec_cols": ("Decision", "Essence", "Status", "Verdict"), "dec_unchecked": "not checked",
+           "dec_unparsed": "Not parsed by the script, read by the coordinator: {n}.", "dec_missing": "Not read: {items}.",
+           "dec_status": {"accepted": "accepted", "proposed": "proposed", "superseded": "superseded",
+                          "deprecated": "deprecated", "rejected": "rejected", "unknown": "not given"},
+           "comp_arch": "{id}: architecture", "c3_none": "C3 not built — no stack map.",
+           "arch_cols": ("Part", "State"), "arch_layers": "Layers", "arch_decisions": "Project decisions",
+           "layers_stack": "by the stack checklist (by eye)",
+           "layers_lint": "; the stack's program check of layers was not run in the audit",
+           "layers_prog": "by program ({tool}): {n} findings", "layers_prog_part": "; not run: {why}",
+           "layers_partial": "; partial — {why}",
+           "layers_why": "; the program did not run — {why}", "layers_no_slot": "the stack has no program layer check",
+           "layers_general": "by the direction's general checklist (by eye)",
+           "layers_cut": "not checked — cut from the run", "layers_na": "not applicable — role {role}",
+           "dec_comp_none": "no mismatches", "dec_comp_found": "mismatches: {refs}",
            "state_col": "State", "broken_in": "Broken in",
            "inv_states": {"broken": "broken", "holds": "no break found", "unknown": "not checked"},
            "no_inv": "No business invariants given.", "aspects": "Aspects by service",
@@ -2618,7 +2853,8 @@ TEXT = {
                           "input price units, orchestrator — {share}",
            "spend_agents": "all agents: {n}, total {tok} tok, cost {cost}", "na": "n/a",
            "kinds": {"scanner": "Scanners", "map": "Map", "pin": "Repositories", "coverage": "Coverage",
-                     "cut": "Directions", "design": "UX/UI", "phase": "Phases"},
+                     "cut": "Directions", "design": "UX/UI", "phase": "Phases", "decisions": "Project decisions"},
+           "dec_gap": "not listed in the manifest — no check against ADR",
            "kind_line": "{kind}: {reason} ({subjects})", "more_gaps": "and {n} more limits",
            "dims": {}, "phases": {}, "not_done": "not done", "skipped": "skipped", "scanner_names": {},
            "phrases": []},
@@ -2769,11 +3005,16 @@ def gaps(ws: Path, run: Path, state: dict, t: dict) -> list[tuple[str, str, str]
     only = state.get("only")
     if only:
         out.append(("cut", ", ".join(t["dims"].get(d, d) for d in DIMENSIONS if d not in only), t["why_cut"]))
+    dec = state.get("decisions") or {}
+    out += [("decisions", "", t["dec_gap"])] if not dec.get("listed") else \
+        [("decisions", "", ru(brief(m, ws), t)) for m in dec.get("missing", [])]
     comps = components(ws, state)
     out += [("design", k, t["not_visual"]) for k, v in comps.items()
             if "design" in dimensions(v["role"], only) and not shots_of(run, k)]
     marks = state.get("phases", {})
     for p in PHASES[:PHASES.index("tasks")]:
+        if p == "decisions" and not dec.get("listed"):
+            continue  # said once above: «decisions: not listed»
         m = marks.get(p)
         name = t["phases"].get(p, p)
         if not isinstance(m, dict):
@@ -3056,11 +3297,130 @@ def aspect_tables(run: Path) -> list[tuple[list[str], list[list[str]]]]:
             if hd and hd[0].lower().strip("* ").startswith(("aspect", "аспект"))]
 
 
+def invariant_states(ws: Path, run: Path, opened: list[dict], comps: dict, cross_done: bool) -> list[dict]:
+    """The manifest's invariants with their state: [{id, text, state (`broken` | `holds` | `unknown`), broken_in}] —
+    broken by `cross/*.md` or an open finding naming one; holds — seen by the agents or the cross phase done."""
+    inv = invariants_of(ws)
+    seen = cross_invariants(run, inv) if inv else {}
+    out = []
+    for i in inv:
+        iid = str(i.get("id", ""))
+        hits = [f for f in opened if f.get("invariant") == iid]
+        named = {w for c in seen.get(iid, {}).get("broken", set()) for w in re.findall(r"[\w.-]+", c)}
+        broken = sorted({w for w in named if w in comps} | {component_of(f, comps) for f in hits} - {"system"} or named)
+        out.append({"id": iid, "text": i.get("text", ""), "broken_in": broken,
+                    "state": "broken" if broken else "holds" if seen.get(iid, {}).get("seen") or cross_done else "unknown"})
+    return out
+
+
 def invariants_of(ws: Path) -> list[dict]:
     try:
         return [x for x in mf.load(ws)[0].get("invariants") or [] if isinstance(x, dict)]
     except mf.ManifestError:
         return []
+
+
+def system_context(ws: Path, run: Path, state: dict) -> tuple[dict, list[dict]]:
+    """The system context of the run for `/jdi` tasks (`tools/systems/context.py`): the components with their purpose and
+    pinned commit, the links (the map's calls and the `## Links` verdicts of `cross/`), the manifest's invariants with
+    their state, personal data by component, the externals; the open tasks of `tasks.json` as findings (key, bucket)."""
+    try:
+        data = mf.load(ws)[0]
+    except mf.ManifestError:
+        data = {}
+    summ, comps = load_summary(run), components(ws, state)
+    purpose = {k: v.get("purpose", "") for k, v in (summ.get("components") or {}).items() if isinstance(v, dict)}
+    about = summ.get("about") if isinstance(summ.get("about"), dict) else {}
+    out = {"system": data.get("system", ""), "run": run.name, "date": dt.date.today().isoformat(),
+           "about": about.get("what", "") if isinstance(about.get("what"), str) else "",
+           "components": {r["id"]: {**{k: v for k, v in comps.get(r["id"], {}).items() if k in ("role", "stack", "zone")},
+                                    "purpose": purpose.get(r["id"], ""), "repo": r.get("repo", ""),
+                                    "ref": (state.get("refs") or {}).get(r["id"]) or r.get("ref", ""),
+                                    "commit": r.get("commit", "")} for r in pinned(state)}}
+    links = []
+    sm = run / "map" / "system.json"
+    smap = json.loads(sm.read_text(encoding="utf-8")) if sm.is_file() else {}
+    for e in smap.get("edges") or []:
+        what = (e.get("hit") or {}).get("route") or f"{e.get('method', '?')} {e.get('path', '?')}"
+        links.append({"from": e["from"], "to": e["to"], "kind": "call", "what": what, "auth": e.get("auth", ""),
+                      "verdict": "", "reason": "", "finding": e.get("finding", "")})
+    spec = importlib.util.spec_from_file_location("system_map", DF / "tools" / "map" / "system.py")
+    sysmap = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sysmap)
+    norm_path = sysmap.norm_path  # the same form as the hooks' calls
+    for n in smap.get("nodes") or []:  # the surface the git hooks compare with (`tools/systems/context.py` `changed`)
+        if n.get("id") in out["components"]:
+            calls = {(f"{e['method']} {norm_path(e['path'])}", e.get("base") or "", e.get("to") or "?")
+                     for e in (smap.get("edges") or []) + (smap.get("unresolved") or []) if e.get("from") == n["id"]}
+            out["components"][n["id"]].update(
+                calls=[{"what": w, "base": b, "to": t} for w, b, t in sorted(calls, key=lambda x: (x[2], x[0]))],
+                routes=n.get("http") or [])
+    ids = list(out["components"])
+    for x in cross_links(run):
+        links.append({"from": side(x["from"], ids), "to": side(x["to"], ids), "kind": "link", "what": x["channel"],
+                      "auth": x["auth"], "verdict": x["verdict"], "reason": masked(x["reason"]), "finding": ""})
+    out["links"] = links
+    rows = json_rows(run / "findings.jsonl") if (run / "findings.jsonl").is_file() else []
+    opened = [f for f in rows if f.get("status", "open") == "open"]
+    mark = (state.get("phases") or {}).get("cross")
+    out["invariants"] = invariant_states(ws, run, opened, comps, isinstance(mark, dict) and mark.get("status") == "done")
+    pd = run / "map" / "pd.json"
+    pdc = (json.loads(pd.read_text(encoding="utf-8")).get("components") or {}) if pd.is_file() else {}
+    out["pd"] = {k: v["categories"] for k, v in pdc.items() if isinstance(v, dict) and isinstance(v.get("categories"), dict)
+                 and v["categories"]}
+    cx = run / "cross" / "context.json"
+    try:
+        ext = json.loads(cx.read_text(encoding="utf-8")).get("externals") or [] if cx.is_file() else []
+    except ValueError:
+        ext = []
+    out["externals"] = [{k: e.get(k, "") for k in ("id", "name", "kind")} for e in ext if isinstance(e, dict)]
+    tasks = json.loads((run / "tasks.json").read_text(encoding="utf-8")) if (run / "tasks.json").is_file() else []
+    inv_of = {f["id"]: f["invariant"] for f in rows if f.get("id") and f.get("invariant")}
+    found = []
+    for t in tasks:
+        if t.get("join"):
+            continue
+        fs = t.get("findings", [])
+        broke = next((inv_of[f["id"]] for f in fs if f.get("id") in inv_of), "")
+        found.append({"key": t["key"], "component": t["component"], "owner": t.get("owner", ""), "tag": t["tag"],
+                      "level": t["level"],
+                      "bucket": t.get("bucket", ""), "summary": masked(t["summary"]),
+                      "places": [f["file"] + (f":{f['line']}" if f.get("line") else "") for f in fs if f.get("file")],
+                      **({"invariant": broke} if broke else {})})
+    for cid, c in out["components"].items():  # the owner — the most frequent owner of its tasks (CODEOWNERS), else none
+        owners = [f["owner"] for f in found if f["component"] == cid and f["owner"] and f["owner"] != cid]
+        c["owner"] = max(set(owners), key=owners.count) if owners else ""
+    return out, found
+
+
+def write_context(ws: Path, run: Path, state: dict, light: bool = False) -> str:
+    """The snapshot into `system/`; `light` — a run «context only»: the findings of the last full run kept."""
+    sys.path.insert(0, str(DF / "tools" / "systems"))
+    import context as sysctx  # noqa: PLC0415
+    ctx, found = system_context(ws, run, state)
+    if light:  # no tasks — the owners of the last full run
+        prev = (sysctx.load(ws)[0].get("components") or {}) if (ws / sysctx.CONTEXT).is_file() else {}
+        for cid, c in ctx["components"].items():
+            c["owner"] = c.get("owner") or (prev.get(cid) or {}).get("owner", "")
+    clones = {r["id"]: ws / r["path"] for r in pinned(state) if (ws / r["path"]).is_dir()}
+    where = sysctx.write(ws, ctx, None if light else found, clones)
+    return (f"system context: {where} — {len(ctx['components'])} component(s), {len(ctx['links'])} link(s), "
+            f"{len(ctx['invariants'])} invariant(s), "
+            + ("the findings of the last full run kept" if light else f"{len(found)} open task(s)")
+            + f"; a project reads it after `systems.py link-audit <project> {ws}`")
+
+
+def cmd_context(ws: Path, a) -> int:
+    run = run_dir(ws, a.key)
+    state = load_state(run)
+    if not a.light and not (run / "tasks.json").is_file():
+        raise LookupError(f"{run.name}: no tasks.json — audit.py tasks first (a run «context only» — --light)")
+    if a.light and not (run / "map" / "system.json").is_file():
+        raise LookupError(f"{run.name}: no map/system.json — audit.py map first")
+    print(write_context(ws, run, state, a.light))
+    if a.light:
+        save_state(run, state, "result", "context only")
+    return 0
 
 
 ROUTE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[^\s`(]*)")
@@ -3104,19 +3464,10 @@ def cross_blocks(x) -> list:
                                              ref=ref(t["ref_app"].format(l=t["letters"]["c4"]), "app-c4"))))
     else:
         b.append(note(t["links_none"]))
-    inv = invariants_of(x.ws)
+    inv = invariant_states(x.ws, x.run, x.opened, x.comps, x.cross_done)
     b.append(h(t["invariants"]))
     if inv:
-        seen = cross_invariants(x.run, inv)
-        rows = []
-        for i in inv:
-            iid = str(i.get("id", ""))
-            hits = [f for f in x.opened if f.get("invariant") == iid]
-            named = {w for c in seen.get(iid, {}).get("broken", set()) for w in re.findall(r"[\w.-]+", c)}
-            broken = sorted({w for w in named if w in x.comps} | {component_of(f, x.comps) for f in hits} - {"system"}
-                            or named)
-            state = "broken" if broken else "holds" if seen.get(iid, {}).get("seen") or x.cross_done else "unknown"
-            rows.append([iid, i.get("text", ""), t["inv_states"][state], ", ".join(broken) or t["none"]])
+        rows = [[i["id"], i["text"], t["inv_states"][i["state"]], ", ".join(i["broken_in"]) or t["none"]] for i in inv]
         b.append({"type": "table", "columns": [{"title": t["invariant"], "width": 10}, {"title": t["what_col"], "width": 46},
                                                {"title": t["state_col"], "width": 18}, {"title": t["broken_in"], "width": 26}],
                   "rows": rows})
@@ -3759,20 +4110,132 @@ def diagram_title(stem: str, t: dict, mermaid: str = "", n: int = 0) -> str:
 C4_ORDER = ("c1", "c2", "dynamic", "c3", "deployment")
 
 
+def diagrams(p: Path, t: dict) -> list:
+    return [{"type": "diagram", "title": diagram_title(p.stem, t, m.group(1), n), "mermaid": m.group(1)}
+            for n, m in enumerate(MERMAID.finditer(p.read_text(encoding="utf-8")))]
+
+
 def c4_blocks(x) -> list:
-    """The architecture appendix: the C4 diagrams of `c4/` — C1, C2, the scenarios, C3, deployment (the files as
-    `audit.py map` and `merge` write them; their look — `tools/c4`), then every link between services with its verdict."""
+    """The architecture appendix: the system's C4 diagrams of `c4/` — C1, C2, the scenarios, deployment (the files as
+    `audit.py map` and `merge` write them; their look — `tools/c4`), the project's decisions (`decision_blocks`), every
+    link between services with its verdict, then each component's architecture (`component_arch`: its C3, layers,
+    decisions)."""
     t, out = x.t, []
-    files = sorted((x.run / "c4").glob("*.md"), key=lambda p: (
+    files = sorted((p for p in (x.run / "c4").glob("*.md") if not p.stem.startswith("c3-")), key=lambda p: (
         C4_ORDER.index(p.stem.partition("-")[0]) if p.stem.partition("-")[0] in C4_ORDER else len(C4_ORDER), p.stem))
     for p in files:
-        for n, m in enumerate(MERMAID.finditer(p.read_text(encoding="utf-8"))):
-            out.append({"type": "diagram", "title": diagram_title(p.stem, t, m.group(1), n), "mermaid": m.group(1)})
+        out += diagrams(p, t)
     b = out or [note(t["no_c4"])]
+    b += decision_blocks(x)
     if x.links:
         b += [h(t["links_all"]), {"type": "table", "columns": [{"title": t[k], "width": w} for k, w in LINK_COLUMNS],
                                   "rows": [{"anchor": anchor_id("l-", n), "cells": link_row(l, t, list(x.comps))}
                                            for n, l in enumerate(x.links, 1)]}]
+    for cid in x.comps:
+        b += component_arch(x, cid)
+    return b
+
+
+DECISION_TAGS = ("decision-violated", "decision-outdated")  # `review-tags.md` of this module, `system-audit.md#decisions`
+
+
+def decision_records(run: Path, state: dict) -> dict:
+    """The project's decisions of the run: `decisions/decisions.json` (`pin_decisions`) with the coordinator's verdicts of
+    `decisions.md` (`## Decisions` / `## Решения`: the first cell starts with the decision id, a column «Verdict» /
+    «Сверка»); {listed, records, unparsed, missing}."""
+    d = state.get("decisions") or {}
+    try:
+        data = json.loads((run / DECISIONS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    verdicts = {}
+    if (run / DECISIONS_MD).is_file():
+        for header, rows in md_tables((run / DECISIONS_MD).read_text(encoding="utf-8"), ("decisions", "решения")):
+            names = [c.lower().strip("*` ") for c in header]
+            col = next((i for i, c in enumerate(names) if c.startswith(("verdict", "вердикт", "сверка"))), None)
+            for r in rows:
+                if col is not None and col < len(r) and r:
+                    verdicts[re.sub(r"[*`]", "", r[0]).strip().split()[0] if r[0].strip() else ""] = r[col]
+    recs = [{**r, "verdict": verdicts.get(r["id"], "")} for r in data.get("decisions", [])]
+    return {"listed": bool(d.get("listed") or data), "records": recs, "unparsed": data.get("unparsed", []),
+            "missing": data.get("missing", [])}
+
+
+def decision_blocks(x) -> list:
+    """The project's decisions: «Decision · Essence · Status · Check», the unparsed and missing counted; none listed —
+    one line (`#decisions`)."""
+    t, d = x.t, x.decisions
+    if not d["listed"]:
+        return [note(t["dec_none"])]
+    rows = [{"cells": [r["id"], short(r["decision"] or r["title"], LIMITS["what"]),
+                       t["dec_status"].get(r["status"], r["status"]), r["verdict"] or t["dec_unchecked"]]}
+            for r in d["records"]]
+    b = [h(t["dec_title"])]
+    if rows:
+        b.append({"type": "table", "columns": [{"title": c, "width": w} for c, w in zip(t["dec_cols"], (14, 46, 12, 28))],
+                  "rows": rows})
+    if d["unparsed"]:
+        b.append(note(t["dec_unparsed"].format(n=len(d["unparsed"]))))
+    if d["missing"]:
+        b.append(note(t["dec_missing"].format(items="; ".join(brief(m, x.ws) for m in d["missing"][:5]))))
+    return b
+
+
+def layer_level(x, cid: str) -> str:
+    """How the component's layers were checked — the level named (`#decisions`): by program — the slot
+    `layers.check` of its modules ran in `scan` (`scan/layers.json`): the tool and its findings; else by eye — by the stack
+    checklist (its chain has `structure.layers`) or the direction's general one, with the reason the program did not run
+    (layout not recognized, a tool missing or not downloaded, no slot for the stack, the scan not run); a role with no
+    layers, a run without `quality` — said."""
+    t, c = x.t, x.comps[cid]
+    if c["role"] in ("infra", "edge", "external"):
+        return t["layers_na"].format(role=c["role"])
+    if "quality" not in dimensions(c["role"], x.state.get("only")):
+        return t["layers_cut"]
+    try:
+        res = json.loads((x.run / LAYERS).read_text(encoding="utf-8")).get(cid)
+    except (OSError, ValueError):
+        res = None
+    ran = [e for e in res or [] if e.get("status") == "ran"]
+    if ran:
+        out = t["layers_prog"].format(tool=", ".join(dict.fromkeys(str(e.get("tool", "?")) for e in ran)),
+                                      n=sum(int(e.get("findings") or 0) for e in ran))
+        part = [str(e["partial"]) for e in ran if e.get("partial")]
+        out += t["layers_partial"].format(why="; ".join(part)) if part else ""
+        rest = [e for e in res if e.get("status") == "not run"]
+        return out + (t["layers_prog_part"].format(why="; ".join(layer_reason(e, t) for e in rest)) if rest else "")
+    dec = mf.decisions_lib()
+    mods = dec.modules()
+    slots = [mods[m].get("slots") or {} for m in dec.chain([s.strip() for s in c["stack"].split(",")], mods)]
+    eye = t["layers_stack"] if any("structure.layers" in s for s in slots) else t["layers_general"]
+    if res is None:
+        return eye + t["layers_lint"]
+    why = "; ".join(dict.fromkeys(layer_reason(e, t) for e in res if e.get("status") == "not run")) or t["layers_no_slot"]
+    return eye + t["layers_why"].format(why=why)
+
+
+def layer_reason(e: dict, t: dict) -> str:
+    """A layer check's «not run» reason in the report's language (TEXT `phrases`, the «not run: » prefix dropped)."""
+    got = ru(f"not run: {e.get('reason', '')}", t)
+    short = re.sub(r"^(?:не запускался|not run)(?:: | — )?", "", got)
+    return short or str(e.get("reason", ""))
+
+
+def component_arch(x, cid: str) -> list:
+    """A component's architecture (slot `audit.assessment`, «#component-architecture»): its C3 (`c4/c3-<id>.md`) or
+    «not built — no stack map», the layers' check level, its findings against the project's decisions — links to their
+    rows, not their text."""
+    t = x.t
+    p = x.run / "c4" / f"c3-{cid}.md"
+    b = [h(t["comp_arch"].format(id=cid))] + ((diagrams(p, t) if p.is_file() else []) or [note(t["c3_none"])])
+    if not x.decisions["listed"]:
+        dec = t["dec_none"].rstrip(".")
+    else:
+        fs = [f for f in x.opened if component_of(f, x.comps) == cid and (f.get("decision") or f.get("tag") in DECISION_TAGS)]
+        refs = list(dict.fromkeys(ref(f.get("decision") or tag_name(f["tag"], t), x.row_of.get(f["id"])) for f in fs))
+        dec = t["dec_comp_found"].format(refs=", ".join(refs)) if refs else t["dec_comp_none"]
+    b.append({"type": "table", "columns": [{"title": c, "width": w} for c, w in zip(t["arch_cols"], (24, 76))],
+              "rows": [{"cells": [t["arch_layers"], layer_level(x, cid)]}, {"cells": [t["arch_decisions"], dec]}]})
     return b
 
 
@@ -3940,7 +4403,7 @@ def report_context(ws: Path, run: Path, state: dict, lang: str, draft: bool):
         in_bucket={k: [f for f in opened if buckets[f["id"]][0] == k] for k in BUCKETS}, draft=draft, ck=Cells(lang, comps),
         areas={k: v for k, v in (summ.get("areas") or {}).items() if isinstance(v, dict)}
         if isinstance(summ.get("areas"), dict) else {},
-        links=cross_links(run), cross_done=isinstance(marks.get("cross"), dict) and marks["cross"].get("status") == "done",
+        links=cross_links(run), decisions=decision_records(run, state), cross_done=isinstance(marks.get("cross"), dict) and marks["cross"].get("status") == "done",
         secret_repos=sorted({component_of(f, comps) for f in opened if SECRET_TAGS.match(f.get("tag", ""))
                              and f["level"] != "[INFO]"}),
         gaps=gaps(ws, run, state, t),
@@ -4156,6 +4619,10 @@ def cmd_report(ws: Path, a) -> int:
               "agents' levels; retag or `merge --level <id>=catalog|<tag>`")
     if p.returncode in (0, 2) and (out / "report.html").is_file() and not a.draft:
         save_state(run, state, "report", "" if p.returncode == 0 and not a.html_only else "HTML only — no PDF")
+        try:
+            print(write_context(ws, run, state))
+        except (OSError, ValueError, KeyError, AttributeError, TypeError) as e:
+            print(f"WARNING: system context not written — {type(e).__name__}: {e}; audit.py context <ws> again")
     return p.returncode
 
 
@@ -4226,12 +4693,22 @@ def stale_copy(ws: Path) -> str:
             f"`install.sh --update {ws}` from {clone} before `pin` (a run on two versions mixes its phases)")
 
 
+def phase_marks(state: dict) -> dict:
+    """The phase marks; a run pinned before phase `decisions` existed (no `decisions` in `state.json`, a later phase
+    marked) — it reads as skipped, not as the next phase."""
+    marks = dict(state.get("phases", {}))
+    later = PHASES[PHASES.index("decisions") + 1:]
+    if "decisions" not in state and "decisions" not in marks and any(marks.get(p) for p in later):
+        marks["decisions"] = {"status": "skipped", "reason": "the run predates this phase"}
+    return marks
+
+
 def cmd_status(ws: Path, a) -> int:
     run = run_dir(ws, a.key)
     state = {}
     if run is not None and (run / "state.json").is_file():
         state = json.loads((run / "state.json").read_text(encoding="utf-8"))
-    marks = state.get("phases", {})
+    marks = phase_marks(state)
     if not state:
         errs, _ = mf.check(ws)
         marks = {} if errs else {"manifest": {"status": "done"}}
@@ -4255,7 +4732,7 @@ def main() -> int:
     parsers = [sub.add_parser("pin"), sub.add_parser("scan"), sub.add_parser("map"), sub.add_parser("merge"),
                sub.add_parser("delta"), sub.add_parser("status"), sub.add_parser("mark"), sub.add_parser("tasks"),
                sub.add_parser("report"), sub.add_parser("clean"), sub.add_parser("coverage"), sub.add_parser("tools"),
-               sub.add_parser("decide"), sub.add_parser("allow")]
+               sub.add_parser("decide"), sub.add_parser("allow"), sub.add_parser("context")]
     for p in parsers:
         p.add_argument("ws")
         p.add_argument("--key")
@@ -4290,11 +4767,12 @@ def main() -> int:
     parsers[12].add_argument("--reason", required=True)
     parsers[12].add_argument("--by", required=True)
     parsers[13].add_argument("ids", nargs="+", metavar="ID")
+    parsers[14].add_argument("--light", action="store_true")
     a = ap.parse_args()
     fn = {"pin": cmd_pin, "scan": cmd_scan, "map": cmd_map, "merge": cmd_merge, "delta": cmd_delta,
           "status": cmd_status, "mark": cmd_mark, "tasks": cmd_tasks, "report": cmd_report,
           "clean": cmd_clean, "coverage": cmd_coverage, "tools": cmd_tools, "decide": cmd_decide,
-          "allow": cmd_allow}[a.cmd]
+          "allow": cmd_allow, "context": cmd_context}[a.cmd]
     try:
         return fn(Path(a.ws).resolve(), a)
     except (LookupError, ValueError, mf.ManifestError) as e:

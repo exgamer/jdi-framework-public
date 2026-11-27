@@ -14,3 +14,5 @@ Tags whose mechanism is in Laravel, in any Laravel project. Levels, chain catalo
 | `route-middleware-not-aliased` | [WARNING] | Own middleware in a route attached by `::class`, not by an alias from `bootstrap/app.php` | `conventions.md` item 14 |
 | `controller-auth-via-facade` | [ERROR] | `Auth::id()`/`auth()` deep in a service instead of `$request->user()` in the controller | `conventions.md` item 11 |
 | `env-outside-config` | [ERROR] | `env()` outside `config/*.php` and the module's `config.php`: returns `null` after `config:cache` — in code `config()` | `conventions.md` item 2 |
+| `foreign-key-implicit` | [ERROR] | A foreign key without explicit `onUpdate()`/`onDelete()` (RESTRICT by default) | `sdk/migrations.md`, «Foreign key constraints»; backend `checklist.md#migration-safe` |
+| `drop-index-without-schema` | [ERROR] | `$table->dropIndex()` on a table in its own schema — the schema is omitted, the migration fails outside `search_path` | `sdk/migrations.md`, «Required rules» |

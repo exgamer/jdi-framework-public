@@ -1,13 +1,13 @@
 {
   "name": "backend",
   "version": "0.1.0",
-  "contract": "0.26",
+  "contract": "0.28",
   "kind": "direction",
   "title": "Backend development",
   "description": "Backend direction: service architecture, server patterns, security measures, checklist items and tags (sits on software)",
   "requires": ["software"],
   "detect": [],
-  "suggest": [{"file": "go.mod"}, {"file": "composer.json"}],
+  "suggest": [{"file": "go.mod"}, {"file": "composer.json"}, {"file": "pyproject.toml"}],
   "declares": {
     "structure.layers": {
       "kind": "file",

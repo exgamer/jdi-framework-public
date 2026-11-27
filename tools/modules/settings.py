@@ -1,6 +1,7 @@
 """Project settings `.jdi/settings.json` — the one reader and writer (`tools/data/registry.json`): the language,
 autonomy, packs, the A/B modes, selfcheck limits, the warning lines; and the personal `.jdi/settings.local.json` (not in
-git: `stats_dir` — `tools/metrics/stats.py`; written by `tools/install/wizard.py`). A broken or missing file — empty settings."""
+git: `stats_dir` — `tools/metrics/stats.py`, written by `tools/install/wizard.py`; `system` — the audit workspace and
+component of the project, `tools/systems/context.py`). A broken or missing file — empty settings."""
 from __future__ import annotations
 
 import json
@@ -69,6 +70,14 @@ def section(project, key: str) -> dict:
 def write(project, data: dict) -> Path:
     """The whole file, formatted (indent 2, UTF-8, a final newline)."""
     p = path(project)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return p
+
+
+def write_local(project, data: dict) -> Path:
+    """The whole personal file `.jdi/settings.local.json`, formatted as `write`."""
+    p = local_path(project)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return p

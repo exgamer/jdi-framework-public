@@ -6,7 +6,23 @@
                                                                     added twice, its id printed
   systems.py set <project> <id> [--contract C] [--purpose P] [--source SRC]
   systems.py remove <project> <id>
-  systems.py show <project> [--grep WORDS] [--limit N]           — rows (`--grep` — a row with any of the words)
+  systems.py show <project> [--grep WORDS] [--limit N]           — rows (`--grep` — a row with any of the words), then the
+                                                                    block «System context» of a project linked to an audit
+                                                                    workspace (`tools/systems/context.py` `select`)
+  systems.py link-audit <project> <ws> [--component ID]          — link the project to the system context of an audit
+                                                                    workspace and its component there (by the `origin`
+                                                                    address, else `--component`); kept per machine; its
+                                                                    git hooks `post-commit`, `post-merge` record events
+  systems.py unlink-audit <project>                              — the link and our hooks removed
+  systems.py audit-event <project> [--task KEY] [--closed K,K] [--hook --via HOOK --commit SHA --branch NAME]
+                                                                 — an event of HEAD into the context's `changes/`: the
+                                                                    component's calls and routes now, the findings the
+                                                                    task closed (audit task keys); prints the links changed
+                                                                    since the audit; `--hook` — from a git hook (the commit
+                                                                    and branch when it fired): silent, exit 0, a failure —
+                                                                    one line `show` prints
+  systems.py from-audit <project> [--apply]                      — rows from the context's calls of the linked component
+                                                                    (`out`, `in`): the plan, `--apply` — written
   systems.py from-map <project> [--apply]                        — «we call» rows from the project map's outbound calls
                                                                     (`tools/map/map.py`): the plan, `--apply` — written
   systems.py scan <project> <file|folder>                        — the files of a source: new, changed, same since `seen`
@@ -24,7 +40,7 @@ project doc, committed; columns `COLUMNS`, one row per link: `System` — the ot
 broker, a database); `Direction` — `out` we call it, `in` it calls us, `publish` we send events it reads, `consume` we
 read its events, `data` shared tables, cache or files; `Contract` — what the link relies on (method and path, event or
 queue, table) — names only: no hosts, addresses, credentials or personal data (`add`, `set` refuse `HOSTISH`); `Source` — `file:<path>`, `folder:<path>`,
-`user`, `map`, `design:<task key>`. Machine files — in `JDI_CONFIG_DIR` (default `~/.config/jdi`): `machine.json`
+`user`, `map`, `design:<task key>`, `audit:<run>`. Machine files — in `JDI_CONFIG_DIR` (default `~/.config/jdi`): `machine.json`
 (`infra` — the source path), `infra.md` (the summary), `sources.json` (hashes of summarized sources); a project's source
 hashes — `.jdi/systems-sources.json` (not in git: paths of one machine).
 Exit: 0 — done; 1 — no such row, no map, no summary, a summary not of the form; 2 — usage.
@@ -200,12 +216,19 @@ def map_rows(project: Path) -> list[dict] | None:
         call = f"{c.get('method', '?')} {c.get('path', '?')}"
         if call not in by.setdefault(name, []):
             by[name].append(call)
-    out = []
-    for name, calls in sorted(by.items()):
-        more = len(calls) - CONTRACT_CALLS
-        contract = "HTTP: " + ", ".join(sorted(calls)[:CONTRACT_CALLS]) + (f" (+{more})" if more > 0 else "")
-        out.append({"system": name, "direction": "out", "contract": contract, "source": "map"})
-    return out
+    return [{"system": name, "direction": "out", "calls": calls, "source": "map"} for name, calls in sorted(by.items())]
+
+
+def contract_of(calls: list[str]) -> str:
+    more = len(calls) - CONTRACT_CALLS
+    return "HTTP: " + ", ".join(sorted(calls)[:CONTRACT_CALLS]) + (f" (+{more})" if more > 0 else "")
+
+
+def ctxmod():
+    """`tools/systems/context.py` — the system context of an audit workspace."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import context  # noqa: PLC0415
+    return context
 
 
 def files_of(src: Path) -> dict[str, str]:
@@ -337,6 +360,23 @@ def main(argv=None) -> int:
     sh.add_argument("project")
     sh.add_argument("--grep")
     sh.add_argument("--limit", type=int, default=LIMIT)
+    la = sub.add_parser("link-audit", allow_abbrev=False)
+    la.add_argument("project")
+    la.add_argument("ws")
+    la.add_argument("--component")
+    ua = sub.add_parser("unlink-audit", allow_abbrev=False)
+    ua.add_argument("project")
+    ae = sub.add_parser("audit-event", allow_abbrev=False)
+    ae.add_argument("project")
+    ae.add_argument("--task", default="")
+    ae.add_argument("--closed", default="")
+    ae.add_argument("--hook", action="store_true")
+    ae.add_argument("--commit", default="")
+    ae.add_argument("--branch", default="")
+    ae.add_argument("--via", default="")
+    fa = sub.add_parser("from-audit", allow_abbrev=False)
+    fa.add_argument("project")
+    fa.add_argument("--apply", action="store_true")
     fm = sub.add_parser("from-map", allow_abbrev=False)
     fm.add_argument("project")
     fm.add_argument("--apply", action="store_true")
@@ -377,26 +417,54 @@ def main(argv=None) -> int:
                 print(f"… {len(rows) - a.limit} more (--limit)")
             if not rows:
                 print("systems: no rows" + (" for this filter" if a.grep else ""))
-        elif a.cmd == "from-map":
-            got = map_rows(project)
-            if got is None:
-                print("no project map — python3 .jdi/framework/tools/map/map.py build <project root>", file=sys.stderr)
-                return 1
+            block = ctxmod().select(project, a.grep or "")
+            if block:
+                print("\n".join(block))
+        elif a.cmd == "link-audit":
+            cid = ctxmod().link(project, Path(a.ws).expanduser(), a.component)
+            print(f"linked: {project.name} → component {cid} of {Path(a.ws).expanduser().resolve()} (this machine, not in git)")
+            print("\n".join(ctxmod().hooks(project)))
+        elif a.cmd == "unlink-audit":
+            print("unlinked" if ctxmod().unlink(project) else "not linked")
+            print("\n".join(ctxmod().hooks(project, on=False)))
+        elif a.cmd == "audit-event":
+            cx = ctxmod()
+            if a.hook:
+                try:
+                    cx.record(project, commit=a.commit, branch=a.branch, via=a.via)
+                    (cx.home(project) / cx.FAIL_LOG).unlink(missing_ok=True)
+                except Exception as e:  # noqa: BLE001 — a hook never blocks the commit; the reason goes to `show`
+                    cx.fail(project, f"{type(e).__name__}: {e}")
+                return 0
+            print("\n".join(cx.record(project, a.task, a.closed.split(","))))
+        elif a.cmd in ("from-map", "from-audit"):
+            if a.cmd == "from-map":
+                got, prefix = map_rows(project), "map"
+                if got is None:
+                    print("no project map — python3 .jdi/framework/tools/map/map.py build <project root>", file=sys.stderr)
+                    return 1
+            else:
+                ln = ctxmod().linked(project)
+                if not ln:
+                    raise LookupError("the project is not linked to an audit workspace — systems.py link-audit <project> <ws>")
+                got, prefix = ctxmod().link_rows(Path(ln["path"]), ln["component"]), "audit:"
             known = load(project)
             for r in got:
-                old = next((x for x in known if x["source"] == "map" and x["system"] == r["system"] and x["direction"] == "out"), None)
+                r["contract"] = contract_of(r.pop("calls"))
+                old = next((x for x in known if x["source"].startswith(prefix) and x["system"] == r["system"]
+                            and x["direction"] == r["direction"]), None)
                 if old and old["contract"] == r["contract"]:
-                    print(f"same   {old['id']} {r['system']}")
+                    print(f"same   {old['id']} {r['system']} {r['direction']}")
                 elif not a.apply:
-                    print(f"{'update ' + old['id'] if old else 'add'} {r['system']} out: {r['contract']}")
+                    print(f"{'update ' + old['id'] if old else 'add'} {r['system']} {r['direction']}: {r['contract']}")
                 elif old:
-                    update(project, old["id"], contract=r["contract"])
-                    print(f"updated {old['id']} {r['system']}")
+                    update(project, old["id"], contract=r["contract"], source=r["source"])
+                    print(f"updated {old['id']} {r['system']} {r['direction']}")
                 else:
-                    rid, _ = add(project, r["system"], "out", r["contract"], "map")
-                    print(f"added  {rid} {r['system']}")
+                    rid, _ = add(project, r["system"], r["direction"], r["contract"], r["source"])
+                    print(f"added  {rid} {r['system']} {r['direction']}")
             if not got:
-                print("the map has no outbound calls")
+                print("the map has no outbound calls" if a.cmd == "from-map" else "the context has no calls of this component")
             if not a.apply:
                 print("plan only — nothing written; to write: the same command with --apply after the user's «yes»")
         elif a.cmd == "scan":

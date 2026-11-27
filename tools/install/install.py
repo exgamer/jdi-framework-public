@@ -31,6 +31,8 @@ Foreign paths (not in VERSION and not a symlink into the clone) are skipped with
 `.jdi/.gitignore` — local state only (resume mark, session step counter, metrics, model addresses, local settings, map, orchestrator temp files, intro mark,
 module-local files);
 the project `.gitignore` is never written. Not ignored copy in a git project — a two-line note.
+A project linked to an audit's system context (`systems.py link-audit`) — its git hooks set again after a sync, removed
+by `remove` (`tools/systems/context.py` `hooks`).
 Exit code: 0; 1 — local edits without --force, foreign `.jdi/framework`, module missing or chain broken.
 """
 from __future__ import annotations
@@ -585,6 +587,14 @@ def remove(project: Path) -> int:
     return 0
 
 
+def system_hooks(project: Path, on: bool = True) -> None:
+    """The git hooks of a project linked to an audit's system context (`tools/systems/context.py` `hooks`)."""
+    sys.path.insert(0, str(SRC / "tools" / "systems"))
+    import context  # noqa: PLC0415
+    if context.linked(project):
+        print("\n".join(context.hooks(project, on)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("action", choices=("sync", "remove"))
@@ -599,11 +609,14 @@ def main():
         print("the project folder cannot be the home folder")
         return 2
     if a.action == "remove":
+        system_hooks(project, on=False)
         return remove(project)
     linked = (project / FW).is_symlink() and into_src(project / FW)
-    if a.link or a.maintainer or (a.update and linked):
-        return sync_link(project, a.maintainer, a.force)
-    return sync_copy(project, a.update, a.force)
+    code = sync_link(project, a.maintainer, a.force) if a.link or a.maintainer or (a.update and linked) \
+        else sync_copy(project, a.update, a.force)
+    if code == 0:
+        system_hooks(project)
+    return code
 
 
 if __name__ == "__main__":

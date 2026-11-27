@@ -58,7 +58,7 @@ return new class () extends Migration {
 - `private string $tableName` — always, the table name via the property; schema — as in the project: tables in their own schema — with the schema (`parking.tariffs`; `../../backend/patterns/migrations.md`), otherwise without
 - `created_at` and `updated_at` — preferably on every table; how they are filled — as the project does (form in the SDK — slot `conventions`): `created_at` — `default(DB::raw('CURRENT_TIMESTAMP'))`, `updated_at` — `nullable()`; filled by the project SDK (per the SDK module's conventions, e.g. a trigger `on_update_current_timestamp` with the trigger function in the table's schema, not in `public`), without SDK — by Eloquent (model `$timestamps` by default: `created_at`/`updated_at` on `save()`, `updated_at` on builder `update()`; a write bypassing Eloquent — `updated_at` explicitly)
 - Foreign keys — explicit (section below); `comment()` on data columns — as in the reference example
-- Dropping an index on a table in its own schema — `DB::statement('DROP INDEX <schema>.<name>')` (the table's schema, as in `$tableName`), not `$table->dropIndex()` (it omits the schema and fails outside `search_path`); an index name by columns — `<schema>_<table>_<columns>_index` (sample — the index replacement migration in the reference example, slot `example`)
+- Dropping an index on a table in its own schema — `DB::statement('DROP INDEX <schema>.<name>')` (the table's schema, as in `$tableName`), not `$table->dropIndex()` (analyzer); an index name by columns — `<schema>_<table>_<columns>_index` (sample — the index replacement migration in the reference example, slot `example`)
 
 ---
 
@@ -89,7 +89,7 @@ $table->foreign('product_offer_id')
     ->onDelete('restrict');
 ```
 
-`RESTRICT` for both events by default, always explicit.
+`RESTRICT` for both events by default, always explicit (analyzer).
 
 ---
 
@@ -145,4 +145,4 @@ public function down(): void
 }
 ```
 
-Data migration: **a one-off fix without business decisions** (fill a column, a bulk `UPDATE … WHERE`/`INSERT … SELECT`, a move between schemas/tables no domain repository knows — `public` → own schema) — **raw SQL right in the migration**, `?` placeholders, values — from the enum; enum values are checked before the move, rollback — only what was moved (sample — the migration moving out of `public` in the reference example, slot `example`). No new repository method for a one-off migration. A repository or service method — only when it **already exists** or the domain needs it outside the migration too (typed, one `UPDATE … WHERE`, O-32); not as an array (a write — DTO or typed arguments, form in the SDK — slot `conventions`); dependency — `app(Interface::class)`: a migration has no constructor (`../conventions.md` item 1).
+Data migration: **a one-off fix without business decisions** (fill a column, a bulk `UPDATE … WHERE`/`INSERT … SELECT`, a move between schemas/tables no domain repository knows — `public` → own schema) — **raw SQL right in the migration**, `?` placeholders (a value interpolated or concatenated — analyzer), values — from the enum; enum values are checked before the move, rollback — only what was moved (sample — the migration moving out of `public` in the reference example, slot `example`). No new repository method for a one-off migration. A repository or service method — only when it **already exists** or the domain needs it outside the migration too (typed, one `UPDATE … WHERE`, O-32); not as an array (a write — DTO or typed arguments, form in the SDK — slot `conventions`); dependency — `app(Interface::class)`: a migration has no constructor (`../conventions.md` item 1).

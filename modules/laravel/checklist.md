@@ -35,7 +35,7 @@ Hard Laravel rules, one line each, for any Laravel project with or without an SD
 ## Process, performance, checks
 
 16. **E** <a id="octane"></a>No request state in process memory (Octane) (`octane-state-leak`). — backend [#concurrency](../backend/checklist.md#concurrency); `conventions.md` item 15
-17. **E** <a id="big-queries"></a>Large selections — `chunk()`/`chunkById()`/`cursor()`/`lazy()`; DB query timeout — `statement_timeout` in the Postgres connection settings (`config/database.php` → `pgsql.server_options`, value from env; minimum Laravel version, below it and behind pgbouncer — `conventions.md` item 16). — backend [#performance](../backend/checklist.md#performance); `conventions.md` item 16
+17. **E** <a id="big-queries"></a>Large selections — `chunk()`/`chunkById()`/`cursor()`/`lazy()`; DB query timeout — `statement_timeout` in the Postgres connection settings (`config/database.php` → `pgsql.server_options`, value from env; none — analyzer candidate; minimum Laravel version, below it and behind pgbouncer — `conventions.md` item 16). — backend [#performance](../backend/checklist.md#performance); `conventions.md` item 16
 18. **W** <a id="when"></a>`->when()` on a Builder or collection → `if` (`nested-call-chain`). — core [#readable](../../core/checklist.md#readable); `style.md`, «Code form»
 19. **E** <a id="debug-output"></a>`dd()`, `dump()`, `->dd()`/`->dump()` on a collection or query — remove before commit (`debug-output-left`). — core [#no-debug-output](../../core/checklist.md#no-debug-output)
 20. **E** <a id="db-actions"></a>`migrate:fresh`/`RefreshDatabase` on a shared DB — also only on "yes". — core [#db-actions](../../core/checklist.md#db-actions)

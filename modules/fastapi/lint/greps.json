@@ -1,0 +1,138 @@
+[
+  {
+    "id": "cors-wildcard-credentials",
+    "tag": "cors-misconfigured",
+    "regex": "allow_origins\\s*=\\s*\\[\\s*[\"']\\*[\"']\\s*\\](?=(?:[^()]|\\([^()]*\\))*allow_credentials\\s*=\\s*True)|allow_credentials\\s*=\\s*True(?=(?:[^()]|\\([^()]*\\))*allow_origins\\s*=\\s*\\[\\s*[\"']\\*[\"']\\s*\\])",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "CORS: `allow_origins=[\"*\"]` with `allow_credentials=True` — Starlette echoes any origin with cookies; an origin list from the settings (modules/fastapi/security.md#cors-misconfigured)"
+  },
+  {
+    "id": "jwt-no-algorithms",
+    "tag": "jwt-validation-weak",
+    "regex": "\\bjwt\\.decode\\((?!(?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\balgorithms\\s*=)",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "`jwt.decode` without `algorithms=[...]` — the token header picks the algorithm; pass the allowlist of the key's algorithm (modules/fastapi/security.md#jwt-validation-weak)"
+  },
+  {
+    "id": "jwt-signature-off",
+    "tag": "jwt-validation-weak",
+    "regex": "[\"']verify_(?:signature|exp|aud|iss)[\"']\\s*:\\s*False",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "a JWT check turned off (`verify_signature`, `verify_exp`, `verify_aud`, `verify_iss` — False) (modules/fastapi/security.md#jwt-validation-weak)"
+  },
+  {
+    "id": "text-fstring",
+    "tag": "sql-injection",
+    "candidate": true,
+    "regex": "\\btext\\(\\s*(?:f[\"']|[\"'][^\"'\\n]*[\"']\\s*(?:%|\\.format\\())",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "SQLAlchemy `text()` built by an f-string, `%` or `.format()` — values only by bound parameters (`:name`); a constant or allowlisted identifier — not a finding (modules/fastapi/security.md#sql-injection)"
+  },
+  {
+    "id": "model-dump-unpacked",
+    "tag": "mass-assignment",
+    "candidate": true,
+    "regex": "\\(\\s*\\*\\*\\s*[\\w.]+\\.model_dump\\(",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "`X(**schema.model_dump())` — every input field goes into the object; into an ORM model or a domain object — map the fields one by one (a response schema built from another — not a finding) (modules/fastapi/conventions.md#schemas)"
+  },
+  {
+    "id": "sessionmaker-expire",
+    "tag": "orm-implicit-io",
+    "regex": "\\basync_sessionmaker\\((?!(?:[^()]|\\([^()]*\\))*\\bexpire_on_commit\\s*=\\s*False)",
+    "include": [
+      "*.py"
+    ],
+    "message": "`async_sessionmaker` without `expire_on_commit=False` — an attribute read after commit does implicit I/O (`MissingGreenlet`) (modules/fastapi/conventions.md#session)"
+  },
+  {
+    "id": "commit-after-yield",
+    "tag": "dependency-commits-after-response",
+    "candidate": true,
+    "regex": "^\\s+yield\\b[^\\n]*\\n(?:[^\\n]*\\n){0,8}?\\s*await\\s+[\\w.]+\\.commit\\(\\)",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "a commit after `yield` in a dependency — with the default scope it runs after the response is sent; commit in the use case through the Unit of Work, or `Depends(..., scope=\"function\")` (modules/fastapi/conventions.md#uow)"
+  },
+  {
+    "id": "client-per-call",
+    "tag": "http-client-per-call",
+    "candidate": true,
+    "regex": "\\b(?:async\\s+)?with\\s+httpx\\.(?:Async)?Client\\(",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*"
+    ],
+    "message": "an HTTP client created per call — no connection pool reuse; one shared `httpx.AsyncClient` per upstream from the lifespan (modules/fastapi/conventions.md#http-client)"
+  },
+  {
+    "id": "migrate-on-start",
+    "tag": "migration-run-at-startup",
+    "regex": "\\bcommand\\.upgrade\\(|\\bcreate_all\\b",
+    "include": [
+      "*.py"
+    ],
+    "exclude": [
+      "*/test_*.py",
+      "*/*_test.py",
+      "*/conftest.py",
+      "*/tests/*",
+      "*/migrations/*",
+      "*/alembic/*",
+      "*/scripts/*"
+    ],
+    "message": "a schema change from application code (`command.upgrade`, `metadata.create_all`) — migrations run by a separate command before the release (modules/fastapi/conventions.md#alembic)"
+  }
+]

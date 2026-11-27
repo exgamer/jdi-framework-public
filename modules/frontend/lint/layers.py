@@ -3,6 +3,7 @@
 the project.
 
     python3 {DF}/modules/frontend/lint/layers.py <project root> [--base REV]
+    python3 {DF}/modules/frontend/lint/layers.py <project root> --static [--no-install]   — slot `layers.check`
 
 - FSD roots: folders (not `node_modules`, `dist`, `build`, `vendor`, hidden) with at least two FSD layer folders
   (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), one of them sliced (`widgets`, `features`, `entities`);
@@ -28,6 +29,11 @@ the project.
   every Steiger error fails (the team chose its rules). No Node — advice skipped, imports still checked.
 - `--base`: only findings on changed and new files (a folder finding — when a changed file is inside it); the rest —
   a count «outside the task». No changed file under a root — the root is not run.
+- `--static` (slot `layers.check`, `core/modules.md`; a system audit): the import check alone on the whole project —
+  no Steiger (it runs the project's own binary or config, or downloads); nothing of the project runs; then the slot's
+  last line `layers: ran (FSD imports); findings: M` (a root where no import resolved — `ran (FSD imports; partial: …)`)
+  or `layers: not run — <reason>` (no FSD layout; no import resolved in any root — the aliases not understood), exit 2 when not run; `--no-install` — accepted (nothing is downloaded anyway); `--all` —
+  every finding line, not the first 40 (a system audit reads the whole list).
 Output — `path:line: message (tag) 🪪 <rule>`, at most 40 lines, summary `layers: roots: N; imports: R resolved;
 findings: M; candidates: K`. Exit: 0 — no findings, 1 — findings.
 """
@@ -374,16 +380,25 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project")
     ap.add_argument("--base")
+    ap.add_argument("--static", action="store_true", help="slot layers.check: the import check alone, the slot summary")
+    ap.add_argument("--no-install", action="store_true", help="slot layers.check: nothing is downloaded anyway")
+    ap.add_argument("--all", action="store_true", help="every finding line (default — the first LIMIT)")
     a = ap.parse_args()
+    if a.static and a.base:
+        ap.error("--static — the whole project, without --base")
     project = Path(a.project).resolve()
     found = roots(project)
     if not found:
         print("layers: no FSD layout — skipped")
+        if a.static:
+            print("layers: not run — layout not recognized: no FSD layout (modules/frontend/architecture/layers.md)")
+            return 2
         return 0
     scope = changed(project, a.base) if a.base else None
     if a.base and scope is None:
         print(f"layers: base {a.base} not found in git — whole roots checked")
     lines, findings, candidates, outside, ran, resolved_all = [], 0, 0, 0, 0, 0
+    unresolved = []  # roots with code but no import resolved: their layer imports not checked
     for root in found:
         rel_root = root.relative_to(project).as_posix() if root != project else ""
         if scope is not None and rel_root and not any(f.startswith(rel_root + "/") for f in scope):
@@ -391,10 +406,12 @@ def main() -> int:
         pkg = package_root(root, project)
         own_config = has_config(pkg)
         imp, resolved = import_findings(root, pkg)
-        adv, how = steiger_findings(pkg, root, project, own_config)
+        adv, how = ([], "structure advice not run — --static") if a.static else steiger_findings(pkg, root, project, own_config)
         ran += 1
         resolved_all += resolved
         note = " — no import resolved: aliases not understood, layer imports NOT checked" if resolved == 0 else ""
+        if resolved == 0:
+            unresolved.append(rel_root or ".")
         print(f"layers: {rel_root or '.'} — imports resolved: {resolved}{note}; {how}")
         for path, line, msg, rule, hard in imp + adv:
             rel = path.relative_to(project).as_posix() if path.is_relative_to(project) else str(path)
@@ -408,12 +425,19 @@ def main() -> int:
             else:
                 candidates += 1
                 lines.append(f"{where}: {msg} — candidate — verify 🪪 {rule}")
-    for x in lines[:LIMIT]:
+    shown = lines if a.all else lines[:LIMIT]
+    for x in shown:
         print(x)
-    if len(lines) > LIMIT:
-        print(f"… and {len(lines) - LIMIT} more")
+    if len(lines) > len(shown):
+        print(f"… and {len(lines) - len(shown)} more — `--all` prints every one")
     extra = f"; outside the task: {outside}" if scope is not None else ""
     print(f"layers: roots: {ran}; imports: {resolved_all} resolved; findings: {findings}; candidates: {candidates}{extra}")
+    if a.static:  # the slot's summary — the form of `tools/lint/lint.py` `layers_summary`
+        if not resolved_all:
+            print("layers: not run — no import resolved: the aliases not understood")
+            return 2
+        part = f"; partial: no import resolved in {', '.join(unresolved)} — aliases not understood" if unresolved else ""
+        print(f"layers: ran (FSD imports{part}); findings: {findings}")
     return 1 if findings else 0
 
 

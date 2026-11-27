@@ -16,20 +16,27 @@ stack's conventions (package root, imports, migration stamps, sorted lines, gene
 
 Slot `structure.sample` (kind map), paths — from the stack module's folder:
   `root` — the etalon (`examples/<service>`); `module` — `<domain>/<module>` as the sample's folders are named (`billing/vatrate`,
-  `Billing/VatRate`); `name` — the sample's TypeName; `format` (optional) — the formatter run over the written and edited files;
-  `package` — the package root: `{"file": "go.mod", "re": "<regex, group 1 — the package>"}` or `{"file": "composer.json",
+  `Billing/VatRate`); `name` — the sample's TypeName; `format` (optional) — the formatter run over the written and edited files (`{DF}` — the framework folder);
+  `package` — the package root: `{"file": "go.mod", "re": "<regex, group 1 — the package>"}` or `{"file": "pyproject.toml",
+  "cmd": "<command; the folder appended; stdout — the package>"}` (the stack's own reader, one source with its analyzer;
+  `{DF}` — the framework folder) (`"folder": "src/{package}/"` — the package's folder when it is not the root, e.g. a Python
+  src layout) or `{"file": "composer.json",
   "json": "autoload.psr-4"}` (an object: a namespace prefix → its folder; the entry whose folder holds the sample's files),
   `"from": "<file>"` — the sample's package file when the etalon has none; the etalon's package and folder in the text and paths —
   the project's; `import` — `{"re": "<regex with {package}, group 1 — the rest>", "sep": "<separator>", "suffix": "<file suffix>"}`:
   an imported path of the project that is neither in it nor written — `MISSING`; `stamp` — the migration stamp's strftime format
   (default `%Y%m%d%H%M%S`): the sample's stamps — now (UTC), after the project's last one in a `migrations` folder;
+  `chained` (optional, true) — a migration names its predecessor by its stamp: the revision id is the stamp (Alembic
+  `revision`/`down_revision`, `file_template = %%(rev)s_%%(slug)s`); the etalon's stamp right before the sample's first —
+  the project's last migration stamp; the project has no stamped migration — `None` (nothing to chain onto; another head
+  — set it by hand);
   `sorted` — a regex of lines kept sorted (imports): such a line goes to its sorted place among them; `generated` — `{"<path>":
   "<how to update>"}`: files of the etalon built by a tool (no lines copied — the hint printed).
 Name forms of a TypeName `VatRate` (plural `VatRates`, default — `+s`): `vatrate`, `VatRate`, `vatRate`, `vat_rate`, `vat_rates`,
 `vat-rate`, `vat-rates`, `VAT_RATE`, `VAT_RATES`, `VatRates`, `vatRates`, `vatrates`; the domain — as a whole word or a word's start
 (`billing`, `Billing`, `billingfakes`, `BillingServiceProvider`), `<domain>/<module>` and `<domain>\\<module>` — the target's. The module folder
 is the package form (`vatrate`) — the target's is `--to`'s; another name form (`VatRate`, `VatRates`) — `--to` must be that form.
-Exit: 0 — written (or --dry), 3 — written, with `NOT REGISTERED` or `MISSING` left to do by hand, 1 — refused or check
+Exit: 0 — written (or --dry), 3 — written, with `NOT REGISTERED`, `NOT CHAINED` or `MISSING` left to do by hand, 1 — refused or check
 findings, 2 — no project stack module with the slot.
 """
 from __future__ import annotations
@@ -79,15 +86,31 @@ def forms(name: str, plural: str | None = None) -> dict[str, str]:
             "pkgs": "".join(ps), "snakes": "_".join(ps), "kebabs": "-".join(ps), "UPPERS": "_".join(ps).upper()}
 
 
+def tree_files(root: Path) -> list[Path]:
+    """Files of a tree: in a git work tree — tracked and new, not ignored (no environments, caches, builds: `.venv`,
+    `node_modules`, `__pycache__`); else every file. `.jdi` — never."""
+    r = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z", "."], cwd=root, capture_output=True, text=True)
+    names = [root / n for n in r.stdout.split("\0") if n] if r.returncode == 0 else list(root.rglob("*"))
+    return [p for p in names if p.is_file() and ".jdi" not in p.relative_to(root).parts]
+
+
 def packages(file: Path, spec: dict) -> list[tuple[str, str]]:
     """(package, folder) entries of a package file by the slot's `package`: `re` — group 1 (folder — the root), `json` —
     a dotted key to an object `prefix → folder`; no file or no match — []."""
     if not file.is_file():
         return []
     text = file.read_text(encoding="utf-8")
+    if spec.get("cmd"):
+        try:
+            r = subprocess.run(shlex.split(spec["cmd"].replace("{DF}", str(DF))) + [str(file.parent)], capture_output=True,
+                               text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        name = (r.stdout.strip().splitlines() or [""])[0] if r.returncode == 0 else ""
+        return [(name, str(spec.get("folder", "")).replace("{package}", name))] if name else []
     if spec.get("re"):
         m = re.search(spec["re"], text, re.M)
-        return [(m.group(1), "")] if m else []
+        return [(m.group(1), str(spec.get("folder", "")).replace("{package}", m.group(1)))] if m else []
     try:
         node = json.loads(text)
         for key in str(spec.get("json", "")).split("."):
@@ -368,7 +391,7 @@ def generate(project: Path, to: str, name: str, plural: str | None, dry: bool, g
     if rn.refused:
         print(f"refused: {rn.refused}")
         return 1
-    files = [p for p in root.rglob("*") if p.is_file() and ".jdi" not in p.parts]
+    files = tree_files(root)
     own = [p for p in files if rn.mine(str(p.relative_to(root)))]
     if not own:
         print(f"the sample {sample['module']} has no files under {root} — the slot is stale")
@@ -382,11 +405,22 @@ def generate(project: Path, to: str, name: str, plural: str | None, dry: bool, g
     code = {p.suffix for p in own}  # the sample's code files: other etalon files of these suffixes carry its registration
     generated = sample.get("generated") or {}
     rn.sample_stamps = sorted({m for p in own for m in rn.stamp_re.findall(p.name)})
-    taken = [datetime.strptime(m, rn.fmt) for p in project.rglob("*") if p.is_file() and ".git" not in p.parts
-             and "migrations" in p.parts for m in rn.stamp_re.findall(p.name)]
+    taken = [datetime.strptime(m, rn.fmt) for p in tree_files(project) if "migrations" in p.parts
+             for m in rn.stamp_re.findall(p.name)]
     # after the project's last migration (UTC now may be earlier); a few minutes apart (a valid time, no minute 60)
     start = max([datetime.strptime(stamp, "%Y%m%d%H%M%S")] + [t + timedelta(minutes=1) for t in taken])
     stamps = {st: (start + timedelta(minutes=i)).strftime(rn.fmt) for i, st in enumerate(rn.sample_stamps)}
+    unchain, unchained = None, []  # the sample's predecessor stamp with nothing to chain onto; foreign-named migrations
+    if sample.get("chained") and rn.sample_stamps:  # a migration names its predecessor (Alembic down_revision)
+        before = sorted({m for p in files if "migrations" in p.relative_to(root).parts for m in rn.stamp_re.findall(p.name)
+                         if m < rn.sample_stamps[0]})
+        if before and taken:
+            stamps[before[-1]] = max(taken).strftime(rn.fmt)
+        elif before:
+            unchain = before[-1]
+            folders = {(project / rn.path(str(p.parent.relative_to(root))), p.suffix) for p in own if rn.stamp_re.search(p.name)}
+            unchained = sorted(str(q.relative_to(project)) for d, sfx in folders if d.is_dir() for q in d.glob(f"*{sfx}")
+                               if not q.name.startswith("_"))
     sorted_rx = re.compile(sample["sorted"]) if sample.get("sorted") else None
     plan, edits, unplaced = [], [], []
     for p in own:
@@ -395,7 +429,10 @@ def generate(project: Path, to: str, name: str, plural: str | None, dry: bool, g
         if dst.exists():
             print(f"refused: {dst.relative_to(project)} exists — nothing written")
             return 1
-        plan.append((dst, rn.text(p.read_text(encoding="utf-8"), stamps)))
+        body = rn.text(p.read_text(encoding="utf-8"), stamps)
+        if unchain and rn.stamp_re.search(p.name):  # the first migration of the project: no predecessor
+            body = re.sub(rf"([\"']){re.escape(unchain)}\1", "None", body)
+        plan.append((dst, body))
     for p in files:  # the registration (the app, a provider, a route list, the migration registry): the sample's lines duplicated
         rel = str(p.relative_to(root))
         target = project / rn.path(rn.text(rel, {}))
@@ -417,12 +454,12 @@ def generate(project: Path, to: str, name: str, plural: str | None, dry: bool, g
         if not dry:
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(body, encoding="utf-8")
-    clean_before = {f: formatted(fmt, f) for f, _, _ in edits} if (fmt := sample.get("format")) and not dry else {}
+    fmt = (sample.get("format") or "").replace("{DF}", str(DF))  # the stack's formatter (slot data: the core knows no language)
+    clean_before = {f: formatted(fmt, f) for f, _, _ in edits} if fmt and not dry else {}
     for f, body, added in edits:
         print(("would add to " if dry else "add to ") + f"{f.relative_to(project)}: " + "; ".join(added))
         if not dry:
             f.write_text(body, encoding="utf-8")
-    fmt = sample.get("format")  # the stack's formatter (slot data: the core knows no language)
     if fmt and not dry:
         # the written files; an edited project file — only when it was formatted before (no foreign lines in the diff)
         targets = [str(d) for d, _ in plan] + [str(f) for f, _, _ in edits if clean_before.get(f)]
@@ -430,6 +467,9 @@ def generate(project: Path, to: str, name: str, plural: str | None, dry: bool, g
             subprocess.run(shlex.split(fmt) + targets, capture_output=True, text=True, check=False)
         except OSError as e:
             print(f"format not run ({fmt}): {e}")
+    if unchained:  # migrations not named by stamps (Alembic hex ids): the head is not known from the names
+        print(f"NOT CHAINED — {', '.join(unchained[:3])}: the project's migrations are not named by stamps; the new "
+              "migration's predecessor is None — set it to the project's head by hand")
     for rel, line in unplaced:
         print(f"NOT REGISTERED — {rel}: no line of the sample's form there; add by hand: {line}")
     imp = sample.get("import") or {}
@@ -455,7 +495,7 @@ def generate(project: Path, to: str, name: str, plural: str | None, dry: bool, g
             print(f"also names the sample in the etalon: {rel} — update it for {td}/{tm} ({how})")
     print(f"skeleton of {td}/{tm} ({name}) from {mod}:{sample['module']} — the meaning (fields, rules, tests' cases) is yours; "
           f"then the stack's checks")
-    return 3 if unplaced or lack else 0
+    return 3 if unplaced or lack or unchained else 0
 
 
 def check(only: str | None, base: Path | None = None) -> int:
@@ -468,7 +508,7 @@ def check(only: str | None, base: Path | None = None) -> int:
         root = base / mod / sample["root"]
         sd, sm = sample["module"].split("/", 1)
         rn = Renamer(sample, sd, sm, sample["name"], None, "0")
-        files = [p for p in root.rglob("*") if p.is_file() and ".jdi" not in p.parts]
+        files = tree_files(root)
         own = [p for p in files if rn.mine(str(p.relative_to(root)))]
         if not own:
             findings.append(f"{mod}: {SLOT} — no files of {sample['module']} under {sample['root']}")

@@ -14,6 +14,7 @@ A finding — a JSON object, one per line (`.jsonl`):
   what        one line for people, no secret value (`core/principles.md#results-masked`)
   fix         optional: how to fix it, one line for people (an audit's recommendation; not part of the id)
   invariant   optional: the id of the business invariant a system audit finding breaks (`system.yaml` `invariants`)
+  decision    optional: the id of the project's architecture decision (ADR) a system audit finding departs from
   aliases     optional: ids of rows merged into this one (`audit.py merge` — a map's and an agent's finding of one problem);
               an exception or the last run naming one of them applies to this row
   status      `open`; set by `apply` — `suppressed` (with `suppression`) or `open` with `expired`

@@ -58,7 +58,7 @@ Before it — the base signal `python3 {DF}/tools/git/sync.py <project root> --b
 
 ## Phase 5 — Result
 
-First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); after this phase's own spend line (below) — `python3 {DF}/tools/health/health.py <project root> --task <key> --write` (as `/jdi` Phase 7 «signals»).
+First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); the bug came as a tracker key — the result back to its issue, `{DF}/approaches/process/role-chain.md#tracker-result` (its plan — in the message below, the write on «yes»); after this phase's own spend line (below) — `python3 {DF}/tools/health/health.py <project root> --task <key> --write` (as `/jdi` Phase 7 «signals»).
 
 Then one message, copied to `docs/tasks/<key>/result.md`:
 - symptom and cause — one line each; where fixed (files);

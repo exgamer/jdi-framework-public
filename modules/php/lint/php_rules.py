@@ -212,6 +212,17 @@ final class LayersArchitecture
 
 
 
+def render_layers_neon(arch_class: str) -> str:
+    """phpstan rules config of the layer check alone (`lint.py php --layers`): the phpat class of `render_arch`."""
+    return f"""# Layer rules only: built by the framework's PHP rules generator (lint.py php --layers), edit the generator.
+services:
+    -
+        class: {arch_class}
+        tags:
+            - phpat.test
+"""
+
+
 TX_RULE = "TransactionSideEffectRule"
 
 _TX_RULE_PHP = r"""<?php

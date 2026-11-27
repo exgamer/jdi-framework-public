@@ -9,6 +9,8 @@ a role result»): an empty or failed model answer is an error, not a result.
         acceptance row is written by `selfcheck.py gate --accept` (one acceptance — one row). `--dry-run` — an agent checking its own answer: the same checks, no row; an empty
         answer — a hint to pass it (`--answer FILE` or stdin), not a finding.
       `rules-log.md` format findings — printed (exit 1), not charged to the role: no attempt row of their own
+  result.py mr <project root> <key> <number>
+      — `docs/tasks/<key>/mr-<number>.md` of `/jdi-mr` (mr-threads.md, Step 4): `## ` headings only from the template. Exit 1 — fix; 2 — no `mr-<number>.md`
   result.py final <project root> <key>
       — the task's final report `docs/tasks/<key>/result.md` (`/jdi` Phase 7, `/jdi-fix`), before the report is shown:
         written; a «Not checked:» line; usage — `usage.md` or «spend not measured»; a `plan.md` with done rows — none left
@@ -22,11 +24,12 @@ the artifact's reason first); cut off — no «Not checked:» line among its las
 (roles with a mandatory artifact: a new attempt rewrites it); the role's artifact in
 `docs/tasks/<key>/` is missing or empty (ARTIFACTS; `?name` — checked only when present; a role not listed — a module's
 own role — the answer only); the artifact's template (English and Russian forms — `tools/lang/terms.py`): mandatory
-sections (SECTIONS), `## ` headings only from the template (HEADINGS, `design.md` — `planning.md`), table columns
+sections (SECTIONS), `## ` headings only from the template (HEADINGS: `design.md` — exact, `requirements.md` (not in a direction
+chain without `code`), `bug.md`, `threats.md` — a form as the prefix), table columns
 (COLUMNS, `threats.md`: each tag of a row's cell (comma-separated) in a catalog or named in `rules-log.md`, «Layer» without a file/function, a test file
 named in «Test» exists and holds the named test), `qa.md` names every AC*, S*.a and I* defined in `requirements.md` (a line starting with the id, not a mention in text) and Th* of `threats.md`
 (ids with a letter suffix `ACC1`, `ThC1` — their own; a cell may hold an escaped `\\|`),
-`rules-log.md` rows with the header's cell count, an `L<n>` id, a Type from the list, no status set without the review
+`rules-log.md` header columns (LOG_COLS), rows with the header's cell count, an `L<n>` id, a Type from the list, no status set without the review
 (`journal.py` `log_rows`: dated before 2026-11-16 or not later than the `Review: <date>` line; a proposal is not a decision), and a Proposal framework / project /
 leave (`core/rules-evolution.md`); reports (REPORTS):
 `review.md` — per round: Summary counts = rows of the Security/Errors/Warnings/Info tables, verdict recomputed from them
@@ -40,7 +43,7 @@ confirmed — <reason> / confirmed by a test <file>::<name> (the file — at the
 review with `bug.md` — the last `prefix` row of `checks.jsonl` (through `journal.py`) code 0, the bug.md «Check on the
 pre-fix copy» line «fails» or «did not run» with a reason (that line only; the template line as is — a finding) or a
 `bugfix-no-failing-test` finding (bugfix.md, «Bug fix review»). Architect: `plan.py` findings of `plan.md` without the «Now»
-line and the per-row findings of rows already done (the header size — while no row has started), `delta.md` lines not
+line, the migration approval before the Phase 2 answers and the per-row findings of rows already done (the header size — while no row has started), `delta.md` lines not
 closed and section names missing from design.md (planning.md#delta); a note to the orchestrator, not the role's fail — a
 delta run inside a stage with no `contract` line naming a row not started (`plan.py delta_early`); a direction performer
 (a module's own role of a chain without `code` and `factcheck`) — facts in the result or changed project `.md`
@@ -80,7 +83,16 @@ SECTIONS = {  # file → heading terms that must be present
     "bug.md": [f"bug.section.{k}" for k in ("symptom", "test", "cause", "fix", "data", "out")],
 }
 CONCEPT_SECTIONS = [f"design.section.{k}" for k in ("boundaries", "entities", "contracts", "adr")]  # planning.md#concept
-HEADINGS = {"design.md": [k for k in TERMS if k.startswith("design.section.")]}  # `## ` headings only from these
+HEADINGS = {  # `## ` headings only from these: design.md — exact, the rest — a form + a non-word character or the end
+    "design.md": [k for k in TERMS if k.startswith("design.section.")],
+    "requirements.md": ["result.section.criteria"] + [k for k in TERMS if k.startswith("req.section.")],
+    "bug.md": [k for k in TERMS if k.startswith("bug.section.")],
+    "threats.md": ["threats.section.decisions"],
+    "mr.md": [k for k in TERMS if k.startswith("mr.section.")],  # mr-<number>.md (`result.py mr`)
+}
+TEMPLATE = {"design.md": "planning.md, «design.md format»", "requirements.md": "analysis.md, «requirements.md format»",
+            "bug.md": "bugfix.md, «bug.md»", "threats.md": "security.md, threats.md", "mr.md": "mr-threads.md, Step 4"}
+LOG_COLS = [k for k in TERMS if k.startswith("rlog.col.")]  # rules-log.md header columns (prefix)
 COLUMNS = {"threats.md": [k for k in TERMS if k.startswith("threats.col.")]}  # a table header with these columns
 SHOW = 5
 LEVELS = ("level.security", "level.error", "level.warning", "level.info")
@@ -435,16 +447,42 @@ def coverage_problems(text: str, folder: Path) -> list[str]:
     return [f"qa.md: no case for {', '.join(lost[:8])}{' …' if len(lost) > 8 else ''} (jdi-qa, Step 2)"] if lost else []
 
 
+def template_heading(name: str, heading: str) -> bool:
+    """A `## ` heading is the template's: design.md — a form exactly (plan.md refers to it); other files — a form followed
+    by a non-word character or the end («Invariants (none — omit)», «Decisions needed from the product»)."""
+    h = heading.strip("*_ ").casefold()
+    fs = [f.casefold() for k in HEADINGS[name] for f in forms(k)]
+    if name == "design.md":
+        return h in fs
+    return any(h == f or h.startswith(f) and not h[len(f)].isalnum() for f in fs)
+
+
+def code_route(folder: Path) -> bool:
+    """The task is not a direction chain without `code` — the analyst's requirements.md follows analysis.md (a direction
+    without code — its own sections, e.g. «Questions», «Scope»)."""
+    project = folder.parents[2] if len(folder.parents) > 2 else None
+    if not project:
+        return True
+    try:
+        sys.path.insert(0, str(DF / "tools" / "metrics"))
+        from stats import route_of  # noqa: PLC0415
+        if route_of(project, folder) != "chain":
+            return True
+        steps = role_chain(project, "analyst")
+        return not steps or "code" in steps
+    except Exception:  # noqa: BLE001 — unknown route: the template applies
+        return True
+
+
 def template_problems(name: str, text: str, folder: Path, sections: list[str] | None = None) -> list[str]:
     out = []
     heads = [h.strip() for h in re.findall(r"^#{1,6}\s+(.*)$", text, re.M)]
     for key in SECTIONS.get(name, []) if sections is None else sections:
         if not any(h.startswith(f) for h in heads for f in forms(key)):
             out.append(f"{name}: no section «{forms(key)[0]}»")
-    if name in HEADINGS:
-        allowed = {f.casefold() for k in HEADINGS[name] for f in forms(k)}
-        out += [f"{name}: heading «## {h}» is not in the template — verbatim names (planning.md, «design.md format»)"
-                for h in re.findall(r"^##\s+(.*?)\s*$", text, re.M) if h.casefold() not in allowed]
+    if name in HEADINGS and (name != "requirements.md" or code_route(folder)):
+        out += [f"{name}: heading «## {h}» is not in the template — verbatim names ({TEMPLATE[name]})"
+                for h in re.findall(r"^##\s+(.*?)\s*$", text, re.M) if not template_heading(name, h)]
     if name in COLUMNS:
         heads = [cells(line) for line in text.split("\n") if line.lstrip().startswith("|") and not is_sep(line)]
         if not any(all(any(starts(c, k) for c in row) for k in COLUMNS[name]) for row in heads):
@@ -460,9 +498,9 @@ def template_problems(name: str, text: str, folder: Path, sections: list[str] | 
             c = cells(line)
             if width is None:
                 width, head = len(c), [h.casefold() for h in c]
-                t_col = next((i for i, h in enumerate(head) if h.startswith(("type", "тип"))), None)
-                p_col = next((i for i, h in enumerate(head) if h.startswith(("proposal", "предлож"))), None)
-                if t_col is None or p_col is None:
+                col = {k: next((i for i, h in enumerate(head) if starts(h, k)), None) for k in LOG_COLS}
+                t_col, p_col = col["rlog.col.type"], col["rlog.col.proposal"]
+                if None in col.values():
                     out.append(f"{name}: header «{line.strip()[:60]}» — columns # | Type | Where | What happened | Rule / decision "
                                f"| What was done | Who decided | Proposal (core/rules-evolution.md, entry format)")
             elif len(c) != width or not re.fullmatch(r"L\d+", c[0]):
@@ -516,7 +554,8 @@ def checked_hash(answer: str, role: str, folder: Path) -> str | None:
 
 
 def plan_problems(folder: Path) -> list[str]:
-    """Architect: `plan.py` findings of `plan.md` without the «Now» line (the orchestrator writes it later, planning.md);
+    """Architect: `plan.py` findings of `plan.md` without the «Now» line (the orchestrator writes it later, planning.md) and
+    without «DB schema: yes» before the Phase 2 answers (`now=False`);
     `delta.md` lines not closed and section names not in `design.md` (planning.md#delta)."""
     sys.path.insert(0, str(DF / "tools" / "plan"))
     import plan  # noqa: PLC0415 — tools/plan/plan.py
@@ -797,7 +836,21 @@ def main():
     f = sub.add_parser("final", help="the task's final report result.md")
     f.add_argument("project")
     f.add_argument("key")
+    m = sub.add_parser("mr", help="the MR threads document mr-<number>.md: headings of the template")
+    m.add_argument("project")
+    m.add_argument("key")
+    m.add_argument("number")
     a = ap.parse_args()
+    if a.cmd == "mr":
+        path = Path(a.project).resolve() / "docs" / "tasks" / a.key / f"mr-{a.number}.md"
+        if not path.is_file():
+            print(f"no {path}")
+            return 2
+        found = [x.replace("mr.md:", f"{path.name}:", 1) for x in template_problems("mr.md", read(path), path.parent)]
+        for line in found[:SHOW]:
+            print(f"mr: {line}")
+        print(f"mr: fix {path.name} and repeat" if found else f"mr: {path.name} accepted by result.py")
+        return 1 if found else 0
     if a.cmd == "final":
         folder = Path(a.project).resolve() / "docs" / "tasks" / a.key
         if not folder.is_dir():

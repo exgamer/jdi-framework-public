@@ -10,7 +10,15 @@
         go       — `go.mod` requires; the license — the `LICENSE*`/`COPYING*` text of the module in the module cache
                    (`go env GOMODCACHE`, else `$GOMODCACHE`, `$GOPATH/pkg/mod`, `~/go/pkg/mod`), classified by the
                    policy's `texts`; no cache — a note «not checked: go — no module cache», some modules absent — a
-                   note «partial».
+                   note «partial»;
+        uv       — `uv.lock` packages (the project's own left out; dev — reached only through a dependency group);
+        poetry   — `poetry.lock` packages (dev — `category = "dev"` or `groups` without `main`);
+        requirements — pinned lines (`name==version`) of `requirements*.txt` (dev unknown — shipped);
+                   Python — the license from the virtual environment `.venv` (else `venv`) next to the file
+                   (`<name>-<version>.dist-info`: `License-Expression`, a one-line `License` that is an SPDX
+                   expression, the license text, then a `License ::` classifier by the policy's `texts`); no
+                   environment — «not checked: <format> — no virtual environment (.venv) next to <file>», some
+                   packages absent — «partial». Readers — `pylock.py`.
       A shipped package under strong copyleft — a finding [WARNING] (a question to the user); a dev package under it,
       a missing or unrecognized license — a candidate. `--base REV` — only packages absent from the same file at REV
       (`git show REV:<file>`; a new file — all its packages). Lines `file:line: package version — license (tag)`,
@@ -34,6 +42,8 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "findings"))
 sys.path.insert(0, str(DF / "tools" / "modules"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pylock  # noqa: E402 — the one reader of Python dependency files
 from findings import make, write  # noqa: E402
 
 TAG, LEVEL, SOURCE = "dependency-license-copyleft", "[WARNING]", "scanner:licenses"
@@ -115,7 +125,8 @@ def gomod(text: str) -> list[dict]:
     return out
 
 
-PARSE = {"composer": composer, "npm": npm, "go": gomod}
+PY = {"uv": pylock.uv_lock, "poetry": pylock.poetry_lock, "requirements": pylock.requirements}
+PARSE = {"composer": composer, "npm": npm, "go": gomod, **PY}
 
 
 def modcache() -> Path | None:
@@ -149,6 +160,25 @@ def from_text(folder: Path, policy: dict) -> str | None:
                 v = re.search(r"Version (\d)(?:\.\d)?,", body) if spdx in ("GPL", "LGPL") else None
                 return f"{spdx}-{v.group(1)}.0" if v else spdx
     return ""
+
+
+def py_license(dist: Path, policy: dict) -> str:
+    """The license of an installed Python package by its `.dist-info`; not recognized — ''."""
+    expr, lic, cls = pylock.metadata(dist)
+    if expr:
+        return expr
+    if lic and strong(lic, policy) is not None:
+        return lic
+    for folder in (dist / "licenses", dist):
+        got = from_text(folder, policy) if folder.is_dir() else None
+        if got:
+            return got
+    for c in cls:
+        for needle, spdx in policy.get("texts") or []:
+            if needle.lower() in c.lower():
+                v = re.search(r"\bv(\d)", c) if spdx in ("GPL", "LGPL") else None
+                return f"{spdx}-{v.group(1)}.0" if v else spdx
+    return lic
 
 
 SPDX_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]*$")
@@ -222,7 +252,7 @@ def check(root: Path, base: str) -> tuple[list[dict], list[dict], list[str], int
     specs, policy = rules()
     all_files = files(root)
     found, hints, notes, count = [], [], [], 0
-    cache, missing, go_total = None, 0, 0
+    cache, missing, total = None, {}, {}
     for fmt, glob in specs:
         if fmt not in PARSE:
             notes.append(f"licenses: unknown format {fmt} — {glob}")
@@ -240,14 +270,22 @@ def check(root: Path, base: str) -> tuple[list[dict], list[dict], list[str], int
                 if cache is None:
                     notes.append("not checked: go — no module cache")
                     continue
+            installed = {}
+            if fmt in PY and pkgs:
+                site = pylock.site_packages((root / f).parent)
+                if site is None:
+                    notes.append(f"not checked: {fmt} — no virtual environment (.venv) next to {f}")
+                    continue
+                installed = pylock.dists(site)
             for p in pkgs:
-                if fmt == "go":
-                    go_total += 1
-                    folder = cache / f"{escaped(p['name'])}@{p['version']}"
-                    if not folder.is_dir():
-                        missing += 1
+                if fmt == "go" or fmt in PY:
+                    total[fmt] = total.get(fmt, 0) + 1
+                    folder = (cache / f"{escaped(p['name'])}@{p['version']}" if fmt == "go"
+                              else installed.get((pylock.norm(p["name"]), p["version"])))
+                    if folder is None or not folder.is_dir():
+                        missing[fmt] = missing.get(fmt, 0) + 1
                         continue
-                    p["license"] = from_text(folder, policy) or ""
+                    p["license"] = (from_text(folder, policy) if fmt == "go" else py_license(folder, policy)) or ""
                 count += 1
                 where = {"file": f, "line": p["line"]}
                 pv = f"{p['name']} {p['version']}".strip()
@@ -261,8 +299,9 @@ def check(root: Path, base: str) -> tuple[list[dict], list[dict], list[str], int
                 elif s:
                     found.append(make(TAG, LEVEL, SOURCE, f"{pv}: license {p['license']} — strong copyleft in a shipped "
                                       "dependency", key=p["name"], project=root, **where))
-    if missing:
-        notes.append(f"partial: go — {missing} of {go_total} modules not in the module cache")
+    for fmt, n in missing.items():
+        notes.append(f"partial: go — {n} of {total[fmt]} modules not in the module cache" if fmt == "go" else
+                     f"partial: {fmt} — {n} of {total[fmt]} packages not in the virtual environment")
     return found, hints, notes, count
 
 

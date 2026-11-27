@@ -7,6 +7,7 @@ python3 {DF}/modules/jira/publish.py create docs/tasks/<key>/decomposition.md --
 python3 {DF}/modules/jira/publish.py update docs/tasks/<key>/task.md
 python3 {DF}/modules/jira/publish.py create docs/backlog.md --rows B4,B7 --project ABC
 python3 {DF}/modules/jira/publish.py link ABC-11 ABC-12 [--type Blocks]
+python3 {DF}/modules/jira/publish.py result ABC-123 docs/tasks/ABC-123/tracker-comment.md [--to "Code review"]
 ```
 
 1. Ask the user for the project key and the issue type when not named (the plan needs `--project`).
@@ -24,5 +25,7 @@ python3 {DF}/modules/jira/publish.py link ABC-11 ABC-12 [--type Blocks]
 - `--link-type` — the type of «depends on» links (default `Blocks`). `--story <key>` — each created issue but the epic gets a link of type `--story-link` (default `Implements` — not a stock Jira link type: the site's name, e.g. from slot `org.tracker`, or `Relates`) to the story: tasks of a story are not its sub-tasks (`model.md#story-tasks`). A type name — as on the site (`GET /rest/api/2/issueLinkType`), sent as is.
 - `--ai-label <name>` — one more label on each created issue, marking it as model-created; none by default.
 - `link A B` — «A blocks B»; the row's «depends on» of a decomposition gives the same link, sent once — when one of the two issues is created; a failed link — `link A B`. Check one link on the site after the first run.
+
+- `result KEY file [--to STATUS]` — a task's result back to its issue (`approaches/process/role-chain.md#tracker-result`): a comment from the file in wiki markup (the same text already among the comments — not sent again) and, with `--to`, the transition to that status by its name on the site (slot `org.tracker` names the status of a finished task; none — the comment only). No transition to it from the current status — exit 1, the available ones named: ask the user.
 
 Access — `README.md`; requests and limits — `api.md#writes`.

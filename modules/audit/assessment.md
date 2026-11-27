@@ -8,7 +8,7 @@ A report that assesses the state of a system for people who decide: a system or 
 
 - **Main part** — 6–8 pages (base, «Layers», «Limits»).
 - **Findings — three blocks by urgency** (`#triage`): «Urgent (N)», «Backlog (M)», «Optional (K)», in this order. Every block has the same direction sections in the same order (security, backend, frontend code, UX/UI, delivery, tests, personal data, between parts), the same table columns and full rows. An empty section — one line «none». Why: the reader finds the same place in every block; urgency is the first question of a decision.
-- **Appendices** — the conclusions by direction, then by reader — UX/UI (roles, scenarios, opinion, screenshots), tests (the fact, coverage), personal data (the map), architecture (diagrams, the links between parts), the near tasks by owner; the last — evidence and the run (method, scales, tool output cleaned, what was checked).
+- **Appendices** — the conclusions by direction, then by reader — UX/UI (roles, scenarios, opinion, screenshots), tests (the fact, coverage), personal data (the map), architecture (diagrams, the project's decisions, the links between parts, each part's architecture — `#component-architecture`), the near tasks by owner; the last — evidence and the run (method, scales, tool output cleaned, what was checked).
 - Bad: one long list of findings by component after a score table. Good: «State» on two pages, then «Urgent» with the security section first.
 
 ## <a id="main"></a>The main part, in order
@@ -47,6 +47,15 @@ The lists — `score.json` `triage` of this module. A task's bucket — the most
 - One problem from several tools or services — one finding with its places, not N rows: one row «N places, e.g. file:line»; a vulnerable dependency — one row per package «package: N vulnerabilities (ids)»; a leaked secret — one row per repository (what, commits, action). In «Backlog» and «Optional» a [WARNING] or [INFO] — one row per kind in a part; every finding — in the tracker file. Why: a row per advisory or per warning grows the report past reading (255 pages on 6 repositories).
 - Changes since the previous report — new, fixed, accepted risk.
 - A finding's tag — by its name in the reader's language; the tag itself — only in the evidence files.
+
+## <a id="component-architecture"></a>A part's architecture
+
+In the architecture appendix, after the system's diagrams, the decisions and the links — a section per part, up to one page:
+- **C3** — the part's component diagram; no stack map — «C3 not built — no stack map».
+- **Layers** — name the check level. «By program» — the stack analyzer's layer contracts ran. «By checklist (by eye)» — the stack's or the direction's checklist. Not checked — the reason.
+- **Project decisions** — links to the part's findings against them; none — «no mismatches»; not listed — «decisions: not listed».
+
+Text is not repeated: the section links to the findings' rows. Why: a reader of one part sees its structure and its departures from the decisions in one place.
 
 ## <a id="limits"></a>Limits
 

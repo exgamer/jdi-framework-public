@@ -5,7 +5,8 @@ Laravel rules over shared PHP (`modules/php/lint/php_rules.py`): own phpstan rul
 transition, Eloquent relation, non-literal raw SQL, Request bounds, a catch that only logs), neon entries (`NEON`: DB/Auth/Http/Storage/Cache/Mail
 facades, DB::transaction() outside the manager, App::make()/app()/resolve(), auth(), env() outside configs, Illuminate
 dd()/dump()), phpat wording about Eloquent models (`arch`) and routes (`check` — `php_routes.py`: middleware alias, id
-constraint, 403 under can:/Authorize, auth next to authenticated routes, throttle on login-like routes; with a profile over it that sets `ROUTES` — its route rules too). The profile's rules
+constraint, 403 under can:/Authorize, auth next to authenticated routes, throttle on login-like routes; with a profile over it that sets `ROUTES` — its route rules too; then line rules on the Laravel root folders
+`config/`, `database/`, `bootstrap/`, `resources/` outside the subproject — `root_greps`). The profile's rules
 table — `RULES.md` next to it; example — `examples/tariff/` (profile `laravel`), stand — `php-check/`, proof —
 `maintain/tools/check/lint-proof/php.py laravel`.
 """
@@ -830,6 +831,30 @@ NEON = {
 }
 
 
+ROOT_DIRS = ("config/", "database/", "bootstrap/", "resources/")  # Laravel root folders outside the subproject (`--sub app`)
+
+
+def root_greps(sub: Path, profile: str, base) -> int:
+    """Line rules whose `include` names a Laravel root folder (`config/database.php`, `database/migrations/*.php`,
+    `bootstrap/app.php`) — on those folders of the project root (the nearest parent with `artisan`), outside the subproject:
+    the engine's grep run sees only the subproject. Subproject is the root — nothing (the engine run covers it)."""
+    import greps  # noqa: E402  — tools/lint on sys.path via php_routes
+    top = next((d for d in sub.resolve().parents if (d / "artisan").is_file()), None)
+    if top is None:
+        return 0
+    own = sub.resolve().relative_to(top).as_posix() + "/"
+    rows = [r for r in greps.rows(profile) if any(g.removeprefix("*/").startswith(ROOT_DIRS) for g in r["include"])
+            and not (r.get("diff_only") and not base)]
+    files = greps.changed(top, ".", base) if base else greps._all(top)
+    files = [f for f in files if f.startswith(ROOT_DIRS) and not f.startswith(own)]
+    if not rows or not files:
+        return 0
+    print(f"== greps of the Laravel root ({', '.join(ROOT_DIRS)})", flush=True)
+    return greps.check(top, rows, files)
+
+
 def check(sub: Path, root: str, profile: str, base) -> int:
-    """After phpstan: routes of the subproject (`php_routes.py`, parsing routes.php on the host, no PHP); `--base` — added lines."""
-    return php_routes.main([str(sub), root, "--profile", profile] + (["--base", base] if base else []))
+    """After phpstan: routes of the subproject (`php_routes.py`, parsing routes.php on the host, no PHP); `--base` — added lines;
+    line rules of the Laravel root folders (`root_greps`)."""
+    routes = php_routes.main([str(sub), root, "--profile", profile] + (["--base", base] if base else []))
+    return root_greps(sub, profile, base) or routes

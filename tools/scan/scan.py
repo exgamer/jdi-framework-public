@@ -61,7 +61,8 @@ next to the `offline` cache; `Misconfigurations` with `Status` FAIL — rule the
 `require` line of go.mod the diff removes and adds nowhere, not `// indirect` — rule `unused`), `composer-unused`
 (a module's wrapper script prints its JSON: `unused-packages` — rule `unused` at the line of `lines`), `knip`
 (a module's wrapper script prints knip's JSON: `issues` → `dependencies`, `devDependencies` — rule `unused`; `failed` — a note
-«partial»). A new format —
+«partial»), `bandit` (`-f json`: `results` with {filename, line_number, test_id, issue_text, issue_cwe} — refs its CWE
+id; `errors` — a note «partial»). A new format —
 a parser here and a case in the proof `maintain/tools/check/lint-proof/scan.py`. Tests: `DF_SCAN_OUTPUT_<NAME>` — a
 file with the scanner's output instead of running it (`-` of the name → `_`; the tool, permission and network checks skipped; `keys` checked).
 """
@@ -312,9 +313,22 @@ def parse_knip(out: str, s: dict | None = None) -> list[dict]:
     return rows
 
 
+def parse_bandit(out: str, s: dict | None = None) -> list[dict]:
+    """bandit `-f json`: `results` with {filename, line_number, test_id, issue_text, issue_cwe}; `errors` — a note
+    «partial» (a file bandit could not parse)."""
+    data = json.loads(out or "{}")
+    rows = [{"file": str(x.get("filename", "")).removeprefix("./"), "line": int(x.get("line_number") or 0),
+             "rule": x.get("test_id", ""), "what": x.get("issue_text", ""),
+             "refs": [f"CWE-{(x.get('issue_cwe') or {}).get('id')}"] if (x.get("issue_cwe") or {}).get("id") else []}
+            for x in data.get("results") or []]
+    if data.get("errors"):
+        rows.append({"note": f"partial: {len(data['errors'])} files not parsed: {str(data['errors'][0].get('filename', ''))[:120]}"})
+    return rows
+
+
 PARSE = {"hadolint": parse_hadolint, "checkov": parse_checkov, "gosec": parse_gosec, "jscpd": parse_jscpd,
          "phpstan": parse_phpstan, "trivy": parse_trivy, "semgrep": parse_semgrep, "go-mod-tidy": parse_go_mod_tidy,
-         "composer-unused": parse_composer_unused, "knip": parse_knip}
+         "composer-unused": parse_composer_unused, "knip": parse_knip, "bandit": parse_bandit}
 
 
 def parsed(s: dict, text: str) -> tuple[list[dict] | None, str]:

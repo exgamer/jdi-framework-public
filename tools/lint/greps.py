@@ -18,6 +18,8 @@ at the root), one of:
   words, without the leading name and filler words, are all words of the name (`GetUserByID` — «Get user by id»);
 - `wall` — `{decl, comment, body}`: a function declaration (`decl`, a regex on its line) under a comment of ≥ `comment` prose
   lines (before the first `@tag`; bare `/**`, `*/` lines not counted) with a body of ≤ `body` lines (braces).
+- `name` — a finding (line 1) when the file name does not match the regex;
+- `sibling` — `[regex, replacement]` on the path: a finding (line 1) when the rewritten path is not a file (`.up.sql` → `.down.sql`).
 `unless` — a regex on the whole file: when it matches, the row gives nothing in that file (an import of a DB driver in a test —
 only without the `integration` build tag).
 `code: "go"` — a `regex` match counts only when it starts in Go code: not inside a string, rune, raw string or comment (a fixture
@@ -25,6 +27,7 @@ of Go source in a raw string is data).
 `candidate: true` — a line «candidate — verify» that the reviewer decides by the rule text; it does not fail the run.
 `diff_only: true` — only with a base (a whole-project run would print noise). `lock: {package, min}` — the row applies only when
 the nearest `composer.lock` (<dir> or a parent) has `package` at version ≥ `min` (an API deprecated from a version on).
+Blade templates (`*.blade.php`) — only for a row whose `include` names `*.blade.php`.
 Scope: with a base — changed and new files, otherwise all files; in a git work tree files git ignores (`.gitignore`: builds, dependencies) are never read. Output — `file:line: message (tag) 🪪 grep:<id>`, summary `greps: files: N; findings: M; candidates: K`.
 Exit: 0 — no findings (candidates allowed), 1 — findings. Proof — `maintain/tools/check/lint-proof/greps.py`.
 """
@@ -39,7 +42,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-SKIP = ["*/vendor/*", "*/node_modules/*", "*/storage/*", "*.blade.php", "*/.git/*", "*/.jdi/*"]
+SKIP = ["*/vendor/*", "*/node_modules/*", "*/storage/*", "*/.git/*", "*/.jdi/*", "*/.venv/*", "*/__pycache__/*"]
+BLADE = "*.blade.php"  # a template, not PHP code: only a row whose `include` names it reads it
 
 
 def rows(name: str) -> list[dict]:
@@ -64,11 +68,14 @@ def matches(rel: str, globs: list[str]) -> bool:
 def changed(project: Path, sub: str, base: str) -> list[str]:
     """Files of the subproject (`.` — whole project) changed against `base` plus new ones not in git — paths from the project root;
     task artifacts and scripts (`docs/tasks/`) are not product code."""
-    diff = subprocess.check_output(["git", "diff", "--name-only", "--diff-filter=ACMR", base, "--", sub, ":!.jdi"], cwd=project).decode().split()
-    new = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", sub, ":!.jdi"], cwd=project).decode().split()
+    # `-z`: names as they are (a space, non-ASCII — git quotes them otherwise)
+    diff = subprocess.check_output(["git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base, "--", sub, ":!.jdi"],
+                                   cwd=project).decode("utf-8", "replace").split("\0")
+    new = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "-z", "--", sub, ":!.jdi"],
+                                  cwd=project).decode("utf-8", "replace").split("\0")
     prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=project, capture_output=True, text=True).stdout.strip()
     return sorted(f for f in {f.removeprefix(prefix) for f in diff} | set(new)
-                  if not f.startswith("docs/tasks/"))
+                  if f and not f.startswith("docs/tasks/"))
 
 
 def _all(root: Path) -> list[str]:
@@ -88,7 +95,7 @@ def _text(root: Path, rel: str, cache: dict) -> str:
 
 
 def _values(root: Path, every: list[str], spec: dict, cache: dict) -> dict[str, set[str]]:
-    return {f: set(re.findall(spec["regex"], _text(root, f, cache), re.M)) for f in every
+    return {f: set(re.findall(spec["regex"], _text(root, f, cache), re.M)) for f in every if not matches(f, [BLADE])
             if matches(f, spec["include"]) and not matches(f, spec.get("exclude", []))}
 
 
@@ -183,6 +190,11 @@ def _hits(root: Path, rel: str, row: dict, every: list[str], scope: set[str], ca
                 if _restates(m.group("text"), m.group("name"))]
     if "missing" in row:
         return [] if re.search(row["missing"], text) else [(1, "")]
+    if "name" in row:
+        return [] if re.search(row["name"], rel.rsplit("/", 1)[-1]) else [(1, "")]
+    if "sibling" in row:
+        other = re.sub(row["sibling"][0], row["sibling"][1], rel)
+        return [] if other == rel or (root / other).is_file() else [(1, f" — no {other}")]
     if "pairs" in row:
         sets = cache.setdefault(("pairs", row["id"]), {f: v for f, v in _values(root, every, dict(row["pairs"], include=row["include"],
                                                                                          exclude=row.get("exclude", [])), cache).items() if v})
@@ -265,6 +277,8 @@ def check(root: Path, rules: list[dict], files: list[str] | None = None) -> int:
     for rel in scope:
         for row in rules:
             if not matches(rel, row["include"]) or matches(rel, row.get("exclude", [])) or (row.get("diff_only") and files is None):
+                continue
+            if matches(rel, [BLADE]) and BLADE not in [g.rsplit("/", 1)[-1] for g in row["include"]]:
                 continue
             seen.add(rel)
             for line, extra in _hits(root, rel, row, every, set(scope), cache):

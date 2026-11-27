@@ -201,7 +201,7 @@
     {
       "id": "task-artifact-shell-write",
       "tool": "Bash",
-      "agent": "^jdi-(?:code|qa|ux|ui)$",
+      "agent": "^jdi-(?!(?:review|critic|factcheck)$)",
       "write": "^docs/tasks/.+\\.md$",
       "decision": "deny",
       "reason": "A task artifact (docs/tasks/**/*.md) is written by a shell command (`>`, `>>`, `tee`, a heredoc): use Edit/Write — a shell command can paste output into the artifact."
@@ -233,7 +233,7 @@
     {
       "id": "interpreter-file-write",
       "tool": "Bash",
-      "agent": "^jdi-(?:code|qa|ux|ui)$",
+      "agent": "^jdi-",
       "command": "^(?:(?:uv|poetry|pipenv)\\s+run\\s+)?(?:python[\\d.]*|node|nodejs|deno|bun|php|ruby)\\b[\\s\\S]*?(?:\\b(?:open|fopen)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\bPath\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents|File\\.write)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*[,)]|\\$?\\b(\\w+)[\\s'\"\\\\]*=[\\s'\"\\\\]*(?:(?:pathlib\\.)?Path\\([\\s'\"\\\\]*)?(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)?[\\s\\S]{0,4000}?(?:\\b\\1[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:open|fopen)\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents)[\\s'\"\\\\]*\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,))",
       "decision": "deny",
       "reason": "Code and task artifacts (docs/tasks/**/*.md) are edited with Edit/Write, not an inline interpreter script (`python3 - <<EOF`, `python3 -c`, `node -e`, `php -r` writing the file): Edit fails on a wrong match and the harness tracks the file, a script write corrupts it silently (approaches/process/subagent.md). Temp files — outside the project; a project generator script (`python3 scripts/gen.py`) — allowed."
@@ -241,7 +241,7 @@
     {
       "id": "task-artifact-inplace-edit",
       "tool": "Bash",
-      "agent": "^jdi-(?:code|qa|ux|ui)$",
+      "agent": "^jdi-",
       "command": "\\b(?:sed|perl)\\b[^|;&\\n]*\\s-[a-zA-Z]*i[a-zA-Z.]*(?:\\s|=|$)[^|;&\\n]*\\bdocs/tasks/[^\\s'\"|;&]+\\.md\\b",
       "decision": "deny",
       "reason": "A task artifact (docs/tasks/**/*.md) is edited in place by `sed -i`/`perl -i`: use Edit — a regex replace in place corrupts the artifact silently (approaches/process/subagent.md)."

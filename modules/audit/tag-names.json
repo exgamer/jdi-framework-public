@@ -5,6 +5,8 @@
     "audit-state-unpinned": "Не указан проверенный коммит",
     "audit-triage-wrong": "Находка не в своей корзине",
     "code-hotspot": "Горячая точка кода",
+    "decision-outdated": "Решение проекта устарело?",
+    "decision-violated": "Нарушено решение проекта",
     "single-owner-module": "Модуль одного автора"
   }
 }

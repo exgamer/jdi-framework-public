@@ -97,6 +97,8 @@ Reviewer threads: open N (blocking B, suggestions S, questions Q, praise P, no p
 ## Result
 ```
 
+Headings — verbatim. Written — run `python3 {DF}/tools/guard/result.py mr <project root> <key> <number>`; exit 1 — fix the headings.
+
 In chat — the table without "Rule" and "Decision", then questions on disputed rows as text: options and a recommendation each, one list (`core/principles.md`, "Gaps and disputes"). The user answers per row or "all per recommendation". No plan before decisions. Decisions — into the "Decision" column and the "Decisions" section (who decided: user / per recommendation).
 
 Decision "the reviewer is right, the rule is wrong" — do not edit the rule now: a `contradiction` line in `rules-log.md`, the rule changes at the log review (`core/rules-evolution.md`, "Review at the end of the task"); the code fix in this task — per the user's decision.

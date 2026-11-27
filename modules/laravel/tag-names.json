@@ -1,0 +1,6 @@
+{
+  "about": "Report names of this module's own tags (`tools/findings/tag-names.json`, «about»): 2–5 words, what is wrong.",
+  "ru": {
+    "drop-index-without-schema": "Удаление индекса без схемы"
+  }
+}

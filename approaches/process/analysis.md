@@ -24,6 +24,8 @@ A technical task ("add an index", "rename a file") — two lines: what, and the 
 
 ## `requirements.md` format
 
+`## ` headings — only these, verbatim; the note in brackets may be dropped (`result.py check` holds others; a direction chain without `code` — its own sections).
+
 ```markdown
 # Requirements — <key>
 

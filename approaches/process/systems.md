@@ -19,6 +19,26 @@ Filling — always a plan first, the write on the user's «yes» (a wrong row mi
 
 Reading — `systems.py show <project root> --grep "<2–4 words of the task>"` (a row with any of them): the rows go into the brief as «Known systems». A row is a lead, not proof: the impact map still searches the code (`impact-analysis.md`); an `in`, `publish` or `data` row names a known consumer of the contract (`out` and `consume` — a provider) — the compatibility question names it instead of «consumers unknown».
 
+## System context of an audit <a id="context"></a>
+
+A system audit (`/jdi-audit`) knows the whole system: components, links with their channel and auth, business invariants, personal data, open findings. A finished run writes a snapshot into its workspace `system/` (`audit.py context`, also after the report): `context.json` — not secret (a link's reason masked); `findings.json` — open findings, restricted. The projects add events to `system/changes/`; the current context is the snapshot plus the events. Files and fields — `tools/systems/context.py`. They stay in the workspace, never in a product repository: copies diverge, and findings are vulnerabilities.
+
+- **Link** — once per machine and project: `systems.py link-audit <project root> <workspace>` (the component — by the project's `origin`, else `--component`). The link is personal (`.jdi/settings.local.json`). It also sets the git hooks `post-commit` and `post-merge`; `install.sh` sets them again. No link — everything works as before.
+- **Read** — `systems.py show` prints the block «System context» after the map rows: this component, freshness, its open findings (urgent — always; the rest — by `--grep`, else counted; a finding already in the project backlog — with its row; closed since the audit — counted), clashes of branches, then the branches in work, its links, the invariants, its personal data. The line limit cuts links, never findings or clashes.
+- **Freshness** — the pinned commit vs HEAD: «N commit(s) since»; HEAD not after it or the commit not in the clone — the context may not match the code: say so with the block. Links changed since the audit — the invariants may be stale: offer a light audit `/jdi-audit --context`.
+- **Update** — by script, no agents, any runtime; each update is a new event file, so parallel work does not conflict:
+  - the git hook — in the background after each commit and merge: the component's calls and routes from its project map; never blocks the commit; a failure — a line in the block; a hook of its own or a hooks folder outside `.git` (`core.hooksPath`) — not touched, the line to add is printed; a `git worktree` copy uses the main worktree's link;
+  - the end of a task — `role-chain.md#systems`, «End»;
+  - an event of the component's main branch is state; another branch — «in work», compared with its merge base, until merged — also by a rebase or a squash (a task with uncommitted edits — once a later local commit of its branch is); two branches changing one call or route — a WARNING to both; a branch deleted unmerged — ignored;
+  - a new audit snapshot folds the events its commits contain.
+- **Who uses it** (the block is a lead, the code is the truth):
+  - analyst — links and invariants as constraints; an urgent finding in the task's zone — a question to the user: take it into the task or not;
+  - architect — «Impact» names each link of the component the change touches;
+  - security engineer — a threat for each touched link with auth `open`, verdict `risk` or `bad`, or a broken invariant;
+  - QA — a case for each invariant the task's scenarios can break (its data or its component in `broken_in`);
+  - reviewer — a finding when the change repeats an open finding (same tag, same place) or breaks an inbound link (its route removed, renamed or protected differently) without a contract decision in `design.md`.
+- **Map rows** — `systems.py from-audit <project root>`: rows for the component's calls (`out`, `in`, source `audit:<run>`); the plan to the user, `--apply` on «yes».
+
 ## Company infrastructure <a id="infra"></a>
 
 Environments, CI/CD, registries, databases, brokers, networks, deploy standards, monitoring — the same for every project of the company. The user names a folder (or a file) with its description once per machine: `systems.py infra-set <path>` — the path stays on this machine (`JDI_CONFIG_DIR`), never in a project. The summary roles read:

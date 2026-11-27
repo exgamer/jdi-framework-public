@@ -1,0 +1,12 @@
+{
+  "about": "Report names of this module's own tags (`tools/findings/tag-names.json`, «about»): 2–5 words, what is wrong.",
+  "ru": {
+    "dependency-commits-after-response": "Фиксация после отправки ответа",
+    "orm-implicit-io": "Неявный ввод-вывод ORM",
+    "patch-unsent-vs-null-mixed": "PATCH путает «не передано» и null",
+    "route-response-model-missing": "Маршрут без схемы ответа",
+    "error-body-not-contract": "Тело ошибки не по контракту",
+    "fastapi-route-form": "Форма маршрута FastAPI",
+    "http-client-per-call": "HTTP-клиент на каждый вызов"
+  }
+}
