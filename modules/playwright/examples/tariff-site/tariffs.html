@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Тарифы — тарифы парковок</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <span data-testid="user-email"></span>
+    <button type="button" id="logout">Выйти</button>
+  </header>
+  <main>
+    <h1>Тарифы</h1>
+    <label for="search">Поиск по названию</label>
+    <input id="search" type="search">
+    <button type="button" id="add-tariff">Добавить тариф</button>
+    <form id="tariff-form" hidden>
+      <label for="tariff-name">Название</label>
+      <input id="tariff-name" name="name">
+      <label for="tariff-price">Цена в час</label>
+      <input id="tariff-price" name="price" type="number" min="0">
+      <button type="submit">Сохранить</button>
+    </form>
+    <ul id="tariffs" data-testid="tariff-list" aria-busy="true"></ul>
+  </main>
+  <div id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <h2 id="confirm-title">Удалить тариф?</h2>
+    <button type="button" id="confirm-yes">Удалить</button>
+    <button type="button" id="confirm-no">Отмена</button>
+  </div>
+  <div id="cookies" role="dialog" aria-label="Cookies" hidden>
+    <p>Мы используем cookies.</p>
+    <button type="button" id="cookies-ok">Понятно</button>
+  </div>
+  <script src="app.js"></script>
+  <script>Stand.tariffs();</script>
+</body>
+</html>

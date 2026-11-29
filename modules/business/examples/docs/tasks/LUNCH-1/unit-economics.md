@@ -4,11 +4,11 @@
 
 | metric | value | unit | source | date |
 |---|---|---|---|---|
-| ARPU | 30 | c.u. per month | S4 | 2026-08 |
+| ARPU | 225 | c.u. per month | S4 | 2026-08 |
 | margin, % | 40.0 | % | A1 | — |
 | lifetime, months | 10 | months | A2 | — |
-| LTV | 120.0 | c.u. | calc | — |
-| CAC | 40 | c.u. | S2 | 2026-03 |
+| LTV | 900.0 | c.u. | calc | — |
+| CAC | 300 | c.u. | S2 | 2026-03 |
 | LTV/CAC | 3.0 | x | calc | — |
 | payback, months | 3.3 | months | calc | — |
 

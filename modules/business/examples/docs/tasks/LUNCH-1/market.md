@@ -18,10 +18,16 @@ S2 does not separate growth in order count from price growth — see "Alternativ
 | level | method | volume, m c.u. | gap, % | source | date |
 |---|---|---|---|---|---|
 | TAM | top-down | 90 | — | S2 | 2026-03 |
-| TAM | bottom-up | 81 | -10.0 | calc, A3 | — |
+| TAM | bottom-up | 81 | -10.0 | calc, A3, A6, A7 | — |
 | SAM | top-down | 54 | — | S2 | 2026-03 |
 | SAM | bottom-up | 48.6 | -10.0 | calc, A3 | — |
 | SOM | top-down | 5.4 | — | calc, A4 | — |
 | SOM | bottom-up | 4.86 | -10.0 | calc, A3, A4 | — |
 
-Top-down: TAM — the whole market (S2), SAM — the office segment (S2), SOM — 10 % of SAM in 3 years (A4). Bottom-up: 30 000 office workers × 9 lunches a month × 25 c.u. × 12 months (A3) = 81 m c.u., offices — 60 % of it; SOM — 10 % (A4).
+Top-down: TAM — the whole market (S2), SAM — the office segment (S2), SOM — 10 % of SAM in 3 years (A4).
+
+Bottom-up — each level from its own segment of buyers:
+
+- SAM (offices): 30 000 office workers × 60 % ordering × 225 c.u. a month × 12 months = 48.6 m c.u. (A3).
+- TAM (all lunch buyers): offices 48.6 + individuals 24.3 + schools 8.1 = 81 m c.u. (calc, A3, A6, A7); individuals — 15 000 customers × 135 c.u. a month × 12 months (A6), schools — 4 500 pupils × 150 c.u. a month × 12 months (A7).
+- SOM (reachable offices): 3 000 office workers reachable by the client × 60 % × 225 c.u. a month × 12 months = 4.86 m c.u. (A3, A4).

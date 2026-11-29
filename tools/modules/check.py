@@ -3,8 +3,9 @@
 
 Run from the repository root: python3 tools/modules/check.py [--module <folder>]… [--project <project root>]
 Exit code: 0 — clean, 1 — findings.
-`--chain <name>` checks only that module and its transitive requires. The module catalog remains available for
-reference checks. Omit it to check templates, shared configuration, and graph-wide invariants.
+`--chain <name>` checks only that module and its transitive requires; a name not in the catalog — also looked up among
+the own modules of the current folder's project list (the workshop's `workshop` without `--project .`). The module
+catalog remains available for reference checks. Omit it to check templates, shared configuration, and graph-wide invariants.
 `--module` — also an own module outside `modules/` (`tools/modules/new.py --path`), `--project` — also the own modules of
 the project list (`.jdi/modules.json`, `source` not `{DF}/…`); a name taken by a framework module — a finding.
 
@@ -24,7 +25,7 @@ all stack modules are outside its chain. Tool module (kind=tool, «Tool module»
 tool modules only, own slots named `<module>.<what>`. Hosting module (kind=host, «Hosting module»): no `requires`, slots — only
 `host.*` and `guard`; a `host.*` slot in a module of another kind — finding. Tracker module (kind=tracker,
 «Tracker module») — the same with `tracker.*`. Stop files (`guard` slot and
-`core/guard.json`): fields, kind, regular expressions (and `agent`). Model cards (`model.cards` slot): JSON, fields and
+`core/guard.json`): fields, kind, regular expressions (and `agent`), `setting` and `check` conditions. Model cards (`model.cards` slot): JSON, fields and
 name — `tools/models/models.py`; the runtime default (`model.default`, kind=runtime only): the config fields, models —
 the module's own cards (`default_problems`). Templates `modules/_*/*/module.json`: JSON parses, fields, contract version, slots
 from the contract or declared by directions, slot files exist (anchors are not checked).
@@ -40,6 +41,7 @@ Prints the level of each stack module by its chain (incomplete / basic / full; f
 `structure.layers` or `structure.layer-contents` — also needs `layers.check`); an organization has no level.
 """
 import argparse
+import ast
 import json
 import fnmatch
 import re
@@ -72,8 +74,44 @@ MAINTENANCE = ("module.selfcheck", "ab.task")  # run from the framework reposito
 TITLE_MAX = 40
 
 
-def check_guard(path):
-    """Stop file (core/modules.md, «Stops file»): fields, kind, regular expressions; missing file — check_path."""
+def check_condition(r, name, module_dir):
+    """A stop's `setting` (an object of `settings.CHOICES` fields with listed values) and `check` (`<file>.py:<function>`
+    inside the module folder, the file has `def <function>`) — findings."""
+    out = []
+    if "setting" in r:
+        from settings import CHOICES  # noqa: PLC0415 — the one reader of `.jdi/settings.json`
+        cond = r["setting"]
+        if not isinstance(cond, dict) or not cond:
+            out.append(f"rule {name}: setting — an object of .jdi/settings.json fields")
+        else:
+            out += [f"rule {name}: setting — {k}: not a field with fixed values (settings.CHOICES)" for k in cond if k not in CHOICES]
+            out += [f"rule {name}: setting — {k}: {v!r} not in {', '.join(CHOICES[k])}" for k, v in cond.items()
+                    if k in CHOICES and v not in CHOICES[k]]
+    if "check" in r:
+        spec = r["check"]
+        rel, sep, fn = spec.rpartition(":") if isinstance(spec, str) else ("", "", "")
+        root = Path(module_dir).resolve()
+        target = (root / rel).resolve() if sep and rel and not Path(rel).is_absolute() else None
+        if not sep or not rel.endswith(".py") or not fn.isidentifier():
+            out.append(f"rule {name}: check — <file>.py:<function> from the module folder")
+        elif target is None or root not in target.parents:
+            out.append(f"rule {name}: check — {rel} is outside the module folder")
+        elif not target.is_file():
+            out.append(f"rule {name}: check — no file {rel}")
+        else:
+            try:
+                tree = ast.parse(target.read_text(encoding="utf-8"))
+            except (OSError, SyntaxError, ValueError) as e:
+                out.append(f"rule {name}: check — {rel} does not parse: {e}")
+            else:
+                if not any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == fn for n in tree.body):
+                    out.append(f"rule {name}: check — no def {fn} in {rel}")
+    return out
+
+
+def check_guard(path, module_dir=None):
+    """Stop file (core/modules.md, «Stops file»): fields, kind, regular expressions, conditions (`check` paths — from
+    `module_dir`, default the file's folder); missing file — check_path."""
     try:
         rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
     except OSError:
@@ -106,6 +144,7 @@ def check_guard(path):
                 re.compile(r["shell"]) if isinstance(r["shell"], str) else out.append(f"rule {r.get('id', i)}: shell — a string")
             except re.error as e:
                 out.append(f"rule {r.get('id', i)}: shell — regular expression does not parse — {e}")
+        out += check_condition(r, r.get("id", i), module_dir or path.parent)
         if r.get("decision") not in ("ask", "deny"):
             out.append(f"rule {r.get('id', i)}: decision — ask or deny")
         if not r.get("id") or not r.get("reason"):
@@ -391,6 +430,11 @@ def main(argv=None):
     problems, info = [], []
     if a.project:
         project_modules(a.project, allm)
+    elif a.chain and a.chain not in allm and not a.module:  # an own module of the current project (the workshop's `workshop`)
+        try:
+            project_modules(Path.cwd(), allm)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # an unreadable list — the chain error below names the module
     for folder in a.module:
         try:
             m = load(folder, str(folder))
@@ -484,7 +528,7 @@ def main(argv=None):
             if slot.startswith("tracker.") != (m.get("kind") == "tracker") and slot != GUARD:
                 problems.append(f"{w}: tracker.* slots — only in a kind=tracker module, and it fills only them and {GUARD}")
             if slot == GUARD and isinstance(value, str):
-                problems += [f"{w}: {p}" for p in check_guard(mdir / value)]
+                problems += [f"{w}: {p}" for p in check_guard(mdir / value, mdir)]
             if slot == MODEL_CARDS and isinstance(value, dict):
                 problems += [f"{w}: {p}" for p in check_cards(value, mdir)]
             if slot == MODEL_DEFAULT and isinstance(value, str):

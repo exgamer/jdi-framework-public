@@ -254,8 +254,7 @@ def compact_stop(commands, kind: str, target) -> str | None:
             "rules-log.md); resume.py, session.py, result.py, journal.py, selfcheck.py gate, parallel.py restart-request|mark|status "
             "of the framework "
             "— one call, nothing chained. Do role-chain.md, "
-            "«Session restart», steps 1–4 (a /jdi-rule gap — the «Now» line in its backlog row and `resume.py set jdi-rule "
-            "<ID> --project <root>`), then ask the user for /clear and «continue». The command was already finished — "
+            "«Session restart», steps 1–4, then ask the user for /clear and «continue». The command was already finished — "
             "restart all the same; the stop off — env JDI_NO_RESTART_STOP=1.")
 
 

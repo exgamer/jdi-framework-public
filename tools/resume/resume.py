@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resume a framework command after a session restart — without typing "/jdi <key>" again.
 
-The coordinator (/jdi, /jdi-fix, /jdi-mr, /jdi-rule, /jdi-parallel, /jdi-audit) sets a mark once it has determined the task
+The coordinator (/jdi, /jdi-fix, /jdi-mr, /jdi-parallel, /jdi-audit) sets a mark once it has determined the task
 and removes it when done. The mark is <project>/.jdi/resume.json (personal, not in git: install.sh puts it in .git/info/exclude).
 The SessionStart hook (startup|clear) hands unfinished commands to the new session: the user writes "continue" — the
 session calls the same skill with the same arguments and goes through its Phase 0 again.
@@ -39,6 +39,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -55,8 +56,9 @@ HOOK_CMD = ('f="$CLAUDE_PROJECT_DIR/.jdi/framework/tools/resume/resume.py"; '
 # hook of the previous install (/dev* commands): install.sh <project> moves the project to JDI — removed
 OLD_HOOK_CMD = ('f="$HOME/.claude/dev-framework/tools/resume/resume.py"; '
                 '[ ! -f "$f" ] || python3 "$f" hook')
-COMMANDS = ("jdi", "jdi-fix", "jdi-mr", "jdi-rule", "jdi-parallel", "jdi-audit")
-OLD_COMMANDS = {"dev": "jdi", "dev-fix": "jdi-fix", "dev-mr": "jdi-mr", "dev-rule": "jdi-rule"}  # marks of the previous install
+COMMANDS = ("jdi", "jdi-fix", "jdi-mr", "jdi-parallel", "jdi-audit")
+# marks of a previous install and of removed commands
+OLD_COMMANDS = {"dev": "jdi", "dev-fix": "jdi-fix", "dev-mr": "jdi-mr", "dev-rule": "jdi", "jdi-rule": "jdi"}
 
 
 def now():
@@ -333,7 +335,11 @@ def doc_bridge_missing(project: Path) -> bool:
         return True
 
 
+SLOW_START = 5.0  # seconds: a longer start hook — a line to the user and a `slow-hook` row of the framework feedback
+
+
 def cmd_hook(_):
+    began = time.monotonic()
     try:
         data = json.load(sys.stdin)
     except ValueError:
@@ -377,6 +383,13 @@ def cmd_hook(_):
     if parts:
         out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": "\n\n".join(parts)}
     warn = warning(project) if (project / ".jdi").is_dir() else None
+    took = time.monotonic() - began
+    if took > SLOW_START:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
+        from jdi_logs import slow_hook  # noqa: PLC0415 — the framework feedback journal (`install.sh --logs report`)
+        slow_hook(project, "session-start", took)
+        slow = f"JDI: the session start took {took:.0f} s — recorded for the framework (install.sh --logs report)."
+        warn = f"{warn}\n{slow}" if warn else slow
     if warn:
         out["systemMessage"] = warn
     if out:

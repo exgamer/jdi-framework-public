@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from manifest import PROJECT_LIST, ROOT, chain, chain_spec, contract, load, manifests, project_modules  # noqa: E402
+from manifest import PROJECT_LIST, ROOT, chain, chain_spec, contract, load, manifests, project_modules, read_manifest  # noqa: E402
 import ready  # noqa: E402
 from check import rule_problem  # noqa: E402
 
@@ -183,7 +183,7 @@ You are `{role}` as a `/jdi` subagent, a role of the `{module}` module.
 
 def new_role(module, role, project):
     folder = module_folder(module)
-    m = json.loads((folder / "module.json").read_text(encoding="utf-8"))
+    m = read_manifest(folder / "module.json", tolerant=False)
     if not re.fullmatch(r"jdi-[a-z0-9-]+", role):
         fail(f"role {role}: name jdi-<name> (lowercase, digits, hyphens)")
     core, _ = chain_spec()
@@ -271,7 +271,7 @@ def new_override(target, a):
         fail(f"{f}: anchor #{anchor} exists — edit it there")
     f.write_text(text.rstrip("\n") + f'\n\n<a id="{anchor}"></a>**`{target}`** — {a.reason or ready.OVERRIDE_STUB}\n',
                  encoding="utf-8")
-    m = json.loads((folder / "module.json").read_text(encoding="utf-8"))
+    m = read_manifest(folder / "module.json", tolerant=False)
     m.setdefault("overrides", {})[target] = f"overrides.md#{anchor}"
     dump(folder / "module.json", m)
     print(f"written: {folder}/overrides.md#{anchor}, overrides of {name}")
@@ -280,7 +280,7 @@ def new_override(target, a):
 
 def checks(folder, project):
     """check.py on the module (its findings and the total line), then ready.py; exit code of check.py."""
-    name = json.loads((Path(folder) / "module.json").read_text(encoding="utf-8"))["name"]
+    name = read_manifest(Path(folder) / "module.json", tolerant=False)["name"]
     inside = Path(folder).resolve().parent == (ROOT / "modules").resolve()
     args = [] if inside else (["--project", str(project)] if project else ["--module", str(folder)])
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "modules" / "check.py"), *args], capture_output=True, text=True)

@@ -69,9 +69,9 @@ A tagged finding's level is **only here** (O-24): rule files and checklists carr
 | `too-many-params` | [WARNING] | More than 3 arguments of a function or method instead of a parameters DTO (exceptions — in the source) | `core/style.md`, "Code form" |
 | `comment-restates-name` | [WARNING] | A method/class/field description retells the name | `core/style.md`, "Comments" |
 | `ai-style-comment` | [WARNING] | A comment retelling the code, explaining the layer structure and links, an "AI-ish" wall of text; on a port — who implements it and how, history instead of what it does | `core/style.md`, "Comments" |
-| `ai-style-text` | [WARNING] | "AI filler" in text for people outside comments: Swagger, client errors, commit, MR, thread reply | `core/style.md`, "Any text for people" |
+| `ai-style-text` | [WARNING] | "AI filler" in text for people outside comments: Swagger, client errors, commit, MR, thread reply; in a codeless review — the direction's result text (filler and retelling only) | `core/style.md`, "Any text for people"; `core/principles.md#brevity` |
 | `comment-outdated` | [WARNING] | A comment contradicts the code after the change: it describes the old behavior, value, name or branch | `core/checklist.md#comments-text` |
-| `task-artifact-ref-in-code` | [WARNING] | A reference to a task artifact in code or tests (`design §4.2`, `QA-405`, `R15`, `T3`): `docs/tasks/` is not in the repository | `core/style.md`, "Comments" |
+| `task-artifact-ref-in-code` | [WARNING] | A reference to a task artifact in code or tests (`design §4.2`, `QA-405`, `R15`, `T3`): a task artifact is not a lasting reference | `core/style.md`, "Comments" |
 | `ai-attribution` | [ERROR] | Claude/AI as author or co-author, a generation mark in code, comments, README, commit, MR (`@author Claude`, «Generated with Claude Code», `Co-Authored-By: Claude`) | `core/principles.md`, "Git"; `core/style.md`, "Any text for people" |
 | `function-too-long` | [INFO] | Function/method longer than ~50 lines — extract steps into private methods; not for a repository method (a query is not split) | `core/style.md`, "Code form" |
 | `class-too-long` | [WARNING] | Class/file longer than ~500 lines (or the stack's limit, slot `conventions`, `#file-size`) without a shown split of responsibilities or a 1–2 line justification | `core/style.md`, "Code form" |

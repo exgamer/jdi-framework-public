@@ -113,7 +113,7 @@ Verdict, Summary counts, finding ids, tag form and levels, the [SECURITY] «Conf
 
 ## Document review
 
-A codeless result (the step's files from the brief instead of `git diff`): "Order" items 2–8 and "Beyond the diff" do not apply. Checked, in order: the direction checklist (slot `checklist`) and the result form (slot of the direction's results; its program check — the `selfcheck.py` journal); each requirement R* and criterion AC* of `requirements.md` has its answer in the result — `result-incomplete`; the answers in `answers.md` are followed. Reasoning (conclusions from data, alternatives) — the `critic`'s; review does not repeat it. Tags — slot `review.tags` and "Sources and conclusions" of `review-tags.md`. Report — "Persistence" without "Security" and "Summary by category"; title `{direction} Review`.
+A codeless result (the step's files from the brief instead of `git diff`): "Order" items 2–8 and "Beyond the diff" do not apply. Checked, in order: the direction checklist (slot `checklist`) and the result form (slot of the direction's results; its program check — the `selfcheck.py` journal); each requirement R* and criterion AC* of `requirements.md` has its answer in the result — `result-incomplete`; the answers in `answers.md` are followed. The result's text — `ai-style-text` (filler and retelling only, the form stays the module's). Reasoning (conclusions from data, alternatives) — the `critic`'s; review does not repeat it. Tags — slot `review.tags` and "Sources and conclusions" of `review-tags.md`. Report — "Persistence" without "Security" and "Summary by category"; title `{direction} Review`.
 
 ## Repeat round
 

@@ -375,8 +375,7 @@ def broken_project(project: Path) -> list[tuple[str, str, str, str]]:
             n = journal.stale_framework_rows(d / "rules-log.md", STALE)
             if n:
                 out.append(("log-framework-open", f"{d.name}: {n} open rules-log row(s) for the framework older than {STALE} days — review it: "
-                            "/jdi-rule <its rules-log.md> where maintenance is installed, otherwise core/rules-evolution.md, "
-                            "«Review at the end of the task»", d.name))
+                            "core/rules-evolution.md, «Review at the end of the task»", d.name))
     return [("broken", i, t, subj) for i, t, subj in out] + notes
 
 
@@ -389,6 +388,13 @@ def recent(project: Path, sig: list[dict]) -> list[dict]:
 
 
 def collect(project: Path, key: str | None = None) -> list[dict]:
+    sys.path.insert(0, str(DF / "tools" / "map"))
+    import map as projmap  # noqa: PLC0415 — one pass: the map checked once for every spend row (`map.batch`)
+    with projmap.batch():
+        return _collect(project, key)
+
+
+def _collect(project: Path, key: str | None = None) -> list[dict]:
     rows = metrics(project)
     by_time = sorted((r for r in rows if r.get("kind") == "task" and r.get("key")), key=lambda r: str(r.get("time", "")))
     keys = [key] if key else list(dict.fromkeys(r["key"] for r in reversed(by_time)))[:LAST][::-1]  # the newest by time

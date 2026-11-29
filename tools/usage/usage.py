@@ -23,8 +23,7 @@ and next to it — visible output (text + tool arguments) in characters.
                                               `spend-not-recorded`): only its rows, each `recovered: <date>`; a removed
                                               parallel stage copy — `--sessions-of <its folder>` (transcripts stay)
   usage.py [--project PATH] --session ID [--since ISO] [--match REGEX] [--task KEY] [--out FILE]
-                                            — agents of one session without a task key (/jdi-rule checks,
-                                              full audit): by agent, by stage (description before ":"), total;
+                                            — agents of one session without a task key (a full audit): by agent, by stage (description before ":"), total;
                                               --task — only the agents of that task (parallel tasks in one session)
   usage.py [--project PATH] --task KEY --total — one JSON line `{"tokens": N}`: the task's spend so far (agents + orchestrator),
                                               nothing written (`session.py context --task`, the overspend line)

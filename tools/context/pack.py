@@ -20,8 +20,10 @@ items — `o_rest` (2); then by the recipe. Cutting — whole blocks from the bo
 everything below — «not included» (at the end of the pack: a line per file — blocks and tokens, and the total; the list's
 room is in the budget). Tokens — characters / chars_per_token of the role's model card (`.jdi/models.json`,
 `tools/models/models.py`), no config — 3.5. Budget — --budget, without it — the card's pack_budget.
-Output — `docs/tasks/K/pack-T-<role>-rules.md` (--dry — not written); stdout — path, size, «not included» (up to 10 lines).
-`task` — task context `docs/tasks/K/pack-T-context.md`: files of row T, «Layer contracts» of `design.md`, facts from
+Output — `.jdi/tmp/tasks/K/pack-T-<role>-rules.md` (`workdir.task_tmp`: generated, never committed; a key or row id with
+other than letters, digits, `_`, `.`, `-` (`+` in an id) — exit 2; --dry — not written); stdout — path, size, «not
+included» (up to 10 lines).
+`task` — task context `.jdi/tmp/tasks/K/pack-T-context.md`: files of row T, «Layer contracts» of `design.md`, facts from
 code (search over project files, Go and PHP): exported symbols of the task files and their calls outside the task files
 (count, up to 5 places `file:line`, «do not change the signature»), test helpers of the own package (signatures), field
 types of nearby entities (type → where); by the map — neighbours of the task module (types and signatures of files of
@@ -58,7 +60,9 @@ from models import CHARS_PER_TOKEN, Models, role_budget, runtime_fixed  # noqa: 
 sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import TERMS, en, forms, rx, which  # noqa: E402
 
-ROLE_ALIAS = {"qa-cases": "qa", "qa-tests": "qa"}
+sys.path.insert(0, str(DF / "tools" / "modules"))
+from workdir import task_tmp  # noqa: E402 — the task's run files folder: packs are generated, never committed
+
 CONFIG_ROLE = {"qa": "qa-tests"}  # recipe role → models config role
 ITEM_RE = re.compile(r"^(?:-|\d+[a-zа-я]?\.)\s")
 O_RE = re.compile(r'^\s*(?:-|\d+[a-zа-я]?\.)\s+(?:<a id="[^"]+"></a>\s*)?\*\*' + rx("mark.error") + r'\*\*')
@@ -320,6 +324,17 @@ def task_layers(project: Path, row: dict | None) -> tuple[list[str] | None, str]
         data, code = projmap.fresh(project)
     if not data:
         return None, "no map — all sections"
+    memo = projmap.store()  # inside a pass over many tasks (`map.batch()`) — the same patterns matched once
+    if memo is None:
+        return _layers(project, pats, base, data)
+    layers = memo.setdefault("pack.task_layers", {})
+    key = (Path(project).resolve(), tuple(pats))
+    if key not in layers:
+        layers[key] = _layers(project, pats, base, data)
+    return layers[key]
+
+
+def _layers(project: Path, pats: list[str], base: str, data: dict) -> tuple[list[str] | None, str]:
     layer_of = {f: layer for m in data["modules"].values() for layer, fs in m["layers"].items() for f in fs}
     rules = [(re.compile(r["match"]), r.get("layer", "")) for r in data.get("layout", []) if r.get("layer")]  # `join` — module only
     found = set()
@@ -1092,6 +1107,14 @@ def main():
         return 0
     if not (a.task and a.id):
         ap.error("--task and --id are required for rules and task")
+    try:
+        task_tmp(project, a.task)  # the key checked before any read or write
+    except ValueError as error:
+        print(error)
+        return 2
+    if not re.fullmatch(r"[\w.+-]+", a.id) or a.id in (".", ".."):  # the row id is in the pack's file name
+        print(f"row id {a.id!r}: only letters, digits, `_`, `.`, `+`, `-`")
+        return 2
     if a.cmd == "task":
         card = model_card(project, "code")
         cpt = float((card or {}).get("chars_per_token") or rc.get("chars_per_token") or CHARS_PER_TOKEN)
@@ -1105,14 +1128,16 @@ def main():
                   f"`Files: …` of docs/tasks/{a.task}/state.md")
             return 2
         r = build_task(project, a.task, a.id, budget, cpt, a.around)
-        out = project / "docs" / "tasks" / a.task / f"pack-{a.id}-context.md"
+        out = task_tmp(project, a.task) / f"pack-{a.id}-context.md"
         write(out, r["text"], a.dry)
         if r["code"] == 3:
             print(f"the task does not fit the window: header and task files ~{r['used']} tok. > budget {budget}")
             return 3
         report(out, project, a.dry, r["used"], budget, r["took"], r["left"], cpt, [] if r["map"] else ["map: none"])
         return 0
-    role = ROLE_ALIAS.get(a.role, a.role)
+    sys.path.insert(0, str(DF / "tools" / "metrics"))
+    from roles import AGENT_OF  # noqa: PLC0415 — the role table (tools/metrics/roles.py)
+    role = AGENT_OF.get(a.role, a.role)
     if role not in rc["roles"]:
         print(f"no recipe for role {a.role} (available: {', '.join(rc['roles'])})")
         return 2
@@ -1127,7 +1152,7 @@ def main():
               f"`Files: …` of docs/tasks/{a.task}/state.md")
         return 2
     r = build_rules(project, a.task, a.id, role, budget, cpt, rc)
-    out = project / "docs" / "tasks" / a.task / f"pack-{a.id}-{a.role}-rules.md"
+    out = task_tmp(project, a.task) / f"pack-{a.id}-{a.role}-rules.md"
     write(out, r["text"], a.dry)
     if r["code"] == 3:
         print(f"the task does not fit the window: mandatory (p 1, {r['must']} blocks) ~{r['need']} tok. > budget {budget} — "

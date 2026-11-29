@@ -2,7 +2,7 @@
 
 Period: 2026-01-01 — 2026-01-31
 Sample: board «CarcityDev» snapshot, issues without subtasks done in the period, 3 issues; developers Alice and Bob named at the user's request (requirements)
-Answer: sprint `S1` completed 4 of 8 committed SP, say/do 37.5 %; Alice closed 2 issues, Bob 1, cycle time median 96 h.
+Answer: sprint `S1` completed 4 of 8 committed SP, say/do 37.5 %; Alice closed 2 issues, Bob 1, cycle time median 96 h, `p85` 120 h (n = 3; История 96 h, n = 1; Баг median 72 h, `p85` 120 h, n = 2). Only tracked work is counted (reviews, help, meetings are not); Alice's mix is an История and a Баг, Bob's one Баг — compare within a type, not the totals.
 So what: too few issues to compare people; repeat on a quarter of sprints.
 Confidence: low (3 done issues, one sprint)
 Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», fetched 2026-02-10T00:00:00Z, JQL `updated >= 2026-01-01`, sha256 `0458c29af7366dbd433134407ae1fee910dea81b83642a1d6b2d80f13449abe2`
@@ -17,6 +17,8 @@ Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», 
 | issues done | issues without subtasks with `done_at` in the period | issues | issue |
 | done by | issues done whose `flow.developer` is the person | issues | issue |
 | cycle time median | median of `cycle_hours` of issues done (of the person) | calendar hours | issue |
+| cycle time p85 | nearest-rank p85 of `cycle_hours`: the value at rank ceil(0.85 × n) of the sorted ones; n < 5 — p85 = maximum (not a percentile estimate) | calendar hours | issue |
+| cycle time n | issues done with `cycle_hours`, overall and per type (`type`: История, Баг) | issues | issue |
 | reopen rate, % | issues done with `reopened` > 0 / issues done × 100 | % | issue |
 | incomplete histories | keys in `meta.changelog_incomplete` | issues | issue |
 
@@ -33,6 +35,14 @@ Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», 
 | cycle time median, h | 96 | `analysis/team.py` |
 | cycle time median Alice, h | 60 | `analysis/team.py` |
 | cycle time median Bob, h | 120 | `analysis/team.py` |
+| cycle time p85, h | 120 | `analysis/team.py` |
+| cycle time n | 3 | `analysis/team.py` |
+| cycle time median История, h | 96 | `analysis/team.py` |
+| cycle time p85 История, h | 96 | `analysis/team.py` |
+| cycle time n История | 1 | `analysis/team.py` |
+| cycle time median Баг, h | 72 | `analysis/team.py` |
+| cycle time p85 Баг, h | 120 | `analysis/team.py` |
+| cycle time n Баг | 2 | `analysis/team.py` |
 | reopen rate, % | 33.3 | `analysis/team.py` |
 | incomplete histories | 1 | `analysis/team.py` |
 

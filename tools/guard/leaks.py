@@ -25,9 +25,12 @@ config, a URL with a password. Personal data — the framework's patterns only (
 phone, 12-digit ИИН, a Luhn-valid card number; skipped: example domains (`example.com`…), the standard test cards
 (4111…, 4242…, 5555…), files under tests/fixtures/testdata only for cards and phones that are known test values.
 A line with `leaks:allow` is skipped (a deliberate value: a public key, a documented test token). Skipped files:
-binaries, lock files, `vendor/`, `node_modules/`, `.git/`, `.jdi/`, `docs/tasks/` (task artifacts are not committed).
-Also a library: `scan_texts`, `commit_check` — for runtime hooks (stop before a commit); `redact` — secret values in a
-text for people masked (`core/principles.md#results-masked`; documents — slot `pdf.render`).
+binaries, lock files, `vendor/`, `node_modules/`, `.git/`, `.jdi/`. Task artifacts `docs/tasks/` (ARTIFACTS) — scanned
+in what is committed or already is (`--staged`, `--history`, the stop before a commit); in `--base` and `--files` — only
+when the project commits them (`.jdi/settings.json` `task_artifacts`: `committed`).
+Also a library: `scan_texts`, `commit_check` — for runtime hooks (stop before a commit: the index and what the line's
+`git add` stages; a failure — an exception, the hook asks «NOT CHECKED»); `redact` — secret values in a text for people
+masked (`core/principles.md#results-masked`; documents — slot `pdf.render`).
 """
 from __future__ import annotations
 
@@ -38,13 +41,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ALLOW = "leaks:allow"
 CANDIDATE = "candidate — verify"  # the same marker as line rules (`tools/lint/greps.py`): not a failure
 TEST_PATH = re.compile(r"(^|/)(tests?|testdata|fixtures?|__tests__)/|_test\.\w+$|Test\.php$|\.(test|spec)\.\w+$|"
                        r"(^|/)test_[^/]+\.py$")  # a test file; the one definition (`tools/selfcheck/selfcheck.py` too)
-SKIP_DIRS = ("vendor/", "node_modules/", ".git/", ".jdi/", "docs/tasks/", "dist/", "build/")
+SKIP_DIRS = ("vendor/", "node_modules/", ".git/", ".jdi/", "dist/", "build/")
+ARTIFACTS = "docs/tasks/"  # task artifacts, from the project root: skipped only where the project does not commit them
 SKIP_FILES = re.compile(r"(?:\.lock|-lock\.json|\.sum|\.min\.js|\.map|\.svg|\.png|\.jpe?g|\.gif|\.ico|\.pdf|\.zip|\.gz|"
                         r"\.woff2?|\.ttf|\.jar|\.so|\.dylib|\.exe)$")
 SECRETS = [
@@ -165,8 +170,17 @@ def redact(text: str) -> tuple[str, int]:
     return URL_TOKEN_USER.sub(user, text), count
 
 
-def skipped(rel: str) -> bool:
-    return rel.startswith(SKIP_DIRS) or any(f"/{d}" in f"/{rel}" for d in SKIP_DIRS) or bool(SKIP_FILES.search(rel))
+def skipped(rel: str, artifacts: bool = True) -> bool:
+    """Not scanned: SKIP_DIRS at any depth, SKIP_FILES; task artifacts too unless `artifacts`."""
+    return rel.startswith(SKIP_DIRS) or any(f"/{d}" in f"/{rel}" for d in SKIP_DIRS) or bool(SKIP_FILES.search(rel)) \
+        or (not artifacts and rel.startswith(ARTIFACTS))
+
+
+def artifacts_committed(project: Path) -> bool:
+    """The project commits its task artifacts (`.jdi/settings.json` `task_artifacts`, `tools/modules/settings.py`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+    import settings  # noqa: PLC0415 — `.jdi/settings.json`'s owner
+    return settings.choice(project, "task_artifacts") == "committed"
 
 
 def gitleaks(texts: dict[str, str]) -> list[tuple[str, int, str]]:
@@ -225,10 +239,12 @@ def scan_texts(texts: dict[str, str]) -> list[tuple[str, int, str, str]]:
 MAX_LINES = 20000  # a commit or a run bigger than this — the rest is not scanned (the hook must stay quick)
 
 
-def parse_added(stream, limit: int, stop: bool = False) -> tuple[dict[str, list[tuple[int, str]]], int]:
+def parse_added(stream, limit: int, stop: bool = False,
+                artifacts: bool = True) -> tuple[dict[str, list[tuple[int, str]]], int]:
     """The one parser of added lines — `git diff -U0` and `git log -p -U0` with `@@@commit <hash>` markers:
     ({file, or `file@commit` after a marker: [(line, text)]}, added lines past `limit` — counted, not kept; with `stop` —
-    reading stops at the first one, the count is only a flag); renames, binaries and skipped paths — not taken."""
+    reading stops at the first one, the count is only a flag); renames, binaries and skipped paths (`skipped`,
+    `artifacts`) — not taken."""
     out, commit, cur, n, total, left = {}, "", None, 0, 0, 0
     for raw in stream:
         line = raw.rstrip("\n")
@@ -237,7 +253,7 @@ def parse_added(stream, limit: int, stop: bool = False) -> tuple[dict[str, list[
         elif line.startswith("+++ "):
             path = line[4:]
             cur = path[2:] if path.startswith("b/") else None
-            if cur and skipped(cur):
+            if cur and skipped(cur, artifacts):
                 cur = None
         elif line.startswith("@@"):
             m = re.search(r"\+(\d+)", line)
@@ -253,15 +269,18 @@ def parse_added(stream, limit: int, stop: bool = False) -> tuple[dict[str, list[
     return out, left
 
 
-def diff_lines(project: Path, args: list[str], files=None) -> dict[str, list[tuple[int, str]]]:
-    """{file: [(line, text)]} of the lines `git diff -U0 <args>` adds (renames and binaries — skipped)."""
-    diff = git(project, "diff", "-U0", "--no-color", "--no-ext-diff", *args, "--", *(files or []))
-    return parse_added(diff.splitlines(), MAX_LINES)[0]
+def diff_lines(project: Path, args: list[str], files=None, artifacts: bool = True,
+               strict: bool = False) -> dict[str, list[tuple[int, str]]]:
+    """{file: [(line, text)]} of the lines `git diff -U0 <args>` adds (renames and binaries — skipped); `strict` — see
+    `git`."""
+    diff = git(project, "diff", "-U0", "--no-color", "--no-ext-diff", *args, "--", *(files or []), strict=strict)
+    return parse_added(diff.splitlines(), MAX_LINES, artifacts=artifacts)[0]
 
 
-def untracked(project: Path, files=None) -> dict[str, list[tuple[int, str]]]:
+def untracked(project: Path, files=None, artifacts: bool = True) -> dict[str, list[tuple[int, str]]]:
     names = git(project, "ls-files", "--others", "--exclude-standard", "--", *(files or [])).splitlines()
-    return {rel: list(enumerate(t.splitlines(), 1)) for rel, t in read_files(project, [n for n in names if n]).items()}
+    return {rel: list(enumerate(t.splitlines(), 1))
+            for rel, t in read_files(project, [n for n in names if n], artifacts).items()}
 
 
 HISTORY_MAX = 400000  # added lines of the whole history scanned, newest first; past it — the log is not read further
@@ -306,10 +325,25 @@ def history_lines(project: Path, rev: str = "") -> tuple[dict[str, list[tuple[in
     return out, left, "" if code == 0 else f"git log exit {code}"
 
 
-def git(project: Path, *args) -> str:
+GIT_SECONDS = 10  # one git call of the stop before a commit (`strict`); the hook answers before the runtime's limit
+
+
+DEADLINE = None  # monotonic time the stop's git calls end by (set by the core `guard.decide_items`); None — no total
+
+
+def git(project: Path, *args, strict: bool = False) -> str:
+    """Output of a git call; a git error — "". Not run or over the time limit: "" (20 s), with `strict` (the stop before
+    a commit) — the exception, past GIT_SECONDS or past DEADLINE (the hook's total, then at once)."""
+    timeout = GIT_SECONDS if strict else 20
+    if strict and DEADLINE is not None:
+        timeout = min(timeout, DEADLINE - time.monotonic())
+        if timeout <= 0:
+            raise subprocess.TimeoutExpired(["git", *args], 0)
     try:
-        r = subprocess.run(["git", *args], cwd=project, capture_output=True, text=True, timeout=20)
+        r = subprocess.run(["git", *args], cwd=project, capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
+        if strict:
+            raise
         return ""
     return r.stdout if r.returncode == 0 else ""
 
@@ -324,27 +358,63 @@ def report(found) -> tuple[list[str], bool]:
     return lines, secret
 
 
-COMMIT = re.compile(r"(?:^|[;&|(]\s*)(?:cd\s+(\S+)\s*&&\s*)?git(?:\s+-C\s+(\S+))?\s+commit\b([^;&|]*)")
+COMMIT = re.compile(r"(?:^|[;&|(]\s*)(?:cd\s+(\S+)\s*&&\s*)?git(?:\s+-C\s+(\S+))?\s+commit\b(?!-)([^;&|]*)")
 MESSAGE = re.compile(r"""(?:\s-[a-zA-Z]*m|\s--message)(?:\s+|=)(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))""")
 FILE_MSG = re.compile(r"""\s(?:-F|--file)(?:\s+|=)("[^"]+"|'[^']+'|\S+)""")
 
 
-def commit_check(project: Path, command: str) -> tuple[str, str] | None:
+UNTRACKED_MAX = 500  # untracked files the stop before a commit reads; more — a failure (the hook asks «NOT CHECKED»)
+UNTRACKED_BYTES = 20_000_000
+
+
+def line_staged(root: Path, command: str) -> dict[str, list[tuple[int, str]]]:
+    """What the line's `git add` stages beyond the index (`tools/guard/gitadd.py`; `root` — the folder the line runs in,
+    git takes the paths from it): its paths — the lines added against
+    HEAD and untracked files under them (`-f` — ignored ones too); a line it does not parse — every change of the working
+    tree and every untracked file of the repository (listed from its root, not from `root`); no `git add` — nothing. More than UNTRACKED_MAX files or UNTRACKED_BYTES — RuntimeError."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gitadd import added  # noqa: PLC0415 — the one parser of a line's `git add`
+    ga = added([command])
+    if ga is not None and not ga.paths:
+        return {}
+    paths = None if ga is None else list(ga.paths)
+    out = diff_lines(root, ["HEAD"], paths, strict=True)  # no paths — git diff covers the whole tree from any folder
+    # a line not parsed (`git add -A`, `cd .. && git add -A`) may stage the whole tree: untracked files from its root
+    top = root if ga is not None else Path(git(root, "rev-parse", "--show-toplevel", strict=True).strip() or root)
+    listed = git(top, "ls-files", "--others", *([] if ga is not None and ga.force else ["--exclude-standard"]), "-z",
+                 "--", *(paths or []), strict=True)
+    names = [n for n in listed.split("\0") if n and not skipped(n)]
+    size = sum((top / n).stat().st_size for n in names if (top / n).is_file())
+    if len(names) > UNTRACKED_MAX or size > UNTRACKED_BYTES:
+        raise RuntimeError(f"{len(names)} untracked files, {size} bytes: over the limit "
+                           f"({UNTRACKED_MAX} files, {UNTRACKED_BYTES} bytes)")
+    for rel, text in read_files(top, names).items():
+        out.setdefault(rel, list(enumerate(text.splitlines(), 1)))
+    return out
+
+
+def commit_check(project: Path, command: str, cwd=None) -> tuple[str, str] | None:
     """For a stop before a commit: (decision, reason) — a secret in the lines the commit adds or in its message — deny;
     personal data only — ask; clean or not a commit — None. Understands `-a`/`--all`, a pathspec, `-C <dir>`,
-    `cd <dir> &&`, `-m`/`-am`/`--message`, `-F <file>`."""
+    `cd <dir> &&`, `-m`/`-am`/`--message`, `-F <file>`, a `git add` in the same line (`line_staged`). `cwd` — the folder
+    the line runs in (the runtime hook's `cwd`): `-C`, `cd`, `-F` and the `git add` paths are resolved from it; None —
+    from the project root. A git call over GIT_SECONDS or too many untracked files — an exception (the caller asks «NOT
+    CHECKED»)."""
     m = COMMIT.search(command or "")
     if not m:
         return None
     where = Path(m.group(2) or m.group(1) or ".").expanduser()
-    root = (project / where).resolve() if not where.is_absolute() else where
+    base = Path(cwd) if cwd else project
+    root = (base / where).resolve() if not where.is_absolute() else where
     if not root.is_dir() or (not (root / ".git").exists() and not git(root, "rev-parse", "--git-dir")):
         return None
     rest = m.group(3)
-    lines = diff_lines(root, ["--cached"])
+    lines = diff_lines(root, ["--cached"], strict=True)
     if re.search(r"\s-[a-zA-Z]*a[a-zA-Z]*\b|\s--all\b", rest) or re.search(r"\s--\s+\S", rest):
-        for rel, rows in diff_lines(root, []).items():  # -a / a pathspec: the working tree changes are committed too
+        for rel, rows in diff_lines(root, [], strict=True).items():  # -a / a pathspec: the working tree changes too
             lines.setdefault(rel, rows)
+    for rel, rows in line_staged(root, command).items():
+        lines.setdefault(rel, rows)
     msg = " ".join(next(g for g in x.groups() if g is not None) for x in MESSAGE.finditer(rest))
     fm = FILE_MSG.search(rest)
     if fm:
@@ -362,11 +432,11 @@ def commit_check(project: Path, command: str) -> tuple[str, str] | None:
             + " (tools/guard/leaks.py)")
 
 
-def read_files(project: Path, files: list[str]) -> dict[str, str]:
+def read_files(project: Path, files: list[str], artifacts: bool = True) -> dict[str, str]:
     out = {}
     for rel in files:
         p = project / rel
-        if skipped(rel) or not p.is_file() or p.stat().st_size > 2_000_000:
+        if skipped(rel, artifacts) or not p.is_file() or p.stat().st_size > 2_000_000:
             continue
         try:
             out[rel] = p.read_text(encoding="utf-8")
@@ -399,11 +469,13 @@ def main() -> int:
     if a.staged:
         lines = diff_lines(project, ["--cached"])
     elif a.base:  # the lines added since the base (tracked) and whole new files — not old values of a touched file
-        lines = diff_lines(project, [a.base], a.files)
-        for rel, rows in untracked(project, a.files).items():
+        arts = artifacts_committed(project)
+        lines = diff_lines(project, [a.base], a.files, arts)
+        for rel, rows in untracked(project, a.files, arts).items():
             lines.setdefault(rel, rows)
     else:
-        lines = {rel: list(enumerate(t.splitlines(), 1)) for rel, t in read_files(project, a.files).items()}
+        lines = {rel: list(enumerate(t.splitlines(), 1))
+                 for rel, t in read_files(project, a.files, artifacts_committed(project)).items()}
     if a.message:
         lines["<message>"] = list(enumerate(a.message.splitlines(), 1))
     found, secret = report(scan_lines(lines))

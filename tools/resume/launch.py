@@ -12,6 +12,25 @@ from pathlib import Path
 NICE = 10  # stage sessions: below the coordinator and the user's own work
 
 
+def _git_path(cwd: Path, *args: str) -> Path | None:
+    r = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--path-format=absolute", *args],
+                       capture_output=True, text=True)
+    out = r.stdout.strip()
+    return Path(out).resolve() if r.returncode == 0 and out else None
+
+
+def same_repo_copy(root: Path) -> bool:
+    """`root` is another worktree of the repository the command runs in."""
+    here = Path.cwd().resolve()
+    top = _git_path(here, "--show-toplevel")
+    common = _git_path(here, "--git-common-dir")
+    other = _git_path(root, "--git-common-dir")
+    other_top = _git_path(root, "--show-toplevel")
+    if not (top and common and other and other_top):
+        return False
+    return common == other and other_top != top
+
+
 def launch(wrapper_path: Path, resume_args: str, config_var: str) -> int:
     ap = argparse.ArgumentParser(description="Open a JDI stage in its own terminal window.")
     ap.add_argument("folder")
@@ -22,6 +41,9 @@ def launch(wrapper_path: Path, resume_args: str, config_var: str) -> int:
     root = Path(a.folder).resolve()
     if not root.is_dir():
         print(f"no folder {root}")
+        return 2
+    if same_repo_copy(root) and os.environ.get("JDI_PARALLEL_LAUNCH") != "1":
+        print(f"launch refused: {root} is a copy of this repository — run it through parallel.py launch <program> <stage>")
         return 2
     # restarts itself (run.py); under nice: the stage session and everything it runs (tests, builds) yield the cores to
     # the user's own work and the coordinator

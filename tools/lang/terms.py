@@ -114,7 +114,7 @@ for _k in ("feature", "fix", "refactor", "migrate"):
     term(f"plan.kind.{_k}", _k, where=_PHEAD + ": task kind value")
 term("plan.phase-row", "QA", "independent review", "review", "независимое ревью", "ревью",
      where="plan.md task text of a chain phase, not a development task (approaches/process/planning.md «Waves»; tools/plan/plan.py)")
-# rules-log.md status column (core/rules-evolution.md «Review at the end of the task», skills/jdi, skills/jdi-rule)
+# rules-log.md status column (core/rules-evolution.md «Review at the end of the task», skills/jdi)
 _LOG = "rules-log.md row status (core/rules-evolution.md: (F) framework / (P) project / (L) leave), followed by a date"
 term("rlog.framework_proposed", "F proposed", "Ф предложено", where=_LOG + ": proposed to the framework, maintainer not installed")
 term("rlog.framework", "F", "Ф", where=_LOG + ": fixed in the framework")
@@ -323,11 +323,11 @@ term("tables.order", "**Order", "**Порядок", where="maintain/backlog.md p
 # translators: keep the English phrase exactly (number and wording), otherwise the registry reports the source as rewritten
 _LIM = "phrase matched by maintain/tools/check/limits.json; "
 term("limits.session", "more than ~250K tokens", "больше ~250 тыс. токенов",
-     where=_LIM + "approaches/process/role-chain.md (session restart), maintain/skills/jdi-rule/SKILL.md")
+     where=_LIM + "approaches/process/role-chain.md (session restart)")
 term("limits.finish", "agent context under ~300K tokens", "контексте агента меньше ~300 тыс. токенов",
      where=_LIM + "approaches/process/planning.md (finishing a stopped agent)")
 term("limits.rounds", "up to 3 rounds", "до 3 кругов", "не больше 3 кругов",
-     where=_LIM + "README.md, approaches/process/planning.md, role-chain.md, maintain/skills/jdi-rule/SKILL.md; also «no more than 3 rounds»")
+     where=_LIM + "README.md, approaches/process/planning.md, role-chain.md; also «no more than 3 rounds»")
 term("limits.rounds_limit", "**Limit — 3 rounds**", "**Предел — 3 круга**", where=_LIM + "core/principles.md (source)")
 term("limits.devs", "up to 3 developers in parallel", "до 3 разработчиков параллельно", "до 3 параллельных разработчиков",
      where=_LIM + "README.md, skills/jdi/SKILL.md description; also «up to 3 parallel developers»")
@@ -346,7 +346,7 @@ term("limits.class", "Class/file longer than ~500 lines", "Класс/файл �
 term("limits.metrics", "degradation more than +30%", "ухудшение больше +30%", where=_LIM + "README.md (metrics summary)")
 term("limits.gocache", "cleans it above 25 GB", "очищает его сверх 25 ГБ", where=_LIM + "maintain/tools/ab/prompts.md (Go cache)")
 term("limits.growth", "grew by more than 5 % and more than 1 000 tokens", "выросла больше чем на 5 % и больше чем на 1 000 токенов",
-     where=_LIM + "maintain/skills/jdi-rule/SKILL.md (role load growth, roles.py)")
+     where=_LIM + "maintain/workshop/checks.md (role load growth, roles.py)")
 term("limits.map_index", "index — up to 60 lines", "индекс — до 60 строк",
      where=_LIM + "tools/map/README.md, tools/map/map.py docstring, approaches/process/code-navigation.md («# index, up to 60 lines»)")
 term("limits.map_section", "section — up to 150", "раздел — до 150",
@@ -371,7 +371,7 @@ term("refs.item", "item", "п.",
            "(refs.py, lint-rules.py)")
 term("refs.items", "items", "пп.", where="any md: «`file.md` items 3, 4» (refs.py)")
 term("refs.step", "Step", "Шаг",
-     where="skills/*/SKILL.md (and maintain/skills) step headings «## Step N — Title»; references «`file.md`, Step N» "
+     where="skills/*/SKILL.md step headings «## Step N — Title»; references «`file.md`, Step N» "
            "(refs.py, mirror.py; first letter case-insensitive in references)")
 term("refs.steps", "Steps", "Шаги",
      where="references «`file.md`, Steps 1–3»; agents/jdi-*.md run line «SKILL.md`, Steps 1–4», «`cases` — Steps 0–2» (refs.py, mirror.py)")

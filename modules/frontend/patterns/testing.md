@@ -32,4 +32,4 @@ Proportions — slot `patterns` (`code-testing`), `#pyramid`: on the web most te
 
 ## <a id="no-tests"></a>A project without tests
 
-"Done" — linter, type check, build and a browser pass of the changed scenario (`done.md`); in the result — what was checked and what was not (`ui-not-verified`).
+"Done" — linter, type check, build and a browser pass of the changed scenario (`done.md`); in the result — what was checked and what was not (`ui-not-verified`). No UI autotests — the offer to set them up: `approaches/process/testing.md#ui-suite-missing`.

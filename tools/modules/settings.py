@@ -1,5 +1,5 @@
 """Project settings `.jdi/settings.json` — the one reader and writer (`tools/data/registry.json`): the language,
-autonomy, packs, the A/B modes, selfcheck limits, the warning lines; and the personal `.jdi/settings.local.json` (not in
+autonomy, packs, the A/B modes, selfcheck limits, the warning lines, fields with fixed values (`CHOICES`); and the personal `.jdi/settings.local.json` (not in
 git: `stats_dir` — `tools/metrics/stats.py`, written by `tools/install/wizard.py`; `system` — the audit workspace and
 component of the project, `tools/systems/context.py`). A broken or missing file — empty settings."""
 from __future__ import annotations
@@ -9,6 +9,8 @@ from pathlib import Path
 
 FILE = "settings.json"
 LOCAL_FILE = "settings.local.json"
+# fields with a fixed set of values (a stop's `setting` condition, core/modules.md «Stops file»); the first — the default
+CHOICES: dict[str, tuple[str, ...]] = {"task_artifacts": ("local", "committed")}
 
 
 def path(project) -> Path:
@@ -59,6 +61,14 @@ def get(project, key: str, default=None):
     """A top-level field; missing — `default`."""
     v = read(project).get(key)
     return default if v is None else v
+
+
+def choice(project, key: str) -> str:
+    """A field from `CHOICES`: its value when it is one of the listed, else the first (missing, another value, a broken
+    or missing file); a key not in `CHOICES` — KeyError."""
+    values = CHOICES[key]
+    v = read(project).get(key)
+    return v if isinstance(v, str) and v in values else values[0]
 
 
 def section(project, key: str) -> dict:

@@ -118,13 +118,11 @@ def sections(lines: list[str], name: str) -> list[tuple[int, str]]:
 def catalog_tags() -> set[str]:
     """Tags of the catalogs an assessment uses (results.md, `ux-review.md`): the design module's and `ui.look`'s."""
     files = [Path(__file__).resolve().parent / "review-tags.md"]
-    for m in sorted(DF.glob("modules/*/module.json")):  # the module of slot `ui.look` — its `review.tags`
-        try:
-            slots = json.loads(m.read_text(encoding="utf-8")).get("slots", {})
-        except (OSError, ValueError):
-            continue
-        if "ui.look" in slots and isinstance(slots.get("review.tags"), str):
-            files.append(m.parent / slots["review.tags"])
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    import manifest as mf  # noqa: PLC0415 — the one manifest reader
+    for _, m, _v in mf.fillers(mf.manifests(tolerant=True, root=DF), "ui.look"):  # its `review.tags`
+        if isinstance(m["slots"].get("review.tags"), str):
+            files.append(m["_dir"] / m["slots"]["review.tags"])
     tags: set[str] = set()
     for f in files:
         if f.is_file():

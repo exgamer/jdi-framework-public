@@ -7,8 +7,8 @@
 | market.md:7 | offices 54 m c.u. | S2 | matches | — |
 | market.md:9 | schools 9 m c.u. | S1 | matches | — |
 | market.md:14 | growth 75 → 90 | S2 | matches | — |
-| competitors.md:7 | "Lunch-A" 36 m c.u. | S3 | matches; S2 gives "about 35", discrepancy recorded | — |
-| unit-economics.md:7 | ARPU 30 c.u. per month | S4 | matches | — |
-| unit-economics.md:11 | CAC 40 c.u. | S2 | not verified: page did not open | — |
+| competitors.md:7 | "Lunch-A" 36 m c.u. for 2026 | S2 | matches | — |
+| unit-economics.md:7 | ARPU 225 c.u. per month | S4 | matches | — |
+| unit-economics.md:11 | CAC 300 c.u. | S2 | matches | — |
 
-Verdict: VERIFIED (no [ERROR]); matches — 5, not verified — 1.
+Verdict: VERIFIED (no [ERROR]); matches — 6.

@@ -3,7 +3,7 @@
 
   plan.py check <plan.md> [--project P]   code 0 — ok, 1 — findings, 2 — no task table
   plan.py check <plan.md> --draft         the architect after writing: no «Now» line required (now=False)
-  plan.py groups <plan.md>                small rows of one package and wave — one agent each group (planning.md, «Team»)
+  plan.py groups <plan.md>                small rows of one surface and wave — one agent each group (planning.md, «Team»)
   library: problems(path, project, now) — the findings (result.py, architect acceptance: now=False); delta_lines(task dir)
            — the one `delta.md` parser (type `contract` / `sync`), delta_open, delta_sections — lines not closed, section names
            missing from design.md, delta_early — a delta run inside a stage without a `contract` line (planning.md#delta)
@@ -621,14 +621,27 @@ def width_problems(text: str) -> list[str]:
 
 
 GROUP_SMALL = 4  # a row of up to this many non-test files is small
-GROUP_FILES = 6  # a group's non-test files together — within a task's guideline (planning.md, «Task size»)
+GROUP_FILES = 10  # a group's non-test files together — within a task's guideline (planning.md, «Task size»)
 
 
-def groups(text: str) -> list[list[str]]:
-    """Small rows (≤ GROUP_SMALL non-test files) of one wave whose files lie in one package (folder), not done — one agent
-    goes through them in order (planning.md, «Team»: a fresh agent per row costs its start again — about half an editing
-    agent's spend is before its first edit). Together within GROUP_FILES; a row depending on another of the same wave
-    joins its group only after it (the order is the dependency order). Groups of two rows or more; the rest — a row each."""
+def surface(files: list[str]) -> str:
+    """The surface of a row's files: all `.md` — «rules text»; one file name for all (`module.json`) — «mechanical <name>»;
+    else their common folder of two levels (`tools/guard`); none — ""."""
+    if files and all(f.endswith(".md") for f in files):
+        return "rules text"
+    names = {Path(f).name for f in files}
+    if len(files) > 1 and len(names) == 1:
+        return f"mechanical {names.pop()}"
+    dirs = {"/".join(Path(f).parent.parts[:2]) for f in files}
+    return dirs.pop() if len(dirs) == 1 and "" not in dirs else ""
+
+
+def groups(text: str, with_surface: bool = False) -> list:
+    """Small rows (≤ GROUP_SMALL non-test files) of one wave and one surface (`surface`: rules text, one mechanical edit,
+    one tools folder), not done — one row, or one agent going through them in order (planning.md, «Task size», «Team»: a
+    fresh agent per row costs its start again — about half an editing agent's spend is before its first edit). Together
+    within GROUP_FILES; a row depending on another of the same wave joins its group only after it (the order is the
+    dependency order). Groups of two rows or more; the rest — a row each. `with_surface` — [(ids, surface)]."""
     rows, cols, all_waves = [], None, {}
     for line in text.splitlines():
         if not line.lstrip().startswith("|"):
@@ -650,9 +663,9 @@ def groups(text: str) -> list[list[str]]:
         done = any(starts(get("plan.col.status"), k) for k in ("plan.status.done", "plan.status.deferred"))
         wave = re.search(r"\d+", get("plan.col.wave"))
         all_waves.setdefault(wave.group() if wave else "", set()).add(tid)
-        dirs = {str(Path(f).parent) for f in code}
-        if code and len(code) <= GROUP_SMALL and len(dirs) == 1 and not done and not any(GLOB.search(f) for f in code):
-            rows.append({"id": tid, "n": len(code), "wave": wave.group() if wave else "", "pkg": dirs.pop(),
+        surf = surface(code)
+        if code and len(code) <= GROUP_SMALL and surf and not done and not any(GLOB.search(f) for f in code):
+            rows.append({"id": tid, "n": len(code), "wave": wave.group() if wave else "", "pkg": surf,
                          "deps": deps(get("plan.col.deps"))})
     out, used = [], set()
     waves = all_waves  # every row of a wave, small or not: a dependency on any of them is a wait
@@ -668,7 +681,7 @@ def groups(text: str) -> list[list[str]]:
             g.append(o["id"])
             n += o["n"]
         if len(g) > 1:
-            out.append(g)
+            out.append((g, r["pkg"]) if with_surface else g)
             used |= set(g)
     return out
 
@@ -1009,8 +1022,9 @@ def check(path: Path, project: Path | None = None, now: bool = True) -> int:
     notes = [n for n in ((paths_note(path, root, tasks), contract_note(path, root, tasks)) if root else ()) if n]
     notes += owner_notes(path, root, tasks) if root else []
     notes += heavy_notes(path, root, parse(text, full=True)) if root else []
-    notes += [f"small rows of one package and wave — one agent: {', '.join(g)} (`plan.py groups`; planning.md, «Team»)"
-              for g in groups(text)] + followups_note(parse(text, full=True))
+    notes += [f"one row: {', '.join(g)} (surface {s}) — small rows of one surface and wave: one row while within «Task size», "
+              "or one agent (`plan.py groups`; planning.md, «Team»)"
+              for g, s in groups(text, with_surface=True)] + followups_note(parse(text, full=True))
     lines = [f"{path}: {p}" for p in found] + [f"{path}: note: {n}" for n in notes]
     for line in lines[:SHOW_MAX]:
         print(line)
@@ -1027,7 +1041,7 @@ def main():
     c.add_argument("plan", help="docs/tasks/<key>/plan.md")
     c.add_argument("--project", help="project root: with .jdi/models.json — task size by the model card of the code role")
     c.add_argument("--draft", action="store_true", help="the architect after writing: no «Now» line required")
-    g = sub.add_parser("groups", help="small rows of one package and wave to give one agent: a line per group")
+    g = sub.add_parser("groups", help="small rows of one surface and wave to give one agent: a line per group")
     g.add_argument("plan", help="docs/tasks/<key>/plan.md")
     a = p.parse_args()
     if a.cmd == "groups":

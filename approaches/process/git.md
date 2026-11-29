@@ -40,7 +40,7 @@ The project is a package others depend on: an SDK or stack core (signs — slot 
 - Type (when the format has types: `feat`, `fix`…) — by the main goal of the change, not the largest edit: accompanying refactoring, tests, configs, docs do not change it; an existing behavior changed — `fix` if it was a defect (not as intended), `feat` if the requirement changed. The same for an MR title (below).
 - Description — what was done, no "comprehensive"/"as part of" — `core/style.md`, "Any text for people".
 - One logical task — one commit (squash before merge if needed).
-- Committed — code, tests, project docs (the project backlog `docs/backlog.md` too), `git add` by file list; task artifacts `docs/tasks/<key>/` stay local (stop `git-add-wide`, `core/guard.json`).
+- Committed — code, tests, project docs (the project backlog `docs/backlog.md` too), `git add` by file list. Task artifacts `docs/tasks/<key>/` — by `.jdi/settings.json` `task_artifacts`, chosen by the user: `local` (default) — not committed (stop `git-add-task-artifacts`, `core/guard.json`); `committed` — in the task's commit, by file list.
 - No AI trailers or signatures in a commit or MR description (`core/principles.md`, "Git"; stops `git-attribution`, `mr-attribution`).
 
 ## MR

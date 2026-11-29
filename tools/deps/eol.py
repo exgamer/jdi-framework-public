@@ -238,7 +238,8 @@ def check(root: Path, today: dt.date) -> tuple[list[dict], list[str], list[str]]
         found.append(make("outdated-runtime", "[WARNING]", "scanner:eol", f"{what}; newest cycle — "
                           f"{newest(products[v['product']])}", file=v["file"], line=v["line"],
                           key=f"{v['product']} {v['version']}", project=None))
-        lines.append(f"{where} — {what.split(": ", 1)[1]}")
+        reason = what.split(": ", 1)[1]
+        lines.append(f"{where} — {reason}")
     return found, lines, notes
 
 

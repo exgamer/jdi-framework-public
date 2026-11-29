@@ -19,7 +19,7 @@ run it first (`new.py` does). Items:
 - a framework module (`modules/<name>/` of a repository with `maintain/`): `<name>/` in the GUIDE.md module tree; a direction
   or stack — a proof: `modules/<name>/` in `maintain/tools/check/all.py` or `lint-proof/<name>.py`; a direction — the `/jdi-intro` tour lists
   directions from manifests (`kind: direction`) or names its title. Docs and tour for a new command or tool —
-  `maintain/skills/jdi-rule/SKILL.md`, «New part mode».
+  `maintain/workshop/structure.md#new-part`.
 """
 import json
 import re
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from manifest import ROOT, chain, manifests, role_names  # noqa: E402
+from manifest import ROOT, chain, manifests, read_manifest, role_names  # noqa: E402
 
 TEMPLATES = ROOT / "modules" / "_template"
 README_STUB = "<what is in the module and for whom: slots, roles, checks>"
@@ -57,7 +57,7 @@ def template(kind):
         return None, {}
     files = {p.relative_to(d).as_posix(): p.read_text(encoding="utf-8") for p in sorted(d.rglob("*"))
              if p.is_file() and p.name not in ("module.json", "README.md")}
-    return json.loads((d / "module.json").read_text(encoding="utf-8")), files
+    return read_manifest(d / "module.json", tolerant=False), files
 
 
 def stub_lines(text):
@@ -217,7 +217,7 @@ def framework(m, folder):
 def report(folder):
     """[(item, what to do)] for a module folder; FileNotFoundError — no module.json."""
     folder = Path(folder)
-    m = json.loads((folder / "module.json").read_text(encoding="utf-8"))
+    m = read_manifest(folder / "module.json", tolerant=False)
     allm = manifests()
     return stubs(m, folder) + by_kind(m, folder, allm) + roles(m, folder) + framework(m, folder)
 

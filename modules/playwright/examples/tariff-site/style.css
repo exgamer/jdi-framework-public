@@ -1,0 +1,4 @@
+body { font-family: sans-serif; margin: 2rem; }
+label { display: block; margin-top: .5rem; }
+[role="dialog"] { position: fixed; inset: 30% 30% auto; padding: 1rem; background: #fff; border: 1px solid #888; }
+[hidden] { display: none !important; }

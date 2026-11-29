@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 from jdi_state import locked, state_dir  # noqa: E402
-from manifest import list_rows  # noqa: E402
+from manifest import list_rows, read  # noqa: E402
 
 
 def read_json(path):
@@ -47,11 +47,7 @@ def describe(project):
     modules = stamp.get("modules") or [name for name in names if isinstance(name, str)]
     runtimes = []
     for name in modules:
-        try:
-            manifest = read_json(framework / "modules" / name / "module.json")
-        except FileNotFoundError:
-            continue
-        if manifest.get("kind") == "runtime":
+        if read(framework / "modules" / name).get("kind") == "runtime":
             runtimes.append(name)
     return {
         "mode": mode,

@@ -10,8 +10,8 @@ Key message: the annual plan is cheaper than paying monthly
 Benefit: pay less for the same plan
 Reason to believe: the price list discount, 20 %
 CTA: switch to the annual plan in the account
-Ad marking: RU, paid, «Ad» + advertiser + erid token from the ad operator
-Labels: Ad
+Ad marking: RU, paid, «Ad» + advertiser + erid token from the ad operator; in a Russian text the label is «Реклама»
+Labels: Ad, Advertiser: Example Soft LLC, erid: <ERID>
 Audience: small business owners already on the monthly plan
 
 ## Facts
@@ -23,7 +23,7 @@ Audience: small business owners already on the monthly plan
 
 ## Text — telegram
 
-Ad. Pay for a year and save 20 % compared with monthly billing. The offer runs until November 30; switch to the annual plan in your account: https://example.com/billing?utm_source=telegram&utm_campaign=annual
+Ad. Advertiser: Example Soft LLC, erid: <ERID>. Pay for a year and save 20 % compared with monthly billing. The offer runs until November 30; switch to the annual plan in your account: https://example.com/billing?utm_source=telegram&utm_campaign=annual
 
 ## Sources
 

@@ -136,7 +136,7 @@ const I18N = {
     findModels: "Find models", modelName: "model name", cloudOther: "Cloud model for the other roles",
     localRoles: "Roles on the local model", unchanged: "Unchanged — the current model setup is kept.",
     warnLine: "Red status line: no personal data, passwords or corporate information in the chat (if you have no status line of your own)",
-    kindT: "How to install", kindCopy: "Copy (recommended)", kindLink: "Symlinks to the clone (--link)", kindMaint: "Maintainer: symlinks and rule maintenance /jdi-rule (--maintainer)",
+    kindT: "How to install", kindCopy: "Copy (recommended)", kindLink: "Symlinks to the clone (--link)",
     stats: "Shared task statistics", statsHelp: "A folder shared by your projects to pool task spend and timing (not in git); empty — off.",
     emptyOff: "empty — off", command: "Command", output: "Output", running: "running…", done: "done", exit: "exit",
     removeConfirm: (p) => `Remove JDI from ${p}? The copy, roles, hooks and project map are removed; .jdi settings stay.`,
@@ -176,7 +176,7 @@ const I18N = {
     findModels: "Найти модели", modelName: "имя модели", cloudOther: "Облачная модель для остальных ролей",
     localRoles: "Роли на локальной модели", unchanged: "Без изменений — текущая настройка моделей сохраняется.",
     warnLine: "Красная строка состояния: без личных данных, паролей и корпоративных сведений в чате (если нет своей строки состояния)",
-    kindT: "Как ставить", kindCopy: "Копия (рекомендуется)", kindLink: "Ссылки на клон (--link)", kindMaint: "Мейнтейнер: ссылки и обслуживание правил /jdi-rule (--maintainer)",
+    kindT: "Как ставить", kindCopy: "Копия (рекомендуется)", kindLink: "Ссылки на клон (--link)",
     stats: "Общая статистика задач", statsHelp: "Общая папка ваших проектов: расходы и время задач (не в git); пусто — выключено.",
     emptyOff: "пусто — выключено", command: "Команда", output: "Вывод", running: "выполняется…", done: "готово", exit: "код",
     removeConfirm: (p) => `Удалить JDI из ${p}? Будут удалены копия, роли, хуки и карта проекта; настройки .jdi останутся.`,
@@ -216,7 +216,7 @@ const I18N = {
     findModels: "Модельдерді табу", modelName: "модель атауы", cloudOther: "Қалған рөлдерге арналған бұлттық модель",
     localRoles: "Жергілікті модельдегі рөлдер", unchanged: "Өзгеріссіз — модельдердің ағымдағы баптауы сақталады.",
     warnLine: "Қызыл күй жолы: чатта жеке деректер, құпиясөздер мен корпоративтік мәліметтер жоқ (өз күй жолыңыз болмаса)",
-    kindT: "Қалай орнату", kindCopy: "Көшірме (ұсынылады)", kindLink: "Клонға сілтемелер (--link)", kindMaint: "Мейнтейнер: сілтемелер және ережелерге қызмет /jdi-rule (--maintainer)",
+    kindT: "Қалай орнату", kindCopy: "Көшірме (ұсынылады)", kindLink: "Клонға сілтемелер (--link)",
     stats: "Тапсырмалардың ортақ статистикасы", statsHelp: "Жобаларыңызға ортақ қалта: тапсырмалардың шығыны мен уақыты (git-те емес); бос — өшірулі.",
     emptyOff: "бос — өшірулі", command: "Команда", output: "Шығыс", running: "орындалуда…", done: "дайын", exit: "код",
     removeConfirm: (p) => `${p} ішінен JDI жою керек пе? Көшірме, рөлдер, хуктар және жоба картасы жойылады; .jdi баптаулары қалады.`,
@@ -484,7 +484,7 @@ function render() {
     <div class="row"><input type="text" id="stats" value="${esc(form.stats)}" placeholder="${esc(T("emptyOff"))}"><button id="statsBrowse">${T("browse")}</button></div>
   </div>
     <h3 style="margin-top:14px">${T("kindT")}</h3>
-    <select id="kind">${[["copy", T("kindCopy")], ["link", T("kindLink")], ["maintainer", T("kindMaint")]].map(([k, t]) => `<option value="${k}" ${form.kind === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+    <select id="kind">${[["copy", T("kindCopy")], ["link", T("kindLink")]].map(([k, t]) => `<option value="${k}" ${form.kind === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
     <label class="opt" style="margin-top:8px"><input type="checkbox" id="warnLine" ${form.warnLine ? "checked" : ""}><span>${T("warnLine")}</span></label>
   <div class="card"><h3>${T("command")}</h3><code class="cmd" id="cmd">…</code>
     <div class="actions"><button class="primary" data-act="install">${desc.installed ? T("apply") : T("install")}</button></div></div>
@@ -519,7 +519,7 @@ function collect() {
 function settings() {
   const s = {lang: form.lang || null, runtimes: form.runtimes, dirs: form.dirs, stacks: form.stacks, extras: form.extras,
              org: form.org || "none", stats: form.stats, packs: form.packs, drop_packs: form.dropPacks || [],
-             link: form.kind === "link", maintainer: form.kind === "maintainer", warn_line: form.warnLine ? "on" : "off"};
+             link: form.kind === "link", warn_line: form.warnLine ? "on" : "off"};
   if (modelsTouched) {
     const m = form.models;
     if (m.mode === "cloud") s.cloud_only = true;

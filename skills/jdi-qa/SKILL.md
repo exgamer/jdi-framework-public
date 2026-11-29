@@ -42,7 +42,7 @@ Unit coverage is checked by the reviewer, not you (`testing.md#unit-cases`). You
 
 - layout — slot `structure.tests`; how to write tests on the SDK — slot `test.guide` (none — `testing.md` and the layout);
 - a brief with security findings to confirm (`/jdi-security audit`) — only the reproducing tests, by `{DF}/approaches/process/security-audit.md#confirm-by-test`; the status of each finding — in the result;
-- UI — slot `test.ui` (none — no UI tests, say so in the result); slot `ui.look` filled and the task has a screen — a scenario per state and role of `qa.md`, screenshots viewed (`ui.look`, «When»).
+- UI — slot `test.ui` (no slot — no UI tests, say so in the result); the project has no suite yet — `{DF}/approaches/process/testing.md#ui-suite-missing`; slot `ui.look` filled and the task has a screen — a scenario per state and role of `qa.md`, screenshots viewed (`ui.look`, «When»).
 - Live infrastructure — only already running shared containers (`docker ps`), test data is deleted after the run; exception for repository integration tests without a running DB — `{DF}/approaches/process/testing.md`, "Rules" (infrastructure for the run).
 - Run — your tests and what they touch: `python3 {DF}/tools/selfcheck/selfcheck.py <project root> --task <key> --base <base> --files <your files> --format` (`{DF}/approaches/process/self-check.md`, "Running checks"); the full run before readiness is the orchestrator's; role run directly, without `/jdi` — `--full` at the end, when developers are not working; integration tests outside `verify.commands` — same script with `--integration` (`testing.md`, "Rules", `#integration-by-developer`); output — limited (`subagent.md`).
 

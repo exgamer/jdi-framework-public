@@ -1,7 +1,7 @@
 {
   "name": "design-web",
   "version": "0.1.0",
-  "contract": "0.28",
+  "contract": "0.30",
   "kind": "design",
   "title": "UI/UX design: web",
   "description": "Web surface of the UI design step (on design): layout (mobile first, breakpoints from tokens, column grid, container queries, reflow at 320 CSS px), target sizes, type units, forced colors, checks in the browser",

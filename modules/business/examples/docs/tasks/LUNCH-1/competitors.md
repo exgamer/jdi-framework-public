@@ -4,7 +4,7 @@
 
 | competitor | format | check, c.u. | points, count | channel | revenue, m c.u. | source | date |
 |---|---|---|---|---|---|---|---|
-| "Lunch-A" | own kitchen, delivery to offices | 12 | 3 | own app | 36 | S3 | 2025-12 |
+| "Lunch-A" | own kitchen, delivery to offices | 12 | 3 | own app | 36 | S2 | 2026-03 |
 | "Meal-B" | aggregator partner | 9 | 5 | aggregator | 27 | S2 | 2026-03 |
 
 | competitor | revenue, m c.u. | share, % | source | date |
@@ -14,4 +14,6 @@
 | others | 27 | 30.0 | calc | — |
 | total | 90 | 100.0 | calc | — |
 
-Shares — of the market total in `market.md` (90 m c.u.); "others" — the total minus the listed. "Lunch-A" revenue is from its own report (S3, interested source); S2 gives "about 35" for it.
+Shares — revenue for 2026 of the market total for 2026 in `market.md` (90 m c.u.); "others" — the total minus the listed. Competitor revenue — S2 for 2026.
+
+The own report of "Lunch-A" (S3, interested source) gives 36 m c.u. for 2025 — another year, not used in the shares.

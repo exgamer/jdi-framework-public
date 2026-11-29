@@ -291,7 +291,7 @@
  {
   "id": "artifact-ref",
   "tag": "task-artifact-ref-in-code",
-  "message": "reference to a task artifact in a comment, a test name or a constant — `docs/tasks/` is not in the repository",
+  "message": "reference to a task artifact in a comment, a test name or a constant — a task artifact is not a lasting reference (core/style.md, «Comments»)",
   "include": [
    "*.js",
    "*.jsx",

@@ -1,5 +1,5 @@
 {
-  "about": "Core stops before action (core/contract.md, «Stops before action»): the rule as text — core/principles.md, «Git», «Write like the project» (new dependencies), «Database actions» and «Secrets stay out of context»; `agent` — only for a subagent with this name. Case-insensitive; (?-i:…) — case-sensitive. `command` is checked against each simple command separately, `^` is its start (the hook strips wrappers, the program path and sh -c). `file_heredoc_text` — the heredoc body of `cat > file <<EOF` (text written to a file) is not checked by this stop's `command`.",
+  "about": "Core stops before action (core/contract.md, «Stops before action»): the rule as text — core/principles.md, «Git», «Write like the project» (new dependencies), «Database actions» and «Secrets stay out of context»; `agent` — matched against the subagent name (an empty string in the main session); `setting` — only when `.jdi/settings.json` fields have these values. Case-insensitive; (?-i:…) — case-sensitive. `command` is checked against each simple command separately, `^` is its start (the hook strips wrappers, the program path and sh -c). `file_heredoc_text` — the heredoc body of `cat > file <<EOF` (text written to a file) is not checked by this stop's `command`.",
   "rules": [
     {
       "id": "git-attribution",
@@ -32,9 +32,17 @@
     {
       "id": "git-add-wide",
       "tool": "Bash",
-      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s(?:(?:-A|--all|-u|--update)(?=\\s*$)|['\\\"]?\\.['\\\"]?|:/|\\*|['\\\"]?(?:\\./)?docs/tasks(?:/\\S*)?['\\\"]?)(?:\\s|$))",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s(?:(?:-A|--all|-u|--update)(?=\\s*$)|['\\\"]?\\.['\\\"]?|:/|\\*)(?:\\s|$))",
       "decision": "deny",
-      "reason": "`git add` — by the task's file list: not `git add .`/`-A`/`-u`/`*`, and never task artifacts `docs/tasks/` — they stay local (approaches/process/git.md, «Commits»)."
+      "reason": "`git add` — by the task's file list: not `git add .`/`-A`/`-u`/`*` (approaches/process/git.md, «Commits»)."
+    },
+    {
+      "id": "git-add-task-artifacts",
+      "tool": "Bash",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s['\\\"]?(?:\\./)?docs/tasks(?:/\\S*)?['\\\"]?(?:\\s|$))",
+      "setting": {"task_artifacts": "local"},
+      "decision": "deny",
+      "reason": "Task artifacts `docs/tasks/` stay local in this project (`.jdi/settings.json` `task_artifacts`, default `local`; the user chooses the value, the agent does not change it): `git add` without them (approaches/process/git.md, «Commits»)."
     },
     {
       "id": "mr-attribution",
@@ -120,21 +128,6 @@
       "line": "^(?![\\s\\S]*\\b(?:ba|da)?sh\\s+(?:-\\w+\\s+)*(?:-\\w*c\\b|<<|-s\\b))(?![\\s\\S]*(?:\\bemulate\\s+(?:-\\w+\\s+)*k?sh\\b|sh_?word_?split))(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:set\\s+--|for\\s+\\w+\\s+in)\\s+\\$\\{?(\\w+)\\}?(?=\\s*(?:[;&|)\\n]|$)))(?![\\s\\S]*\\b\\1=\\()",
       "decision": "deny",
       "reason": "zsh does not split an unquoted `$var` into words: `set -- $p` or `for x in $list` gets one word, and the commands after it (cd, git) run in the wrong place or not at all. List the arguments separately, use an array (`a=(x y)`, `\"${a[@]}\"`) or `${=var}`, or run the script with `bash -c` (approaches/process/role-chain.md, «A file list in a command»)."
-    },
-    {
-      "id": "secret-files",
-      "tool": "Bash",
-      "command": "^(?!(?:(?:ls|stat|test|chmod|chown)\\b|grep\\s+(?:-\\S+\\s+)*(?-i:-[a-zA-Z]*[cql][a-zA-Z]*)\\s|'?\\['?\\s|(?:\\.|source)\\s|cut\\s(?=[^|;&]*-d\\s*['\\\"]?=)(?=[^|;&]*-f\\s*1(?![\\d,-]))|sed\\s+(?:-\\S+\\s+)*['\\\"]?s([/#|])=\\.\\*\\1|sed\\s+(?:-\\S+\\s+)*(?:-i\\b|--in-place\\b)|sed\\s[^|;&]*\\s'?>>?'?\\s*'?[^\\s']*\\.env[\\w.-]*'?(?:\\s+'?2>(?:&1|/dev/null)'?)*\\s*$|cp\\s+(?:-\\S+\\s+)*(?:\\S+\\s+)+[^\\s']*\\.env[\\w.-]*\\s*$))\\S+[\\s\\S]*?(?:^|[\\s/'\\\"=:<>])(?:(?<!--env-file\\s)(?<!--env-file=)\\.env(?:\\.(?!example\\b|dist\\b|sample\\b)[\\w.-]+)?|[\\w-]+\\.env|[\\w-][\\w.-]*\\.(?:pem|key|p12|pfx)|id_rsa\\w*|id_ed25519\\w*|\\.netrc|\\.pgpass|\\.git-credentials|auth\\.json|credentials[\\w.-]*\\.json)(?=$|[\\s'\\\">;|])",
-      "decision": "ask",
-      "reason": "The command reads or copies a secrets file (.env except .env.example/.dist/.sample, keys, credentials, auth.json): what is read goes to an external model — only on the user's «yes» (core/principles.md, «Secrets stay out of context»). Not asked: loading it into the environment (`. ./.env.test`, `source`, `--env-file`), names only (`cut -d= -f1`, `sed 's/=.*/…/'`), a copy into another secrets file (`cp a/.env.test b/.env.test`, `sed '…' a/.env.test > b/.env.test`, `sed -i`), `chmod`, `grep -c`/`-q`/`-l`, text written by `cat > file <<EOF`.",
-      "file_heredoc_text": true
-    },
-    {
-      "id": "secret-files-print",
-      "tool": "Bash",
-      "line": "^(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:\\.|source)\\s+['\\\"]?[^\\s'\\\";&|]*(?:\\.env|[\\w-]\\.env)(?!\\.(?:example|dist|sample)\\b)[^\\s'\\\";&|]*)(?=[\\s\\S]*?(?:^|[\\s;&|(])(?:(?:echo|printf)\\b[^;&|\\n]*\\$\\{?[A-Za-z_]|printenv\\b|env\\s*(?:$|[;&|)])|(?:declare|export|typeset)\\s+-p\\b|set\\s*(?:$|[;&|)])))",
-      "decision": "ask",
-      "reason": "A secrets file is loaded into the shell and the same command prints variables (echo/printf of a `$VAR`, env, printenv, set, declare -p): the values reach the context — only on the user's «yes»; check a variable without its value: `[ -n \"$X\" ] && echo X set` (core/principles.md, «Secrets stay out of context»)."
     },
     {
       "id": "remote-url-print",
@@ -262,6 +255,13 @@
       "line": "\\bkill\\b[^\\n;&|]*?\\\\?(?:\\$\\(|`)\\s*(?:\\S*/)?(?:pgrep|pidof|lsof|ps|fuser|pkill)\\b(?![^)`\\n]*\\s-P\\s+\\\\?'?\\$\\$)|(?:^|[;&(\\n]\\s*|(?<!-P \\$\\$ )(?<!-P \\$\\$)\\|\\s*)(?:\\S*/)?xargs(?:\\s+(?:-[IdEeLlnPs]\\s*(?:'[^']*'|\\\"[^\\\"]*\\\"|(?!p?kill\\b)\\S+)|--[\\w-]+(?:=\\S+)?|-[a-zA-Z0-9]+))*\\s+(?:\\S*/)?p?kill\\b|\\b(?:pgrep|pidof|lsof|ps)\\b(?![^|\\n]*\\s-P\\s+\\$\\$)[^\\n;&|]*\\|\\s*while\\b[\\s\\S]*?\\bkill\\b|\\bfor\\s+\\w+\\s+in\\s+[\\\"']?(?:\\$\\(|`)\\s*(?:\\S*/)?(?:pgrep|pidof|lsof|ps)\\b(?![^)`\\n]*\\s-P\\s+\\\\?'?\\$\\$)[\\s\\S]*?\\bkill\\b|\\b(\\w+)=[\\\"']?(?:\\$\\(|`)\\s*(?:\\S*/)?(?:pgrep|pidof|lsof|ps)\\b(?![^)`\\n]*\\s-P\\s+\\\\?'?\\$\\$)[\\s\\S]*?\\bkill\\b[^\\n;&|]*\\$\\{?\\1\\b",
       "decision": "deny",
       "reason": "A role stops only its own processes: `pkill`/`killall`/`fuser -k`, `kill` of pids from `pgrep`/`pidof`/`lsof`/`ps` (substitution, variable, loop, `xargs kill`), `kill 0`/`-1`/`-<pgid>` (a group — also your own `setsid` one: not checkable) and `os.kill`/`os.killpg` of a group in a script also hit check runs, servers and tests of other `/jdi-parallel` stages, agents and the user on this machine. Stop your own: `kill <pid>` you started (`$!`, `%1`, a saved pid; your group — `kill <leader pid>`), your children — `pkill -P $$`; a hung `selfcheck.py` part is killed by its own limit (DF_PART_TIMEOUT / `selfcheck.part_timeout`) — wait; a foreign or unclear process — a question to the orchestrator (approaches/process/subagent.md)."
+    },
+    {
+      "id": "parallel-launch-env",
+      "tool": "Bash",
+      "line": "(?:^|[\\s;&|('\"])JDI_PARALLEL_LAUNCH=",
+      "decision": "deny",
+      "reason": "`JDI_PARALLEL_LAUNCH` is set only by `parallel.py launch` for the stage command; setting it in a command bypasses the refusal of `launch.py` for a copy of this repository outside `parallel.py` (machine slot, nice, one queue): start the stage with `python3 tools/parallel/parallel.py launch <program> <stage>`."
     },
     {
       "id": "parallel-files-edit",

@@ -150,13 +150,22 @@ def read_manifest(path, tolerant):
         return {"_read_error": str(exc)}
 
 
-def manifests(*, tolerant=False):
+def read(folder):
+    """Manifest of one module folder; {} when it is missing or broken (a reader that skips such a module)."""
+    try:
+        return read_manifest(Path(folder) / "module.json", tolerant=False)
+    except (OSError, ValueError):
+        return {}
+
+
+def manifests(*, tolerant=False, root=None):
     """{name: manifest} of all modules/*/module.json except templates modules/_*; the manifest gets a `_dir` key.
     Pack modules: copied ones (`installed_packs`) get `_pack`; fetched ones (`pack_sources`) are added with `_pack` and
-    `_pack_dir` — a module the framework also has is taken from the pack."""
+    `_pack_dir` — a module the framework also has is taken from the pack.
+    `root` — another framework tree (a checked root, a git ref): its `modules/` only, no packs."""
     out = {}
-    copied = {m: p for p, v in installed_packs().items() if isinstance(v, dict) for m in v.get("modules", [])}
-    for path in sorted(MODULES.glob("*/module.json")):
+    copied = {} if root else {m: p for p, v in installed_packs().items() if isinstance(v, dict) for m in v.get("modules", [])}
+    for path in sorted((Path(root) / "modules" if root else MODULES).glob("*/module.json")):
         if path.parent.name.startswith("_"):
             continue
         data = read_manifest(path, tolerant)
@@ -165,7 +174,7 @@ def manifests(*, tolerant=False):
         if name in copied:
             data["_pack"] = copied[name]
         out[name] = data
-    for pack, spec in pack_sources().items():
+    for pack, spec in ({} if root else pack_sources()).items():
         folder = Path(spec.get("dir", "")) if isinstance(spec, dict) else Path()
         for path in sorted((folder / "modules").glob("*/module.json")) if spec else []:
             if path.parent.name.startswith("_"):
@@ -174,6 +183,12 @@ def manifests(*, tolerant=False):
             data["_dir"], data["_pack"], data["_pack_dir"] = path.parent.resolve(), pack, folder.resolve()
             out[data.get("name", path.parent.name)] = data
     return out
+
+
+def fillers(all_manifests, slot):
+    """[(name, manifest, value)] of the modules filling `slot`, by name (`core/modules.md`, «Core reference to a module»)."""
+    return [(n, m, (m.get("slots") or {})[slot]) for n, m in sorted(all_manifests.items())
+            if isinstance(m.get("slots"), dict) and slot in m["slots"]]
 
 
 def source_dir(project, source):
@@ -272,6 +287,14 @@ def incompatible(all_manifests, names):
 def list_path(project) -> Path:
     """The project's module list `.jdi/modules.json` (an older install — its old place)."""
     return work_path(project, Path(PROJECT_LIST).name)
+
+
+def write_list(project, rows) -> Path:
+    """Writes the project's module list `.jdi/modules.json` (`{"modules": rows}`; the folder is created); its path."""
+    path = Path(project) / PROJECT_LIST
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"modules": rows}), encoding="utf-8")
+    return path
 
 
 def list_rows(project) -> list:
@@ -442,20 +465,56 @@ def stack_lint_dirs(all_manifests, stack):
     return list(dict.fromkeys(out))
 
 
-def project_slot(project, slot, add=()):
-    """Values of a list slot (commands, markers) over every project module and its chain, general to specific, each once —
-    a «layers» slot of a mixed project (a web client next to a service); a broken chain — that module skipped; `add` —
-    modules beyond the found ones (an audit component's direction by its role: a direction has no detection)."""
+def project_chains(project, add=(), strict=False):
+    """(manifests, module names): every project module and its chain, general to specific, each once — the one walk of a
+    project's slots (`project_slot`, `project_slot_entries`). A broken chain — that module skipped; `strict` — ValueError
+    instead (the stops: a lost module's stops must be named, not dropped); a listed name without a manifest — skipped.
+    `add` — modules beyond the found ones (an audit component's direction by its role: a direction has no detection)."""
     allm = manifests()
     names, _ = project_modules(project, allm)
     names = [*names, *(n for n in add if n in allm and n not in names)]
     out = []
     for n in names:
+        if strict and n not in allm:
+            continue
         try:
             ch = chain(n, allm)
         except ValueError:
+            if strict:
+                raise
             continue
-        for m in ch:
-            v = allm[m].get("slots", {}).get(slot) or []
-            out += [x for x in (v if isinstance(v, list) else [v]) if x not in out]
+        out += [m for m in ch if m not in out]
+    return allm, out
+
+
+def project_slot(project, slot, add=()):
+    """Values of a list slot (commands, markers) over every project module and its chain, general to specific, each once —
+    a «layers» slot of a mixed project (a web client next to a service); walk and `add` — `project_chains`."""
+    allm, names = project_chains(project, add)
+    out = []
+    for m in names:
+        v = allm[m].get("slots", {}).get(slot) or []
+        out += [x for x in (v if isinstance(v, list) else [v]) if x not in out]
     return out
+
+
+def project_slot_entries(project, slot, add=(), strict=False):
+    """[(file, module name, module folder)] of a file slot (one file or a list) over the project modules and their chains,
+    general to specific, each file once; walk, `add`, `strict` — `project_chains`. The folder — where the module's
+    relative paths start (a stop's `check`)."""
+    allm, names = project_chains(project, add, strict)
+    out, seen = [], set()
+    for m in names:
+        v = allm[m].get("slots", {}).get(slot)
+        for x in (v if isinstance(v, list) else [v] if v else []):
+            f = Path(allm[m]["_dir"]) / x
+            if f not in seen:
+                seen.add(f)
+                out.append((f, m, Path(allm[m]["_dir"])))
+    return out
+
+
+def project_slot_files(project, slot, add=(), strict=False):
+    """Files of a file slot over the project modules and their chains (`project_slot_entries`), each once; existence is
+    the caller's: a missing file may be an error (`route`) or a skip (`backlog.*`)."""
+    return [f for f, _, _ in project_slot_entries(project, slot, add, strict)]

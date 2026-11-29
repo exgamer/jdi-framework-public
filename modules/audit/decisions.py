@@ -226,13 +226,13 @@ def extract(files: list[tuple]) -> tuple[list[dict], list[dict]]:
 
 
 def modules() -> dict:
-    out = {}
-    for mj in (DF / "modules").glob("*/module.json"):
-        try:
-            out[mj.parent.name] = json.loads(mj.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-    return out
+    """{folder: manifest} of the framework modules, through the one manifest reader."""
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    import importlib.util  # noqa: PLC0415 — by path: the audit folder has its own `manifest.py`
+    spec = importlib.util.spec_from_file_location("jdi_modules_manifest", DF / "tools" / "modules" / "manifest.py")
+    lib = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lib)
+    return {m["_dir"].name: m for m in lib.manifests(tolerant=True, root=DF).values() if "_read_error" not in m}
 
 
 LANG_DIRECTIONS = ("backend",)  # the directions whose stack modules are languages (go, python, php); a frontend

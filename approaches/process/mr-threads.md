@@ -157,5 +157,5 @@ The "Result" section in the document and in chat, no longer than 15 lines (empty
 - fixed (threads, files), rejected with reasoning (threads), answered (threads), sent to `/jdi`;
 - tests/linter — the result in words, and output on failure;
 - replies published / left as drafts (and why — no push, `--no-post`);
-- lines in `rules-log.md` and an offer to review them (maintenance installed — `/jdi-rule <path>`, not — `core/rules-evolution.md`, "Review at the end of the task");
+- lines in `rules-log.md` and an offer to review them (`core/rules-evolution.md`, "Review at the end of the task");
 - what awaits confirmation: commit, push, "fixed" replies.

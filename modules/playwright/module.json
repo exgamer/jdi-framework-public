@@ -1,13 +1,13 @@
 {
   "name": "playwright",
   "version": "0.1.0",
-  "contract": "0.28",
+  "contract": "0.30",
   "kind": "test",
   "description": "UI autotests with Playwright (Python or TypeScript)",
   "requires": [],
   "detect": [],
   "tools": [
-    {"name": "playwright", "check": "python3 -c \"import playwright, pytest\"", "required": false, "why": "running Python UI autotests (Playwright + pytest); TS tests use the project's own @playwright/test (npx playwright install chromium); the rules analyzer needs only python3", "install": {"macos": "python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium", "linux": "python3 -m pip install pytest playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install --with-deps chromium", "url": "https://playwright.dev/python/docs/intro"}}
+    {"name": "playwright", "check": "python3 -c \"import playwright, pytest, pytest_playwright\"", "required": false, "why": "running Python UI autotests (Playwright + pytest-playwright: the `page` fixture, `--browser`); TS tests use the project's own @playwright/test (npx playwright install chromium); the rules analyzer needs only python3", "install": {"macos": "python3 -m pip install pytest pytest-playwright playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install chromium", "linux": "python3 -m pip install pytest pytest-playwright playwright && PLAYWRIGHT_SKIP_BROWSER_GC=1 python3 -m playwright install --with-deps chromium", "url": "https://playwright.dev/python/docs/intro"}}
   ],
   "suggest": [{"file": "pytest.ini"}, {"file": "playwright.config.*"}],
   "slots": {
@@ -17,7 +17,8 @@
       "playwright": "lint/engine.py"
     },
     "module.selfcheck": [
-      "python3 {DF}/maintain/tools/check/lint-proof/playwright.py"
+      "python3 {DF}/maintain/tools/check/lint-proof/playwright.py",
+      "python3 {DF}/maintain/tools/check/lint-proof/playwright_example.py"
     ]
   },
   "ab": {

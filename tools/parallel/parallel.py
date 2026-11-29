@@ -37,7 +37,8 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      that is not this stage's copy — refused. Without --run — printed only
   prompt <name> <stage> [--restart]
                                    — the stage prompt file `<folder>/.jdi/tmp/parallel-prompt.md` (task, the program's
-                                     decisions file, ranges, branch); prints its path. --restart — `parallel-restart.md`:
+                                     decisions file, ranges, branch; first line `/jdi <task>`, then the blocks
+                                     `User (verbatim, source)` and `Coordinator (constraints)`); prints its path. --restart — `parallel-restart.md`:
                                      the same prompt for a fresh session that continues the task from its artifacts
                                      (restart over the context threshold; a crashed session — `runtime.launch --continue`)
   launch <name> <stage> [--restart | --continue] [--run]
@@ -86,7 +87,9 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      row; a stage once until its status changes — a load wobble repeats nothing); a
                                      build cache of the stacks (slot `machine.cache`, measured hourly) over `cache_gb`
                                      (30) GB — its clean command offered on the user's «yes», never run (`DF_CACHE` —
-                                     tests). Settings — `parallel_watch` of the main copy's `.jdi/settings.json`.
+                                     tests). Settings — `parallel_watch` of the main copy's `.jdi/settings.json`; the
+                                     thresholds `disk_gb`, `load_x`, `cache_gb` — `machine` (`disk_warn_gb`, `load_warn_x`,
+                                     `cache_gb`), the old `parallel_watch` keys still read (`machine.thresholds`).
                                      Events also go to `events.jsonl` (time, kind, text; last 200 — `tools/status/status.py`).
                                      State — `watch.json`: a restarted watch repeats nothing (a stale stage — once until its status,
                                      files or questions change) unless the coordinator session changed (slot
@@ -174,7 +177,6 @@ from __future__ import annotations
 import argparse
 import fcntl
 import fnmatch
-import hashlib
 import json
 import os
 import re
@@ -190,6 +192,9 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "journal"))
 import journal  # noqa: E402
 
+sys.path.insert(0, str(DF / "tools" / "machine"))
+import lock as machine_lock  # noqa: E402 — the machine queue's owner: lock folder, holders, owner lines
+import machine as machine_facts  # noqa: E402 — the machine's facts and thresholds
 sys.path.insert(0, str(DF / "tools" / "usage"))
 
 HEADER = ["Stage", "Task", "Folder", "Kind", "Depends on", "Ranges", "Status"]
@@ -204,16 +209,13 @@ def runtime_dirs(root: Path) -> tuple[str, ...]:
     """Top folders of the copy's runtime roles (slot `runtime.roles` of its modules): installed per copy, never shared."""
     out = set()
     sys.path.insert(0, str(DF / "tools" / "modules"))
-    from manifest import list_rows  # noqa: PLC0415 — the module list's owner
+    from manifest import list_rows, read  # noqa: PLC0415 — the module list's and manifests' owner
     mods = list_rows(root)
     if not mods:
         return ()
     for m in mods:
         src = str(m.get("source", "")).replace("{DF}", str(root / ".jdi" / "framework"))
-        try:
-            man = json.loads((Path(src) / "module.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+        man = read(src)
         for v in (man.get("slots", {}) or {}).get("runtime.roles", []) or []:
             out.add(Path(v).parts[0] + "/")
     return tuple(sorted(out))
@@ -238,36 +240,15 @@ SKIP_DIRS = {".jdi", "vendor", "node_modules", ".git"}
 SHOW = 10
 
 
-def machine() -> tuple[int, float | None, float]:
-    """(cores, available memory GB or None if unknown, 1-minute load average) of this machine."""
-    fake = os.environ.get("DF_MACHINE")
-    if fake:
-        c, m, ld = fake.split(",")
-        return int(c), float(m), float(ld)
-    cores = os.cpu_count() or 4
-    try:
-        load = os.getloadavg()[0]
-    except OSError:
-        load = 0.0
-    mem = None
-    try:
-        info = Path("/proc/meminfo").read_text()
-        mem = int(re.search(r"^MemAvailable:\s+(\d+)", info, re.M).group(1)) / 2**20
-    except (OSError, AttributeError):
-        try:  # macOS: free, inactive, speculative and purgeable pages are available to a new process
-            out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
-            page = int(re.search(r"page size of (\d+)", out).group(1))
-            pages = sum(int(re.search(rf"^Pages {k}:\s+(\d+)", out, re.M).group(1))
-                        for k in ("free", "inactive", "speculative", "purgeable"))
-            mem = pages * page / 2**30
-        except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
-            pass
-    return cores, mem, load
+def cores_load() -> tuple[int, float]:
+    """(cores, 1-minute load average) from `machine.facts`."""
+    f = machine_facts.facts([])
+    return f["cores"], f["load"] or 0.0
 
 
 def machine_room() -> tuple[int, str]:
     """How many more stages this machine takes now (running sessions are already in its load and memory) and why."""
-    cores, mem, load = machine()
+    (cores, load), mem = cores_load(), machine_facts.mem_gb()
     try:
         cpu, gb = float(os.environ.get("DF_STAGE_CPUS") or 2), float(os.environ.get("DF_STAGE_MEM_GB") or 2)
     except ValueError:
@@ -594,10 +575,17 @@ def test_db(project: Path, prog: dict, s: dict, run: bool, create: bool) -> int:
     return 1 if r.returncode else 0
 
 
+PROMPT_USER, PROMPT_COORD = "User (verbatim, source)", "Coordinator (constraints)"  # blocks of the stage prompt, in this order
+
+
 def prompt_text(project: Path, prog: dict, s: dict) -> str:
     _, dec = paths(project, prog["path"].parent.name)
     where = f"branch `{branch(prog, s)}` from `{prog['base']}`" if s["kind"] == "worktree" else "its own repository"
     return (f"/jdi {s['task']}\n\n"
+            f"## {PROMPT_USER}\n\n"
+            f"{s['task']}\n\n"
+            f"Source: the Task cell of stage `{s['stage']}` in `{prog['path']}`.\n\n"
+            f"## {PROMPT_COORD}\n\n"
             f"Task key: {s['stage']}.\n"
             f"Parallel program: {dec}\n"
             f"Numbered resources of this stage: {s['ranges'] or 'none'}.\n"
@@ -702,8 +690,16 @@ def task_state(project: Path, s: dict) -> tuple[str, str, int | None]:
     return "no task folder yet", "", None
 
 
-STEP_PHASE = {"analyst": 1, "architect": 1, "security": 1, "qa-cases": 1, "ux": 1, "ui": 1, "code": 4, "developer": 4,
-              "qa-tests": 5, "factcheck": 5, "critic": 5, "review": 6}  # «Now: step <role>» of a chain without architect
+def step_phase() -> dict:
+    """«Now: step <role>» of a chain without architect → its phase: the role table (`tools/metrics/roles.py`), the design
+    roles of the modules (slot `design.roles`) — the design phase."""
+    sys.path.insert(0, str(DF / "tools" / "metrics"))
+    import roles  # noqa: PLC0415 — the role table (tools/metrics/roles.py)
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    import manifest  # noqa: PLC0415 — the one manifest reader
+    design = {re.sub(r"^jdi-", "", r) for _, _, v in manifest.fillers(manifest.manifests(tolerant=True), "design.roles")
+              for r in (v if isinstance(v, list) else [])}
+    return {**dict.fromkeys(design, roles.DESIGN_PHASE), **roles.PHASE}
 
 
 def progress(project: Path, s: dict) -> tuple[float | None, float, str]:
@@ -724,7 +720,7 @@ def progress(project: Path, s: dict) -> tuple[float | None, float, str]:
         n = re.search(r"\d", label) if isinstance(now, tuple) else None
         step = re.sub(r"^jdi-|:.*$", "", label.split(None, 1)[-1].lower()) if isinstance(now, tuple) and not n else ""
         phase = (1.0 if label == "done" else int(n.group()) / (5 if name == "bug.md" else 8) if n
-                 else STEP_PHASE[step] / 8 if step in STEP_PHASE else None)
+                 else phases[step] / 8 if step in (phases := step_phase()) else None)
         break
     share, rows = 0.0, ""
     try:
@@ -1011,7 +1007,7 @@ def rerun_under_load(project: Path, pre: str, name: str, verdict: str, tail: lis
     """A red merge check on a loaded machine (timeouts of web tests under load): the failed files alone once more; green —
     («green», tail, the files) to report as flaky under load; otherwise the verdict as it was. Only when every new failure
     names an existing file."""
-    cores, _, load = machine()
+    cores, load = cores_load()
     sys.path.insert(0, str(DF / "tools" / "journal"))
     import journal as checks  # noqa: PLC0415 — the check journal's owner
     jr = checks.check_path(project / "docs" / "tasks" / f"parallel-{name}")
@@ -1307,8 +1303,9 @@ def cleanup(project: Path, prog: dict, s: dict, run: bool) -> int:
 BUSY_MIN = 3  # the stage's session or its files changed this recently — the old session is still working
 LAUNCH_GRACE_MIN = 5  # a launch this recent whose session has not shown up yet — its window may still be opening
 HEAVY_SEC = 300  # watch: session and machine checks this often; the program files — every --interval
-WATCH = {"stale_min": 45, "disk_gb": 15, "lock_min": 60, "load_x": 2, "load_min": 10, "cache_gb": 30, "question_min": 30,
-         "checks": []}  # `parallel_watch` of .jdi/settings.json
+WATCH = {"stale_min": 45, "lock_min": 60, "load_min": 10, "question_min": 30, "checks": [],  # `parallel_watch` of .jdi/settings.json
+         "disk_gb": machine_facts.DEFAULTS["disk_warn_gb"], "load_x": machine_facts.DEFAULTS["load_warn_x"],
+         "cache_gb": machine_facts.DEFAULTS["cache_gb"]}  # these three — section `machine` (`watch` reads `thresholds`)
 CACHE_SEC = 3600  # watch: build cache sizes this often (`du` of a large cache takes a while)
 SECRET_KEYS = {"password", "pass", "pwd", "passwd", "secret", "token", "sslpassword"}
 
@@ -1552,9 +1549,10 @@ def launch(project: Path, prog: dict, s: dict, mode: str, run: bool, check_alive
                                                                     "--continue")
     print(f"$ {cmd}")
     if not run:
-        print("printed only — `--run` opens the session")
+        print("printed only — `--run` opens the session (the command gets `JDI_PARALLEL_LAUNCH=1`: the launcher refuses a "
+              "copy of this repository without it)")
         return 0
-    r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, env={**os.environ, "JDI_PARALLEL_LAUNCH": "1"})
     out = (r.stdout + r.stderr).strip()
     if r.returncode:
         print(f"not opened (exit {r.returncode}): {out[-400:]}")
@@ -1679,59 +1677,35 @@ def checks_failing(cmds: list[str]) -> list[str]:
 
 
 def disk_free(paths: list[Path]) -> dict[str, float]:
-    """Free GB per file system of the copies (each once)."""
-    fake = os.environ.get("DF_DISK_GB")
-    out, seen = {}, set()
+    """Free GB per file system of the copies (each once) — measured by `machine.facts`."""
+    seen, roots = set(), []
     for p in paths:
         try:
             dev = os.stat(p).st_dev
         except OSError:
             continue
-        if dev in seen:
-            continue
-        seen.add(dev)
-        out[str(p)] = float(fake) if fake else shutil.disk_usage(p).free / 1e9
-    return out
-
-
-def lock_dir() -> Path:
-    return Path(os.environ.get("DF_LOCK_DIR") or Path.home() / ".cache" / "jdi")
-
-
-def lock_owner(p: Path) -> str | None:
-    """The owner line of a `selfcheck.py` lock file held now («pid start mode»); free or missing — None."""
-    try:
-        f = open(p, "a")  # noqa: SIM115 — never truncate a lock file
-    except OSError:
-        return None
-    with f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(f, fcntl.LOCK_UN)
-            return None
-        except BlockingIOError:
-            try:
-                return p.read_text(encoding="utf-8").strip()
-            except OSError:
-                return ""
+        if dev not in seen:
+            seen.add(dev)
+            roots.append(p)
+    return machine_facts.facts(roots)["disk"]
 
 
 def held_locks() -> list[str]:
-    """Machine check-run slots of `selfcheck.py` held now (flock taken by a run), as `<path>#<owner>` — the owner (pid and
-    start the run wrote) tells a fresh run that took the slot between two polls from one long hold."""
-    d = lock_dir()
-    out = []
-    for p in sorted(d.glob("selfcheck-machine-*.lock")) if d.is_dir() else []:
-        owner = lock_owner(p)
-        if owner is not None:
-            out.append(f"{p}#{owner}")
-    return out
+    """Machine check-run slots held now (`lock.holders`), as `<path>#<pid> <since>` — the owner (pid and start) tells a
+    fresh run that took the slot between two polls from one long hold."""
+    return [f"{machine_lock.lock_dir() / h['slot']}#{h['pid']} {h['since']}" for h in machine_lock.holders()]
+
+
+def run_lock_owner(root: Path) -> str | None:
+    """The owner line of the project run lock of `selfcheck.py` for the copy `root` held now; free — None."""
+    return machine_lock.owner_of(machine_lock.project_lock(root))
 
 
 def stage_holds(project: Path, s: dict) -> list[str]:
-    """Check-run locks a stage's copy holds now: its project run lock of `selfcheck.py` and the machine slot of that run
-    (the same pid) — a paused stage keeps them until that run ends."""
-    owner = lock_owner(lock_dir() / f"selfcheck-{hashlib.sha1(str(folder(project, s)).encode()).hexdigest()[:10]}.lock")
+    """Check-run locks a stage's copy holds now: its project run lock of `selfcheck.py` and the machine slots of that run
+    (the same pid, or the copy named in the holder's line) with the task — a paused stage keeps them until that run ends."""
+    root = folder(project, s)
+    owner = run_lock_owner(root)
     if owner is None:
         return []
     if not owner.split():  # held, the owner line not written yet (or unreadable)
@@ -1739,8 +1713,10 @@ def stage_holds(project: Path, s: dict) -> list[str]:
     pid, *rest = owner.split()
     mode = rest[1] if len(rest) > 1 else "check"
     ago = f", {int((time.time() - int(rest[0])) / 60)} min" if rest and rest[0].isdigit() else ""
-    slots = [p.split("#", 1)[0] for p in held_locks() if p.split("#", 1)[1].split()[:1] == [pid]]
-    return [f"run lock of its copy (pid {pid}, {mode}{ago})"] + [f"machine slot {Path(x).name} (pid {pid})" for x in slots]
+    mine = [h for h in machine_lock.holders() if str(h["pid"]) == pid or h.get("copy") == str(root)]
+    return [f"run lock of its copy (pid {pid}, {mode}{ago})"] + \
+        [f"machine slot {h['slot']} (pid {h['pid']}" + (f", task {h['task']}" if h.get("task") else "") +
+         (f", copy {h['copy']}" if h.get("copy") else "") + ")" for h in mine]
 
 
 def holds_line(holds: list[str]) -> str:
@@ -1757,7 +1733,7 @@ def full_checks_running(project: Path, prog: dict, s: dict) -> list[str]:
         root = folder(project, o)
         if o is s or o["status"] not in STARTED or not root.is_dir():
             continue
-        owner = lock_owner(lock_dir() / f"selfcheck-{hashlib.sha1(str(root).encode()).hexdigest()[:10]}.lock")
+        owner = run_lock_owner(root)
         if owner and "+full" in owner:
             out.append(o["stage"])
     return out
@@ -1818,8 +1794,7 @@ def watch_facts(project: Path, name: str, heavy: bool, conf: dict, caches: bool 
         f["docker"] = docker_state()
         f["checks"] = checks_failing([str(c) for c in conf.get("checks") or []])
         f["locks"] = held_locks()
-        cores, _, avg = machine()
-        f["load"] = (cores, avg)
+        f["load"] = cores_load()
         if caches:
             f["caches"] = cache_sizes(project, conf)
     return f
@@ -2059,7 +2034,9 @@ def keep_events(path: Path, ev: list[tuple[str, str]]):
 
 def watch(project: Path, name: str, a) -> int:
     load(project, name)  # no program — exit 2 before the loop
-    conf = {**WATCH, **setting(project, "parallel_watch")}
+    thr = machine_facts.thresholds(project)  # section `machine`, then the old `parallel_watch` keys, then defaults
+    conf = {**WATCH, **setting(project, "parallel_watch"), "disk_gb": thr["disk_warn_gb"], "load_x": thr["load_warn_x"],
+            "cache_gb": thr["cache_gb"]}
     path = pdir(project, name) / "watch.json"
     lock = watch_lock(project, name, path)
     if lock is None:

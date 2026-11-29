@@ -12,7 +12,8 @@
         otherwise — a tmux window (inside tmux — `new-window`, outside — a detached session `jdi-<folder name>`, a
         new window in it when it exists); no way
         to open a window — prints the command for the user. --dry-run — prints what it would run, opens nothing.
-Exit: 0 — opened (or --dry-run); 3 — not opened, the command printed for the user; 2 — wrong arguments.
+Exit: 0 — opened (or --dry-run); 3 — not opened, the command printed for the user; 2 — wrong arguments, or
+`launch refused: <root> is a copy of this repository …` (the copy refusal).
 """
 import sys
 from pathlib import Path

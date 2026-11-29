@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Вход — тарифы парковок</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Вход</h1>
+    <form id="login-form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username">
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" autocomplete="current-password">
+      <p id="login-error" role="alert" hidden>Неверный email или пароль</p>
+      <button type="submit">Войти</button>
+    </form>
+  </main>
+  <script src="app.js"></script>
+  <script>Stand.login();</script>
+</body>
+</html>

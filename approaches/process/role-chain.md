@@ -29,7 +29,7 @@ Phase 8  rules-log.md review: each line — to the framework / to the project / 
 
 Phase steps — `skills/jdi/SKILL.md`.
 
-The user is needed to: answer questions, decide on the deviation log and confirm the commit; in a long task — also restart the coordinator session ("Session restart" below); a DB action from `core/principles.md`, "Database actions" — waits for "yes" ("New questions along the way" below); the log review with framework edits (`/jdi-rule`) — in a new session. After a session restart "continue" is enough ("Resume mark" below).
+The user is needed to: answer questions, decide on the deviation log and confirm the commit; in a long task — also restart the coordinator session ("Session restart" below); a DB action from `core/principles.md`, "Database actions" — waits for "yes" ("New questions along the way" below); framework edits from the log review — a separate `/jdi` task in the framework's repository. After a session restart "continue" is enough ("Resume mark" below).
 
 ### Role context
 
@@ -67,7 +67,7 @@ The user is needed to: answer questions, decide on the deviation log and confirm
   Project doc: AGENTS.md — loaded into your context by the runtime; not there — python3 {DF}/tools/project/doc.py show <project root> --role <role>; read before exploring (performers: you change what a section describes — update it in the same change, `project-doc.md`).
   Your task from plan.md: <id> (a group of `plan.py groups` — its ids in order, one result), files: <list> (developer). Base branch: <base> (reviewer).
   Handoff: docs/tasks/<key>/brief.md «Handoff», lines for <T> (developer of a row depending on done ones; `planning.md#handoff`).
-  Context A/B: <arm> <T> and Context: docs/tasks/<key>/pack-<T>-context.md — … (developer: the lines `tools/context/ab.py arm` printed, as they are; `models.md`, «context-ab»).
+  Context A/B: <arm> <T> and Context: .jdi/tmp/tasks/<key>/pack-<T>-context.md — … (developer: the lines `tools/context/ab.py arm` printed, as they are; `models.md`, «context-ab»).
   Artifacts by address (developer, QA `tests`; the reviewer and the roles writing the design read the whole): design.md — the sections of your row's «context» and «Layer contracts» (QA `tests` — also «Impact» for the regression) (python3 {DF}/tools/context/section.py docs/tasks/<key>/design.md "<section>"; `--list` — the headings), requirements.md — your AC, threats.md — your Th; a whole file — only when the address is not enough (one line why in the result).
   Fix review.md findings: <ids, e.g. R1, R3>, files: <list> (developer in a fix round, instead of a plan.md task).
   Done when: <AC ids the task closes — `AC:` mark of its plan.md row, short path — `AC:` line of state.md; fix round — the findings>; result — per your skill template.
@@ -146,8 +146,8 @@ If the project has several independent check chains, name the active chain owner
 ### Project backlog <a id="backlog"></a>
 
 One queue of the project's work between tasks, in any direction — `docs/backlog.md`, written only by `python3 {DF}/tools/backlog/backlog.py` (`add`, `set`, `import`; columns, types `task`/`debt`/`risk` and the order rule — its header): the coordinator reads and writes it, agents and hands do not edit the table. A project doc, not a task artifact: committed with the task's files (the team shares the queue).
-- Start — Phase 1 before the first step (short path, a chain — the same): `backlog.py list <project root> --grep "<2–4 words of the task>"` (a row with any of them) — matching rows into the first performer's brief as «Known in the backlog» (a duplicate, a related debt or risk); the task is a backlog row (`/jdi B7`) — its title and source are the task text, `backlog.py set <project root> B7 --status taken --task <key>`.
-- End — Phase 7 before the report (`/jdi-fix` — Phase 5, the same): the plan's «Deferred» and the result's deferred items — `add --type task --source <key>`; found outside the change — [SECURITY] and [ERROR] `add --type debt --level … --source <key>`, [WARNING] — the report's list, added on the user's «yes» (`core/principles.md`, «Found outside the change»); a risk the task accepted (a limit, an assumption) — `--type risk`; the task's result files of a form slot `backlog.source` reads — `backlog.py import <project root> <file>`; a taken row — `set … --status done --task <key>`. The report names the rows added.
+- Start — Phase 1 before the first step (short path, a chain — the same): `backlog.py list <project root> --grep "<2–4 words of the task>"` (a row with any of them) — matching rows into the first performer's brief as «Known in the backlog» (a duplicate, a related debt or risk); the task is a backlog row (`/jdi B7`) — its title and source are the task text, `backlog.py set <project root> B7 --status taken --task <key>`. Then `backlog.py match <project root> --id B7`: rows of its batch with shared files — a Phase 2 question «take together?» with a recommendation. The scope grows only on the user's «yes» (`core/principles.md#fixed-end`). A row `--title` — the point and what to do, details stay in the source (`core/principles.md#brevity`).
+- End — Phase 7 before the report (`/jdi-fix` — Phase 5, the same): the plan's «Deferred» and the result's deferred items — `add --type task --source <key>`; found outside the change — [SECURITY] and [ERROR] `add --type debt --level … --source <key>`, [WARNING] — the report's list, added on the user's «yes» (`core/principles.md`, «Found outside the change»); a risk the task accepted (a limit, an assumption) — `--type risk`; the task's result files of a form slot `backlog.source` reads — `backlog.py import <project root> <file>`; a taken row and a row the task closed along the way — `set … --status done --task <key>`. The report names the rows added and closed.
 - A tracker connected (slot `tracker.publish`): rows go into it by the slot's command on the user's «yes» for its plan ([`#publish`](#publish)); the issue key — in the row («Tracker»), not in a second file.
 
 ### Systems map <a id="systems"></a>
@@ -167,7 +167,7 @@ The user picks the policy in Phase 2: **(a) default** — decide by the recommen
 
 ## Coordinator: resume and restart
 
-Shared by the coordinator commands `/jdi` and `/jdi-fix`; `/jdi-rule` takes only "Session restart" from here. What each has of its own — restart boundary, the "Now" line file, mark flags — in its SKILL.md.
+Shared by the coordinator commands `/jdi` and `/jdi-fix`. What each has of its own — restart boundary, the "Now" line file, mark flags — in its SKILL.md.
 
 ### Code navigation
 
@@ -175,7 +175,7 @@ At the start — check IDE access, if unavailable say how to enable it: slot `na
 
 ### Resume mark
 
-The key is determined and the task stays in its command — `python3 {DF}/tools/resume/resume.py set <command> <key>` (command flags — `--flags "…"`): after a session restart (`runtime.ops`, "restart with resume") the hook (`install.sh <project>`) offers to continue — "continue" is enough for the user. Removed at the end of the task — `resume.py done <command> <key>`. A task dropped before its result (the user abandons it; not a move of the same key to another command — that command records it) — first its spend: `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --outcome stopped` (else its agents never reach the metrics; `tools/health/health.py` names such a task — `spend-not-recorded`), then `done`; resumed later — its next spend replaces these rows (`usage.py --write`: one set of rows per key). Every `resume.py` call (`set`, `done`, `list`) — with `--project <project root>` (after `/jdi-rule` mid-task the current folder is the framework repository). A command without a task — `resume.py list` and the task journal `python3 {DF}/tools/journal/journal.py status <project root>` (statuses by artifacts): one unfinished command — continue it (not yours — call its skill), several — ask which, none — show journal tasks except "Done" and "no status" and ask for a task.
+The key is determined and the task stays in its command — `python3 {DF}/tools/resume/resume.py set <command> <key>` (command flags — `--flags "…"`): after a session restart (`runtime.ops`, "restart with resume") the hook (`install.sh <project>`) offers to continue — "continue" is enough for the user. Removed at the end of the task — `resume.py done <command> <key>`. A task dropped before its result (the user abandons it; not a move of the same key to another command — that command records it) — first its spend: `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --outcome stopped` (else its agents never reach the metrics; `tools/health/health.py` names such a task — `spend-not-recorded`), then `done`; resumed later — its next spend replaces these rows (`usage.py --write`: one set of rows per key). Every `resume.py` call (`set`, `done`, `list`) — with `--project <project root>` (the current folder may be another repository, e.g. the framework's). A command without a task — `resume.py list` and the task journal `python3 {DF}/tools/journal/journal.py status <project root>` (statuses by artifacts): one unfinished command — continue it (not yours — call its skill), several — ask which, none — show journal tasks except "Done" and "no status" and ask for a task.
 
 ### Accepting a role result
 
@@ -221,7 +221,7 @@ In the project: `docs/tasks/<task-key>/` (key — the tracker task number or a s
 | `state.md` | `/jdi`: short path and a direction chain without `architect` | the "Now" line, task kind and size ("Direction chain" above) |
 | `qa.md` | QA: cases — before code, coverage — after | `testing.md`, "Levels" |
 | `review.md` | reviewer | `review.md`, "Report"; repeat rounds — as "Round N" sections |
-| `rules-log.md` | all roles (subagents — via the orchestrator); the "Now" line above the table — `/jdi-rule` | `core/rules-evolution.md`, "Task deviation log" |
+| `rules-log.md` | all roles (subagents — via the orchestrator) | `core/rules-evolution.md`, "Task deviation log" |
 | `bug.md` | `/jdi-fix` and the developer | `bugfix.md`, "`bug.md`" |
 | `result.md` | `/jdi`, `/jdi-fix` | `skills/jdi/SKILL.md`, Phase 7 |
 

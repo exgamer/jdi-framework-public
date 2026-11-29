@@ -1,7 +1,7 @@
 {
   "name": "go",
   "version": "0.1.0",
-  "contract": "0.28",
+  "contract": "0.30",
   "kind": "stack",
   "description": "Go — language without an SDK",
   "requires": [

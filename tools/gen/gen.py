@@ -133,13 +133,11 @@ def pick(entries: list[tuple[str, str]], fits) -> tuple[str, str] | None:
 
 
 def manifests(base: Path | None = None) -> dict[str, dict]:
-    out = {}
-    for f in sorted((base or DF / "modules").glob("*/module.json")):
-        try:
-            out[f.parent.name] = json.loads(f.read_text(encoding="utf-8"))
-        except ValueError:
-            continue
-    return out
+    """{folder: manifest} of `modules/` under DF (or `base` — a `modules/` folder), through the one manifest reader."""
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    import manifest as mf  # noqa: PLC0415
+    allm = mf.manifests(tolerant=True, root=(base or DF / "modules").parent)
+    return {m["_dir"].name: m for m in allm.values() if "_read_error" not in m}
 
 
 def sample_of(manifest: dict) -> dict | None:

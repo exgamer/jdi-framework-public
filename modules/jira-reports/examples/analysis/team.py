@@ -1,5 +1,6 @@
 """Training analysis script: velocity of sprint S1 and flow per developer from the board snapshot; prints «metric: value»."""
 import json
+import math
 import statistics
 from pathlib import Path
 
@@ -25,5 +26,23 @@ print(f"done by developers, sum: {sum(len(v) for v in by_dev.values())}")
 print(f"cycle time median, h: {statistics.median(i['flow']['cycle_hours'] for i in done):g}")
 for dev in sorted(by_dev):
     print(f"cycle time median {dev}, h: {statistics.median(i['flow']['cycle_hours'] for i in by_dev[dev]):g}")
+
+
+def p85(values):
+    """Nearest-rank p85; n < 5 gives the maximum."""
+    v = sorted(values)
+    return v[-1] if len(v) < 5 else v[math.ceil(0.85 * len(v)) - 1]
+
+
+groups = {"all": done}
+for t in sorted({i["type"] for i in done}):
+    groups[t] = [i for i in done if i["type"] == t]
+for name, grp in groups.items():
+    hours = [i["flow"]["cycle_hours"] for i in grp]
+    label = "" if name == "all" else f" {name}"
+    print(f"cycle time n{label}: {len(hours)}")
+    print(f"cycle time p85{label}, h: {p85(hours):g}")
+    if name != "all":
+        print(f"cycle time median{label}, h: {statistics.median(hours):g}")
 print(f"reopen rate, %: {sum(1 for i in done if i['flow']['reopened']) / len(done) * 100:.1f}")
 print(f"incomplete histories: {len(snap['meta']['changelog_incomplete'])}")

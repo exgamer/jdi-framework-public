@@ -8,6 +8,9 @@
   backlog.py set <project> <id> [--status open|taken|done|dropped] [--task KEY] [--why TEXT] [--tracker KEY]
   backlog.py import <project> <file> [--dry-run]                  — rows of a result file through slot `backlog.source`
   backlog.py show <project> <id>… --json                          — rows as JSON (a tracker module reads them)
+  backlog.py match <project> [--files F…] [--id ID] [--words W…]  — related rows: a shared file, a file in the folder of
+                                                                    another, a shared module, a word; `--id` — by its paths,
+                                                                    only rows of its batch (task start: «take together?»)
 
 The file is written only by this module (roles do not edit the table): one writer, one reader — `load`, `save`, `add`,
 `update`; other tools import them. Schema — `COLUMNS`, one row per item, order of rows = priority (top first):
@@ -25,6 +28,10 @@ again, its id is printed. Import — each module filling slot `backlog.source` g
 with keys `id`, `type`, `title`, `level`, `part_of`, `depends`: the file's own ids) and says None for a file not of its
 forms; the file's ids are mapped to backlog ids, the source is `<task key>/<id>`: a row of that source (any status) is
 the same item — its title and level follow the file, no second row.
+Related rows (`match`, the «related:» line of `add`) — over `items`: the first module of slot `backlog.form` giving rows
+(`rows(project) -> list[dict] | None`: `id`, `text`, `where` — paths, `batch` — a batch of its order or ""), else the open
+rows of `docs/backlog.md` (paths — of the title). Paths of a text — `paths`: in backticks or with `/` and an extension,
+`:line` dropped. A folder — at least two levels (`tools/guard/`); a module — `modules/<x>/`, `tools/<x>/`.
 Exit: 0 — done; 1 — no such row, nothing imported; 2 — usage.
 """
 from __future__ import annotations
@@ -181,36 +188,104 @@ def update(project: Path, rid: str, **fields) -> dict:
         return r
 
 
-def readers(project: Path) -> list[Path]:
-    """Readers of slot `backlog.source` of the project's modules and their chains, each once."""
-    from manifest import chain, manifests, project_modules  # noqa: PLC0415
-    allm = manifests()
-    names, _ = project_modules(project, allm)
-    out = []
-    for n in names:
-        try:
-            ch = chain(n, allm)
-        except ValueError:
-            continue
-        for m in ch:
-            v = allm[m].get("slots", {}).get("backlog.source")
-            for x in (v if isinstance(v, list) else [v] if v else []):
-                f = Path(allm[m]["_dir"]) / x
-                if f.is_file() and f not in out:
-                    out.append(f)
-    return out
+def readers(project: Path, slot: str = "backlog.source") -> list[Path]:
+    """Readers of a slot (`backlog.source`, `backlog.form`) of the project's modules and their chains, each once."""
+    from manifest import project_slot_files  # noqa: PLC0415
+    return [f for f in project_slot_files(project, slot) if f.is_file()]
+
+
+def _reader(f: Path):
+    spec = importlib.util.spec_from_file_location(f"backlog_reader_{abs(hash(f))}", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def parse_source(project: Path, file: Path) -> list[dict] | None:
     """Items of a result file by the first reader that knows its form; none — None."""
     for f in readers(project):
-        spec = importlib.util.spec_from_file_location(f"backlog_source_{abs(hash(f))}", f)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        items = mod.rows(file)
+        items = _reader(f).rows(file)
         if items is not None:
             return items
     return None
+
+
+TICK = re.compile(r"`([^`\n]+)`")
+PATH_WORD = re.compile(r"[\w.\-/<>{}*]+")
+FILE_EXT = re.compile(r"(^|/)[A-Za-z_.][\w.\-]*\.[a-z0-9]{1,10}$")
+BARE_PATH = re.compile(r"(?<![\w./-])((?:[\w.\-]+/)+[\w.\-]+\.[a-z0-9]{1,10})(?![\w/])")
+LINE_REF = re.compile(r":[\d,–-]+$")
+
+
+def paths(text: str) -> list[str]:
+    """Paths of a text: words in backticks with `/` or a file extension, bare words with `/` and an extension; `:line` dropped."""
+    out: list[str] = []
+    found = [w for m in TICK.finditer(text) for w in m.group(1).split()] + BARE_PATH.findall(TICK.sub(" ", text))
+    for w in found:
+        w = LINE_REF.sub("", w.strip("\"'(),;«»"))
+        w = w[2:] if w.startswith("./") else w
+        if (w and not w.startswith("-") and PATH_WORD.fullmatch(w) and ("/" in w.strip("/") or w.endswith("/") or FILE_EXT.search(w))
+                and w not in out):
+            out.append(w)
+    return out
+
+
+def terms(text: str) -> list[str]:
+    """Words in backticks that are not paths (`git-add-wide`, `workshop_commit`) — the words of a title to relate by."""
+    ps = set(paths(text))
+    return [t for t in (m.group(1).strip() for m in TICK.finditer(text)) if len(t) >= 3 and t not in ps]
+
+
+def items(project: Path) -> list[dict]:
+    """Rows to relate: `{id, text, where, batch}` — the first `backlog.form` reader giving rows, else open `docs/backlog.md`."""
+    for f in readers(project, "backlog.form"):
+        got = _reader(f).rows(project)
+        if got is not None:
+            return got
+    return [{"id": r["id"], "text": r["title"], "where": paths(r["title"]), "batch": ""} for r in load(project)
+            if not r["status"].startswith(("done", "dropped"))]
+
+
+def _folder(p: str) -> str:
+    """A path's folder of at least two levels (`tools/guard/`); shallower — ""."""
+    d = p if p.endswith("/") else p.rpartition("/")[0] + "/"
+    return d if d.count("/") >= 2 else ""
+
+
+def _module(p: str) -> str:
+    parts = p.split("/")
+    return "/".join(parts[:2]) + "/" if len(parts) > 2 and parts[0] in ("modules", "tools") and parts[1] else ""
+
+
+def _why(f: str, p: str) -> tuple[int, str] | None:
+    """(strength, why) of a file against a row path: 0 — the same file, 1 — one folder, 2 — one module."""
+    base = lambda x: x.rpartition("/")[2]  # noqa: E731
+    if f == p or ("/" not in p and base(f) == p) or ("/" not in f and base(p) == f):
+        return 0, f"file {p}"
+    if (_folder(p) == p and f.startswith(p)) or (_folder(f) == f and p.startswith(f)) or (_folder(f) and _folder(f) == _folder(p)):
+        return 1, f"folder of {p}"
+    if _module(f) and _module(f) == _module(p):
+        return 2, f"module {_module(p)} ({p})"
+    return None
+
+
+def related(rows: list[dict], files, words=(), same_batch_of: str | None = None) -> list[tuple[str, str]]:
+    """[(id, why)] of rows sharing a file, a folder, a module (`modules/<x>/`, `tools/<x>/`) or a word, strongest first;
+    `same_batch_of` — an id: only rows of its batch (no batch — all), itself excluded."""
+    own = next((r for r in rows if r["id"] == same_batch_of), None) if same_batch_of else None
+    out = []
+    for r in rows:
+        if r["id"] == same_batch_of or (own and own.get("batch") and r.get("batch") != own["batch"]):
+            continue
+        hits = sorted(h for f in files for p in r.get("where") or [] for h in [_why(f, p)] if h)
+        if hits:
+            out.append((hits[0][0], r["id"], hits[0][1]))
+            continue
+        text = (r.get("text") or "").casefold()
+        w = next((w for w in words if w and w.casefold() in text), None)
+        if w:
+            out.append((3, r["id"], f"word «{w}»"))
+    return [(rid, why) for _, rid, why in sorted(out, key=lambda x: x[0])]
 
 
 def import_file(project: Path, file: Path, dry: bool = False) -> list[tuple[str, str, bool]] | None:
@@ -282,6 +357,11 @@ def main(argv=None) -> int:
     sh.add_argument("project")
     sh.add_argument("ids", nargs="+")
     sh.add_argument("--json", action="store_true")
+    mt = sub.add_parser("match", allow_abbrev=False)
+    mt.add_argument("project")
+    mt.add_argument("--files", nargs="*", default=[])
+    mt.add_argument("--id")
+    mt.add_argument("--words", nargs="*", default=[])
     a = ap.parse_args(argv)
     project = Path(a.project).resolve()
     try:
@@ -289,6 +369,28 @@ def main(argv=None) -> int:
             deps = re.findall(r"B\d+", a.depends)
             rid, made = add(project, a.type, a.title, a.level or "", a.source, a.part_of, deps, a.before, a.after)
             print(f"{rid} {'added' if made else 'already in the backlog'}")
+            rel = related([r for r in items(project) if r["id"] != rid], paths(a.title), terms(a.title)) if made else []
+            if rel:
+                print("related: " + "; ".join(f"{i} ({why})" for i, why in rel[:LIMIT])
+                      + " — choose: append to that row / the same batch / separate")
+        elif a.cmd == "match":
+            rows = items(project)
+            files, batch = list(a.files), ""
+            if a.id:
+                own = next((r for r in rows if r["id"] == a.id), None)
+                if own is None:
+                    raise LookupError(f"no row {a.id}")
+                files += own.get("where") or []
+                batch = own.get("batch") or ""
+            if not files and not a.words:
+                raise ValueError("match: --files, --words or an --id with paths in «where»")
+            rel = related(rows, files, a.words, a.id)
+            text = {r["id"]: " ".join((r.get("text") or "").split()) for r in rows}
+            for rid, why in rel[:LIMIT]:
+                print(f"{rid} — {why}: {text[rid][:100]}")
+            if len(rel) > LIMIT:
+                print(f"… {len(rel) - LIMIT} more")
+            print(f"related: {len(rel)}" + (f" (batch {batch} of {a.id})" if batch else ""))
         elif a.cmd == "list":
             rows = [r for r in load(project) if a.all or _is_open(r)]
             if a.grep:

@@ -139,7 +139,18 @@ def role_budget(card: dict | None, fixed: int, rules: int | None = None) -> int 
     return card["context_tokens"] - card.get("output_tokens", 0) - work_tokens(card) - fixed - (rules or 0)
 SHOW_MAX = 20
 DEVELOPERS = {"feature": 3, "refactor": 5, "migrate": 5}  # concurrent developers by plan mode — planning.md, «Team»
-ROLE_AGENT = {"qa-cases": "jdi-qa", "qa-tests": "jdi-qa"}  # core role → agent; others — jdi-<role>, a module role — its agent
+def _roles():
+    """`tools/metrics/roles.py` — the role table, by path (other `roles.py` may be on sys.path)."""
+    import importlib.util  # noqa: PLC0415
+    spec = importlib.util.spec_from_file_location("jdi_roles", Path(__file__).resolve().parents[1] / "metrics" / "roles.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# core role → agent (the role table); others — jdi-<role>, a module role — its agent
+_ROLES = _roles()
+ROLE_AGENT = {r: _ROLES.agent(r) for r in _ROLES.AGENT_OF}
 ATTEMPT, DECISION = "attempt", "next"  # checks.jsonl row modes: a role attempt, an escalation written by `next`
 ENV = "env"  # attempt outcome: the environment did not let the check run — not a role fail
 SECRET_FIELD = re.compile(r'"(?:url|base_url|key|api_key|token)"\s*:', re.I)

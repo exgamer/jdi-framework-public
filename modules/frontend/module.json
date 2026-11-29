@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "version": "0.3.0",
-  "contract": "0.28",
+  "contract": "0.30",
   "kind": "direction",
   "title": "Frontend development",
   "description": "Frontend direction: web client — layers, data and state, forms, lists, routing, design system, accessibility, locales, performance, real time, tests, client-side security",

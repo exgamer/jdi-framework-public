@@ -158,13 +158,11 @@ def slot_file(slot: str) -> Path | None:
     """The file of a file slot of whichever module of this copy fills it (`core/modules.md`, «Core reference to a
     module» — by slot, not by path), or None."""
     root = Path(__file__).resolve().parents[2]
-    for mj in sorted((root / "modules").glob("*/module.json")):
-        try:
-            v = (json.loads(mj.read_text(encoding="utf-8")).get("slots") or {}).get(slot)
-        except (OSError, ValueError):
-            continue
-        if isinstance(v, str) and (mj.parent / v).is_file():
-            return mj.parent / v
+    sys.path.insert(0, str(root / "tools" / "modules"))
+    import manifest as mf  # noqa: PLC0415 — the one manifest reader
+    for _, m, v in mf.fillers(mf.manifests(tolerant=True, root=root), slot):
+        if isinstance(v, str) and (m["_dir"] / v).is_file():
+            return m["_dir"] / v
     return None
 
 

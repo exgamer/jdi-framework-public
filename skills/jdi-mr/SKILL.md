@@ -37,4 +37,4 @@ The stack and "slot X" — the stack slot table (`{DF}/core/contract.md`): from 
 
 ## Result
 
-No longer than 15 lines: fixed / rejected / answered / to `/jdi`; replies posted and what remains a draft; tests and linter; rows in `rules-log.md` and a proposal to review them (maintenance installed — `/jdi-rule <path>`, not — review per `{DF}/core/rules-evolution.md`, "Review at the end of the task"); what awaits confirmation. After the result — clear the resume mark: `python3 {DF}/tools/resume/resume.py done jdi-mr <number>`.
+No longer than 15 lines: fixed / rejected / answered / to `/jdi`; replies posted and what remains a draft; tests and linter; rows in `rules-log.md` and a proposal to review them (`{DF}/core/rules-evolution.md`, "Review at the end of the task"); what awaits confirmation. After the result — clear the resume mark: `python3 {DF}/tools/resume/resume.py done jdi-mr <number>`.

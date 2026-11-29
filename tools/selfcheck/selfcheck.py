@@ -12,8 +12,10 @@
       a direction without a `suggest` file or outside a git work tree — on every change); a test
       module named in the project list — its analyzer (`lint.py <engine> <folder>`) on each folder holding its `suggest`
       file; each side check only for changes under its folders; failure paths from the side folder — to the project's); a row —
-      in docs/tasks/<KEY>/checks.jsonl, full output — in docs/tasks/<KEY>/checks-<mode>-<hash>.log (the newest KEEP_LOGS
-      of a mode kept, older ones removed by the run); after a full run —
+      in docs/tasks/<KEY>/checks.jsonl, full output — in .jdi/tmp/tasks/<KEY>/checks-<mode>-<hash>.log (`workdir.task_tmp`,
+      never committed; the newest KEEP_LOGS of a mode kept, older ones removed by the run); a `--files` row records the
+      affected picking (`affected`: narrow | full, `affected_why`, `commands`) and after it — a line when over SELECT_FULL
+      of the last SELECT_WINDOW narrow runs of the project went full (`select_signal`); after a full run —
       «checks slow down» when the full runs' median is over `selfcheck.budget` (minutes) or 1.5× the first runs since
       the time base; a row keeps the load average at the start and the end (`load`) and the cores (`cpus`): a run with
       load over the cores is «under load», not in the medians
@@ -70,7 +72,11 @@ leaks.py and the project's modules — code, data, `RULES.md`; `--integration` �
 failures are checked against the base only for what failed — failed parts run again on a copy of the base commit in a
 temp dir (`--container` — inside the project, `.jdi/tmp/`, in the same container); matching by name (not «exit N») — «inherited» (journal row, field inherited; not checked
 again); a part that did not start on the copy, failed as a whole or failed where it passed in the tree (environment) —
-«base not taken», not «inherited». `--baseline` on a tree without changes since the base — full base in advance;
+«base not taken», not «inherited» (the journal keeps their exit code and error class, never the part's output; a copy
+that did not come up — row field `base_error`, the reds are not judged, exit 2, the gate refuses with the reason, the
+attempt — `env`); the copy is a git working tree of the base (`git ls-files` works). The gate judges a red run by the
+row's files: a failure outside them, in a part whose `inputs` (row `parts`) the files do not touch — `not mine: <check> —
+<file>` and a pass. `--baseline` on a tree without changes since the base — full base in advance;
 «green» — no failures beyond the base (test, rule, command — by name, without line number).
 `--format` (a writer: developer, QA; never the reviewer) — before the checks slot `format` of the stack module on the run's files (not `--baseline`, `--integration`): the form
 is fixed by the formatter, a line «format: N of M file(s) changed»; a missing tool or config — «format: not run», not a failure.
@@ -92,7 +98,10 @@ run row too (`status: not-run`, `reason`): the gate reads it as «nothing run �
 Heavy work one at a time: runs of one project wait for each other (lock — a queue of parallel agents, including one
 test DB; over `DF_LOCK_TIMEOUT` seconds (default 2 × the part limit — the larger of its own and the one the holder
 wrote into the lock file, `limit=N`; at least 1800) — exit 2), and heavy runs of all projects and copies of one machine —
-at most `DF_MACHINE_SLOTS` at once (default — half the cores, at most 4; `/jdi-parallel` stages wait for each other),
+at most `DF_MACHINE_SLOTS` at once (default — half the cores, at most 4; `/jdi-parallel` stages wait for each other;
+a busy machine — a `busy: <tag> pid N, copy …, task …, since …` line at once and every 5 min, over the limit — «not run»,
+exit 2). Before the slot — `machine.before_heavy`: `.jdi/tmp` trim, free disk below `machine.disk_stop_gb` — «not run»
+with the path and the clean commands (exit 2), load or memory pressure — waiting with the reason, then the run goes;
 commands under `nice`, parallelism — `DF_CPUS`, passed to the runners that ignore it (Go — `GOFLAGS=-p`, vitest/jest
 `--maxWorkers`, playwright `--workers`: in the command, or after the package script running one — the project is not
 changed). A side direction's slot `verify.affected` picks the side commands for the side files of a point run (frontend:
@@ -112,7 +121,8 @@ Old journals and Russian module texts are read too (tools/lang/terms.py, `selfch
 from __future__ import annotations
 
 import argparse
-import fcntl
+import collections
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -138,7 +148,7 @@ sys.path.insert(0, str(DF / "tools" / "guard"))
 import leaks  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "journal"))
 import journal as checks  # noqa: E402 — the check journal's owner (`selfcheck.py` has its own `journal()`)
-from workdir import work_path  # noqa: E402
+from workdir import task_tmp, work_path  # noqa: E402
 
 sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import en, forms, rx, starts  # noqa: E402
@@ -146,7 +156,12 @@ from terms import en, forms, rx, starts  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "plan"))
 import plan as planmd  # noqa: E402 — tools/plan/plan.py: plan.md rows, the `builds after` mark
 
-CACHE = Path.home() / ".cache" / "jdi"
+sys.path.insert(0, str(DF / "tools" / "machine"))
+import lock as machlock  # noqa: E402 — the machine queue and the project run lock (tools/machine/lock.py)
+import machine  # noqa: E402 — disk, load and memory room before a heavy run (tools/machine/machine.py)
+sys.path.insert(0, str(DF / "tools" / "progress"))
+import progress  # noqa: E402 — a line per part of a full run, the estimate of what is left (tools/progress/progress.py)
+
 SKIP = ("docs/tasks/", ".jdi/", ".claude/", "AGENTS.md", "CLAUDE.md")  # task artifacts, work dir and JDI copy, roles, the
 # project doc and its bridge (`approaches/process/project-doc.md`: any performer may update them) — not check input
 INTERPRETERS = ("python3", "python", "sh", "bash", "php", "node")  # part name — by the script, not the interpreter
@@ -164,14 +179,18 @@ PART_TIMEOUT = int(os.environ.get("DF_PART_TIMEOUT") or 1200)  # seconds per par
 PASS_TIME = re.compile(r"\s(\d+(?:\.\d+)?)s$")  # a pass line ending with its time (Go `ok <package> 12.3s`): `slowest`
 NEW_SHOWN = 40  # failure lines printed per list (new, red base, a part's failure lines); the rest — a count, the log
 INHERITED_SHOWN, FOREIGN_SHOWN, EXPECTED_SHOWN = 20, 10, 5  # the same for inherited, foreign (and skipped), expected
-KEEP_LOGS = 5  # full logs `checks-<mode>-<hash>.log` kept per mode in a task folder: older ones — removed by the next run
-LOCK_TIMEOUT = 1800  # seconds to wait for another run of the project, at least: `lock_timeout`
+KEEP_LOGS = 5  # full logs `checks-<mode>-<hash>.log` kept per mode in a task's run folder: older ones — removed by the next run
+
+FAILURE_CLASS = re.compile(r"^([A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt))\b")
 
 
-def lock_timeout() -> int:
-    """`DF_LOCK_TIMEOUT`, else the larger of LOCK_TIMEOUT and 2 × the part limit: the run waited for has at least two
-    parts (a 50-minute integration run with `selfcheck.part_timeout` 3600 — 7200 s of waiting)."""
-    return int(os.environ.get("DF_LOCK_TIMEOUT") or max(LOCK_TIMEOUT, 2 * PART_TIMEOUT))
+def failure_class(stderr: str) -> str:
+    """A short failure reason for the journal (`checks.jsonl` is committed with the task artifacts): the error class of
+    the last stderr line (a Python traceback's `ValueError: …` → `ValueError`), else «no JSON on stdout»; never the
+    text itself — it carries machine paths and user names."""
+    last = (stderr or "").strip().splitlines()[-1:] or [""]
+    m = FAILURE_CLASS.match(last[0].strip())
+    return m.group(1) if m else "no JSON on stdout"
 
 
 def bounded(argv, timeout=None, **kw) -> subprocess.CompletedProcess:
@@ -548,6 +567,37 @@ def not_own(failure: str, files: list[str], sub) -> bool:
     return not {token, f"{sub}/{token}" if sub else token} & set(files)
 
 
+NOT_MINE_LINES = 5  # the gate's «not mine» output: lines shown, the rest — a count
+
+
+def split_red(run: dict, files: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """A red run judged by the row's `files`: (the row's failures, [(check, file)] of the rest). A failure is the row's when
+    it names one of `files` (or a folder holding one); else, when its part recorded `inputs` and no file of the row starts
+    with one of them — not the row's; a failure naming no file and a part without `inputs` (an older row) — the row's."""
+    inputs = {p.get("name"): p.get("inputs") for p in run.get("parts", [])}
+    sub = run.get("sub")
+    mine, other = [], []
+    for f in run.get("new", []):
+        token = failed_file(f)
+        paths = {token, f"{sub}/{token}" if sub else token}
+        folder = token.rstrip("/").removesuffix("/...")
+        if paths & set(files) or (folder and any(x.startswith(folder + "/") for x in files)):
+            mine.append(f)
+            continue
+        ins = inputs.get(f.split(": ", 1)[0])
+        if ins and not any(x.startswith(i) for x in files for i in ins):
+            other.append((f.split(": ", 1)[0], token))
+        else:
+            mine.append(f)
+    return mine, other
+
+
+def not_mine_lines(other: list[tuple[str, str]]) -> list[str]:
+    """`not mine: <check> — <file>` per failure (up to NOT_MINE_LINES lines, the rest — a count)."""
+    lines = [f"not mine: {c} — {token}" for c, token in other[:NOT_MINE_LINES]]
+    return lines + ([f"not mine: {len(other) - NOT_MINE_LINES} more"] if len(other) > NOT_MINE_LINES else [])
+
+
 # dependency files: a version change (SDK upgrade) changes the result of the same code — they enter the run hash
 DEP_FILES = ("go.mod", "go.sum", "go.work", "go.work.sum", "composer.json", "composer.lock",
              "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
@@ -765,12 +815,13 @@ def side_slots(project: Path, names: list[str], allm: dict, best: str, slots: di
 
 
 def folders_of(listed: list[str], pats: list[str], leaf: bool = False) -> list[str]:
-    """Folders holding a file matching `pats` (outside `node_modules`, `vendor`): the outermost — a direction's root (a match on
+    """Folders holding a file matching `pats` (outside `node_modules`, `vendor` and `.jdi` — the framework copy with its
+    examples): the outermost — a direction's root (a match on
     any path segment); `leaf` — the folder of the file itself, nested ones collapsed into the outer (a test module's root)."""
     roots = set()
     for f in listed if pats else []:
         segs = f.split("/")
-        if any(x in ("node_modules", "vendor") for x in segs):
+        if any(x in ("node_modules", "vendor", ".jdi") for x in segs):
             continue
         for i in range(len(segs)):
             if any((not leaf or i + pat.count("/") == len(segs) - 1)
@@ -820,7 +871,7 @@ def fill(cmd: str, project: Path, base: str, sub: str | None, container: str | N
 
 
 def prune_logs(log_path: Path, mode: str, keep: int = KEEP_LOGS) -> list[str]:
-    """Older full logs of the mode in the task folder beyond the newest `keep` (with the one about to be written) — removed:
+    """Older full logs of the mode in the task's run folder beyond the newest `keep` (with the one about to be written) — removed:
     a log serves the run it was written by and the roles reading that run (the same hash); the journal row stays. Runs of
     one mode are serialized by the lock, so no log of the mode is being written. Returns the removed names."""
     old = sorted((f for f in log_path.parent.glob(f"checks-{mode}-*.log") if f != log_path),
@@ -844,10 +895,28 @@ def root_mark(project: Path) -> str:
     return hashlib.sha256(str(project.resolve()).encode()).hexdigest()[:12]
 
 
+def no_machine_paths(project: Path, text: str) -> str:
+    """A journal text without machine paths (the journal is committed): the project root → `.`, the temp folder →
+    `$TMPDIR`, the home folder → `~` — a refusal line names the disk path or the copy it holds."""
+    for real, mark in ((project, "."), (Path(tempfile.gettempdir()), "$TMPDIR"), (Path.home(), "~")):
+        for p in sorted({str(real), str(real.resolve())}, key=len, reverse=True):
+            if len(p) > 1:
+                text = text.replace(p, mark)
+    return text
+
+
+REASON_MAX = 300  # a journal row's reason fields are cut to this, after their paths are replaced
+REASON_FIELDS = ("reason", "affected_why")
+
+
 def write_row(project: Path, task: str, row: dict) -> None:
-    """A row into the task's check journal through its owner; the task folder is made if missing."""
+    """A row into the task's check journal through its owner; the task folder is made if missing. Its texts — without
+    machine paths (`no_machine_paths`); the reason fields are then cut to `REASON_MAX` here, not by callers: a cut
+    before the replacement could split a path and leave its head in the journal."""
     d = project / "docs" / "tasks" / task
     d.mkdir(parents=True, exist_ok=True)
+    row = {k: no_machine_paths(project, v) if isinstance(v, str) else v for k, v in row.items()}
+    row = {k: v[:REASON_MAX] if k in REASON_FIELDS and isinstance(v, str) else v for k, v in row.items()}
     if not checks.append_check(d, {**row, "root": root_mark(project)}):
         print(f"check journal not written: {journal(project, task)}", file=sys.stderr)
 
@@ -1113,6 +1182,9 @@ def run_part(name, cmd, cwd: Path, container, log, fail_re, skip_re=(), pass_re=
             "tail": (hits or lines[-15:])[:NEW_SHOWN] if r.returncode else []}
 
 
+slow_tick = progress.slow_tick  # the one ticker lives in tools/progress/progress.py
+
+
 def part_name(cmd: str) -> str:
     cmd = re.sub(r"^cd\s+\S+\s+&&\s+", "", cmd)  # a command run from a subfolder — named by what it runs
     cmd = re.sub(r"^(?:npx\s+(?:--\s+)?|npm\s+exec\s+(?:--\s+)?|pnpm\s+exec\s+)(?=\S)", "", cmd)
@@ -1137,8 +1209,9 @@ def part_name(cmd: str) -> str:
 
 
 def plan(project: Path, slots: dict, files: list[str], full: bool, base: str, sub, container,
-         no_install=False, baseline=False, integration=False, task=None) -> tuple[list, list[str]]:
-    """[(name, command)], warnings."""
+         no_install=False, baseline=False, integration=False, task=None, pick=None) -> tuple[list, list[str]]:
+    """[(name, command)], warnings. `pick` — a dict to fill with the stack's affected picking of a narrow run:
+    `affected` (narrow | full), `affected_why` (the picker's reason), `commands` (stack commands to run)."""
     warn = []
     verify = [fill(c, project, base, sub, container, task) for c in slots.get("verify.integration" if integration else "verify.commands", [])]
     commands = None
@@ -1173,10 +1246,15 @@ def plan(project: Path, slots: dict, files: list[str], full: bool, base: str, su
     side = [(c, c) for c in side]  # (source command, command to run)
     if side and not full and not baseline and files:
         side = side_pick(project, slots, [c for c, _ in side], side_files if roots else files, base, sub, container, task, warn)
+    why = ""
     if side_files and not stack_files and not full:
         commands = []  # only side files changed: the stack has nothing to pick
+        why = "only side files changed"
     elif not full and slots.get("verify.affected"):
         aff = fill(slots["verify.affected"][0], project, base, sub, container, task)
+        row = own_row(project, task, stack_files)[0] if task else None
+        if row and re.fullmatch(r"T\d+", row) and aff.endswith("maintain/tools/check/affected.py"):  # the workshop picker names the caller's row
+            aff += f" --row {row}"
         env = dict(os.environ, DF_VERIFY_COMMANDS=json.dumps(verify, ensure_ascii=False),  # the module decides what to keep
                    DF_SELFCHECK_MODE="integration" if integration else "",
                    DF_INTEGRATION_FULL_OVER=str(integration_full_over(project)))
@@ -1185,16 +1263,24 @@ def plan(project: Path, slots: dict, files: list[str], full: bool, base: str, su
             res = json.loads(r.stdout)
         except subprocess.TimeoutExpired:
             res = {"full": True, "reason": f"picking the affected: timeout {PART_TIMEOUT}s (DF_PART_TIMEOUT)"}
-        except ValueError:
-            res = {"full": True, "reason": f"picking the affected failed (exit {r.returncode}): {r.stderr.strip()[:300]}"}
+        except ValueError:  # the journal gets the exit code and the error class only: stderr carries machine paths
+            print(f"picking the affected failed — its stderr:\n{r.stderr.strip()[-2000:]}", file=sys.stderr)
+            res = {"full": True, "reason": f"picking the affected failed (exit {r.returncode}): {failure_class(r.stderr)}"}
+        why = str(res.get("reason") or "no reason given")
         if res.get("full"):
-            warn.append(f"full run: {res.get('reason', 'no reason given')}")
+            warn.append(f"full run: {why}")
         else:
             commands = res.get("commands", [])
+            if pick is not None:  # the proof's inputs of each command: the gate judges a red by them
+                pick["_inputs"] = {c: v for c, v in (res.get("inputs") or {}).items() if isinstance(v, list)}
             if res.get("reason"):
                 warn.append(res["reason"])
     elif not full:
-        warn.append("the stack module cannot pick the affected (slot verify.affected) — full run")
+        why = "the stack module cannot pick the affected (slot verify.affected) — full run"
+        warn.append(why)
+    if pick is not None and not full:
+        pick.update(affected="full" if commands is None else "narrow", affected_why=why,
+                    commands=len(verify if commands is None else commands))
     if commands is None:
         commands = verify
     parts = [(part_name(c), c) for c in commands]
@@ -1261,15 +1347,29 @@ def dep_dirs(project: Path, sub) -> list[str]:
 
 
 def base_copy(project: Path, base: str, sub, tmp: Path) -> str | None:
-    """Copy of the base commit into tmp (`git archive`). Dependencies outside git — a real dir: the loader and command
-    wrappers (`vendor/autoload.php`, `composer/`, `bin/`; `node_modules/.bin`) — copies, packages — symlinks: PHP resolves
-    a symlink in `__DIR__`, and a loader via a symlinked `vendor` would load project classes from the working tree.
-    Untracked `.env*` — copies (test environment). Error — as text."""
+    """Copy of the base commit into tmp: a git working tree of the base (`git init`, the project's objects as
+    `alternates` — nothing is written into the project's repository —, `read-tree`, `checkout-index`, `HEAD` at the base;
+    a subproject prefix — the tree of the prefix, no `HEAD`): checks that call `git ls-files` work on it. Dependencies
+    outside git — a real dir: the loader and command wrappers (`vendor/autoload.php`, `composer/`, `bin/`;
+    `node_modules/.bin`) — copies, packages — symlinks: PHP resolves a symlink in `__DIR__`, and a loader via a
+    symlinked `vendor` would load project classes from the working tree. Untracked `.env*` — copies (test
+    environment). Error — as text."""
     prefix = git(project, "rev-parse", "--show-prefix").strip().rstrip("/")
     base = fork(project, base)
-    arch = subprocess.run(["git", "archive", f"{base}:{prefix}" if prefix else base], cwd=project, capture_output=True)
-    if arch.returncode or subprocess.run(["tar", "-x", "-C", str(tmp)], input=arch.stdout, capture_output=True).returncode:
-        return f"copy of base {base} not taken: {arch.stderr.decode(errors='replace').strip()[:200]}"
+    common = Path(git(project, "rev-parse", "--git-common-dir").strip())
+    objects = (common if common.is_absolute() else project / common).resolve() / "objects"
+    steps = [["git", "init", "-q", str(tmp)], None, ["git", "-C", str(tmp), "read-tree", f"{base}:{prefix}" if prefix else base],
+             ["git", "-C", str(tmp), "checkout-index", "-a", "-f", "-u"]]
+    if not prefix:
+        steps.append(["git", "-C", str(tmp), "update-ref", "HEAD", base])
+    for step in steps:
+        if step is None:  # the project's objects are read through alternates: the copy is cheap
+            (tmp / ".git" / "objects" / "info").mkdir(parents=True, exist_ok=True)
+            (tmp / ".git" / "objects" / "info" / "alternates").write_text(f"{objects}\n", encoding="utf-8")
+            continue
+        r = subprocess.run(step, cwd=project, capture_output=True, text=True)
+        if r.returncode:
+            return f"copy of base {base}: git {step[1] if step[1] != '-C' else step[3]} exit {r.returncode} — {r.stderr.strip()[:200]}"
     for d in dep_dirs(project, sub):
         src_d, dst_d = project / d, tmp / d
         if not dst_d.is_dir():
@@ -1324,17 +1424,24 @@ def stand_drop(container, tmp: Path) -> None:
 
 
 def base_failures(project: Path, base: str, parts: list[tuple[str, str, list[str]]], sub, fail_re, log,
-                  container=None) -> tuple[set, list[str]]:
+                  container=None, journal: dict | None = None) -> tuple[set, list[str]]:
     """Lazy base: failed parts [(command, its failures in the tree)] run again on a copy of the base commit in a temp dir
     (`base_copy`); the analyzer there — over the whole project, as with `--baseline`. Returns the copy's failures and the
     reasons a part was not checked: it did not start on the copy, failed as a whole (only «exit N») or failed where it
     passed in the tree (different environment) — its failures are not «inherited» but «base not taken». `container` —
-    the copy inside the project (mounted), dependencies copied, stack commands run in the container as in the tree."""
+    the copy inside the project (mounted), dependencies copied, stack commands run in the container as in the tree.
+    `journal` — a dict filled for the check journal (`checks.jsonl` is committed): `notes` — the same reasons without the
+    part's output tail (its exit code and error class only: the tail carries machine paths and user names), `error` —
+    the copy did not come up at all (the base is not judged)."""
+    jr = journal if journal is not None else {}
+    jr.update(notes=[], error=None)
     tmp = base_temp(project, "jdi-base-", container)
     try:
         err = base_copy(project, base, sub, tmp)
         if err:
-            return set(), [err]
+            nt = en("selfcheck.base-not-taken")
+            jr.update(notes=[f"{nt}: {err.split(' — ')[0]}"], error=err.split(" — ")[0])
+            return set(), [f"{nt}: {err}"]
         if container:
             real_deps(project, sub, tmp)
         cwd = tmp / sub if sub and (tmp / sub / "composer.json").is_file() else tmp
@@ -1353,14 +1460,19 @@ def base_failures(project: Path, base: str, parts: list[tuple[str, str, list[str
             got = {f.replace(str(tmp), str(project)) for f in res["failures"]}
             named = {f for f in got if not EXIT_CODE.search(f)}
             nt = en("selfcheck.base-not-taken")
-            why = tail(" ".join(" ".join(res.get("tail") or []).split()), 240)  # the cause — into the note and the journal row
+            why = tail(" ".join(" ".join(res.get("tail") or []).split()), 240)  # the cause — console and log only
+            cls = FAILURE_CLASS.match(((res.get("tail") or [""])[-1]).strip())  # the journal: exit code and error class
+            how = f"exit {res.get('code')}" + (f", {cls.group(1)}" if cls else "")
             if res["missing"]:
                 notes.append(f"{nt}: {res['name']} did not start on the copy" + (f" — {why}" if why else ""))
+                jr["notes"].append(f"{nt}: {res['name']} did not start on the copy ({how})")
             elif res["code"] and not named:
                 notes.append(f"{nt}: {res['name']} failed as a whole on the copy (exit {res['code']}; environment?)" + (f" — {why}" if why else ""))
+                jr["notes"].append(f"{nt}: {res['name']} failed as a whole on the copy ({how}; environment?)")
             elif not lint and named - set(tree):  # analyzer on the copy covers the whole project, extra there is normal
                 notes.append(f"{nt}: {res['name']} failed on the copy where it passed in the tree "
                              f"({len(named - set(tree))}; the copy's environment differs)")
+                jr["notes"].append(notes[-1])
             else:
                 found |= named
         return found, notes
@@ -1449,6 +1561,11 @@ def test_slots(project: Path, test_file: str, module, slots: dict) -> tuple:
 def cmd_prefix(args) -> int:
     global PART_TIMEOUT
     project = Path(args.project).resolve()
+    try:
+        run_dir = task_tmp(project, args.task)  # the key checked before any write
+    except ValueError as error:
+        print(f"{en('selfcheck.not-run')}: {error}")
+        return 2
     PART_TIMEOUT = part_timeout(project)
     try:
         module, slots, _ = stack_slots(project, args.module)
@@ -1456,13 +1573,13 @@ def cmd_prefix(args) -> int:
         print(error)
         return 2
     tests = sorted({f for f in changed(project, args.base) if TEST_PATH.search(f) and (project / f).is_file()})
-    log_path = journal(project, args.task).parent / f"checks-prefix-{hashlib.sha1(args.test.encode()).hexdigest()[:8]}.log"
+    log_path = run_dir / f"checks-prefix-{hashlib.sha1(args.test.encode()).hexdigest()[:8]}.log"
     stamp = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: E731
 
     def not_run(why: str, files=()) -> int:  # a «not run» row: did not run is not «the fix is not accepted»
         print(f"{en('selfcheck.not-run')}: {why}")
         write_row(project, args.task, {"time": stamp(), "mode": "prefix", "module": module, "base": args.base,
-                                       "test": args.test, "code": 2, "status": "not-run", "reason": why[:300],
+                                       "test": args.test, "code": 2, "status": "not-run", "reason": why,
                                        "files": list(files)})
         return 2
     test_file = test_file_of(project, args.test, tests)
@@ -1493,7 +1610,10 @@ def cmd_prefix(args) -> int:
     tmp = base_temp(project, "jdi-prefix-", args.container)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with lock(project), log_path.open("w", encoding="utf-8") as log:
+        with lock(project, task=args.task, refused=lambda why: not_run(why, [test_file])), \
+                contextlib.ExitStack() as opened:
+            log_path.parent.mkdir(parents=True, exist_ok=True)  # the room check may have trimmed the empty folder
+            log = opened.enter_context(log_path.open("w", encoding="utf-8"))
             err = base_copy(project, args.base, args.sub, tmp)
             if not err and args.container:
                 real_deps(project, args.sub, tmp)
@@ -1541,68 +1661,15 @@ def cmd_prefix(args) -> int:
     return code
 
 
-def _wait_lock(paths: list[Path], waiting: str, timeout_what: str, tag: str = ""):
-    """The first free of the lock files (flock); all busy — wait, over `lock_timeout()` — exit 2."""
-    CACHE.mkdir(parents=True, exist_ok=True)
-    files = [open(p, "a+") for p in paths]  # noqa: SIM115 — never truncate a lock another run holds
-
-    def grab():
-        for f in files:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                f.seek(0)
-                f.truncate()
-                # owner: `parallel.py` ages the hold, reads the mode; `limit=` — this run's part limit for the waiting runs
-                f.write(f"{os.getpid()} {int(time.time())} {tag or 'check'} limit={PART_TIMEOUT}")
-                f.flush()
-                return f
-            except BlockingIOError:
-                continue
-        return None
-    got = grab()
-    if got is None:
-        print(waiting, flush=True)
-        start, limit = time.monotonic(), lock_timeout()
-        while got is None:
-            time.sleep(1)
-            got = grab()
-            if got is None and not os.environ.get("DF_LOCK_TIMEOUT"):  # the holder's part limit (a long integration run)
-                limit = max([limit, *(2 * n for n in map(owner_limit, paths) if n)])
-            if got is None and time.monotonic() > start + limit:
-                print(f"{en('selfcheck.not-run')}: {timeout_what} over {limit} s (DF_LOCK_TIMEOUT; default 2 × the part limit) — a hung run? "
-                      "wait for it or stop it, then repeat", flush=True)
-                sys.exit(2)
-    for f in files:
-        if f is not got:
-            f.close()
-    return got
-
-
-def owner_limit(path: Path) -> int | None:
-    """The part limit the holder of a lock file wrote (`limit=N`); none — None."""
-    try:
-        m = re.search(r"\blimit=(\d+)\b", path.read_text(encoding="utf-8"))
-    except OSError:
-        return None
-    return int(m.group(1)) if m else None
-
-
-def machine_slots() -> int:
-    """Heavy runs at once on this machine across all projects and copies (`/jdi-parallel` stages): each run takes a
-    quarter of the cores (DF_CPUS), so 4 by default, fewer on a small machine; DF_MACHINE_SLOTS overrides."""
-    try:
-        return max(1, int(os.environ.get("DF_MACHINE_SLOTS") or 0) or min(4, max(1, (os.cpu_count() or 4) // 2)))
-    except ValueError:
-        return 4
-
-
 class _Held:
-    def __init__(self, *files):
-        self.files = files
+    """The project's run lock file and the machine slots this run holds; closing releases both."""
+
+    def __init__(self, own, slot):
+        self.own, self.slot = own, slot
 
     def close(self):
-        for f in self.files:
-            f.close()
+        self.slot.close()
+        self.own.close()
 
     def __enter__(self):
         return self
@@ -1611,16 +1678,33 @@ class _Held:
         self.close()
 
 
-def lock(project: Path, mode: str = ""):
-    """One run per project (a queue of parallel agents, one test DB), then one of the machine slots (`machine_slots`):
-    runs of different projects and copies on one machine wait for each other instead of loading it all at once."""
-    own = _wait_lock([CACHE / f"selfcheck-{hashlib.sha1(str(project).encode()).hexdigest()[:10]}.lock"],
-                     "waiting: another check run of this project is in progress",
-                     "another check run of this project holds the lock", mode)
-    n = machine_slots()
-    slot = _wait_lock([CACHE / f"selfcheck-machine-{i}.lock" for i in range(n)],
-                      f"waiting: {n} check runs of other projects or copies on this machine already in progress "
-                      "(DF_MACHINE_SLOTS)", f"all {n} machine slots held")
+def lock(project: Path, mode: str = "", task: str | None = None, refused=None):
+    """One run per project (a queue of parallel agents, one test DB), the room on the machine (`machine.before_heavy`:
+    disk, load, memory), then one of the machine slots (`lock.heavy`): runs of different projects and copies on one
+    machine wait for each other instead of loading it all at once. The holder lines carry the mode, task and copy.
+    A refusal calls `refused(reason)` (the run's `not-run` row) before exit 2."""
+    tag = mode or "check"
+    own = machlock.wait_lock([machlock.project_lock(project)],
+                             "waiting: another check run of this project is in progress",
+                             "another check run of this project holds the lock",
+                             machlock.owner_line(tag, PART_TIMEOUT, task, project))
+    code, lines = machine.before_heavy(project, "run")
+    for line in lines:
+        print(line, flush=True)
+    if code:
+        own.close()
+        print(f"{en('selfcheck.not-run')}: {lines[-1]}", flush=True)
+        if refused:
+            refused(lines[-1])
+        sys.exit(2)
+    try:
+        slot = machlock.heavy(tag, task=task, copy=project, limit=PART_TIMEOUT)
+    except machlock.MachineBusy as busy:
+        own.close()
+        print(f"{en('selfcheck.not-run')}: {busy.line}", flush=True)
+        if refused:
+            refused(busy.line)
+        sys.exit(2)
     return _Held(own, slot)
 
 
@@ -1645,6 +1729,33 @@ def settings_selfcheck(project: Path) -> dict:
 
 SLOW_GROWTH = 1.5  # the median of the last full runs over the first ones — «checks slow down»
 TIME_BASE = "time-base"  # a checks.jsonl row: growth counts from the full runs after the last one
+SELECT_WINDOW = 10  # the last narrow (`--files`) runs of the project the picking signal looks at
+SELECT_FULL = 0.5  # the share of them the stack's picker sent to the full run — over it, «narrow runs go full»
+
+
+def select_signal(project: Path) -> str | None:
+    """«Narrow runs go full» (testing.md#check-budget): over SELECT_FULL of the last SELECT_WINDOW `--files` runs of every
+    task's checks.jsonl had `affected: full` — a line with the three most frequent reasons (paths cut out, so one cause
+    counts once) and what to do; fewer runs with the field (rows before it) — no signal. Reads the journals only."""
+    runs = []
+    for j in checks.project_check_journals(project / "docs" / "tasks"):
+        for line in j.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and r.get("mode") == "files" and r.get("affected") in ("narrow", "full"):
+                runs.append((str(r.get("time", "")), r))
+    last = [r for _, r in sorted(runs, key=lambda x: x[0])[-SELECT_WINDOW:]]
+    full = [r for r in last if r["affected"] == "full"]
+    if len(last) < SELECT_WINDOW or len(full) <= SELECT_FULL * len(last):
+        return None
+    causes = collections.Counter(re.sub(r"\S*[/\\]\S*|\S+\.\w{1,6}\b", "<file>", str(r.get("affected_why") or "no reason"))
+                                 for r in full)
+    top = "; ".join(f"{c} (×{n})" for c, n in causes.most_common(3))
+    return (f"narrow runs go full: {len(full)} of the last {len(last)} --files runs ran every check; frequent reasons: {top} "
+            f"— keep changes within a package, split a large service provider, or narrow the stack's picking rule "
+            f"(approaches/process/testing.md#check-budget)")
 
 
 def load_avg() -> float | None:
@@ -1905,6 +2016,11 @@ def cmd_run(args):
     if why:
         print(f"{en('selfcheck.not-run')}: {why}")
         return 2
+    try:
+        run_dir = task_tmp(project, args.task)  # the key checked before any write: logs and the journal follow it
+    except ValueError as error:
+        print(f"{en('selfcheck.not-run')}: {error}")
+        return 2
     if args.integration and args.baseline:
         sys.exit("--integration and --baseline do not run together: the base is by verify.commands")
     if args.integration:  # a wrong -p silently became 1: a 50-minute strictly sequential run — refuse before any test
@@ -1984,7 +2100,7 @@ def cmd_run(args):
     def not_run(why: str) -> int:  # a «not run» row: the gate reads it as «nothing run — say so in the report»
         row = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": mode, "module": module,
                "base": args.base, "sub": args.sub, "files": files, "hash": digest, "framework": stamp, "code": 2, "status": "not-run",
-               "reason": why[:300], "failures": [], "new": [], "parts": [], "warn": []}
+               "reason": why, "failures": [], "new": [], "parts": [], "warn": []}
         write_row(project, args.task, row)
         return 2
 
@@ -1999,9 +2115,11 @@ def cmd_run(args):
     spare = {fill(c, project, args.base, args.sub, args.container, args.task): fill(fallback(c), project, args.base, args.sub,
                                                                                 args.container, args.task)
              for c in slots.get("verify.commands", []) if fallback(c)}
+    picked = {} if mode == "files" else None  # a narrow run: the affected picking goes into its row
     parts, warn = plan(project, slots, files, args.full or mode == "baseline", args.base, args.sub, args.container,
-                       args.no_install, mode == "baseline", args.integration, args.task)
+                       args.no_install, mode == "baseline", args.integration, args.task, picked)
     warn = pick + warn
+    pin = (picked or {}).pop("_inputs", {})  # inputs of the picked commands — into the part rows
     if args.integration and not parts:
         print(f"no affected integration tests — {en('selfcheck.not-run')}")
         return not_run("no affected integration tests")
@@ -2057,39 +2175,56 @@ def cmd_run(args):
         if go_t is not None and go_t >= PART_TIMEOUT:
             warn.append(f"-timeout {go_v} ≥ the part limit {PART_TIMEOUT} s: a hung package is killed by the part limit "
                         "without Go's goroutine dump — lower selfcheck.integration_timeout or raise selfcheck.part_timeout")
-    held = lock(project, mode)
+    held = lock(project, mode, args.task, refused=lambda why: not_run(why))
     load0 = load_avg()  # after the wait: the neighbours' load, not the queue's
-    log_path = journal(project, args.task).with_name(f"checks-{mode}-{digest[:8]}.log")  # one per run
-    log_path.parent.mkdir(parents=True, exist_ok=True)
+    run_dir.mkdir(parents=True, exist_ok=True)  # the room check may have trimmed the empty folder
+    log_path = run_dir / f"checks-{mode}-{digest[:8]}.log"  # one per run
     prune_logs(log_path, mode)
     results = []
+    prog, labels, stop_tick = None, {}, None
+    if args.full and not args.integration:  # a full run: one progress line per part (a repeated name — numbered)
+        seen = collections.Counter()
+        for name, cmd in parts:
+            seen[name] += 1
+            labels[cmd] = name if seen[name] == 1 else f"{name} #{seen[name]}"
+        prog = progress.Progress("selfcheck-full", list(labels.values()))
+        stop_tick = slow_tick(prog)
     with log_path.open("w", encoding="utf-8") as log:
         if itg_line:
             log.write(itg_line + "\n\n")
         for name, cmd in parts:
             print(f"$ {cmd}", flush=True)
+            if prog:
+                prog.start(labels[cmd])
             res = run_part(name, cmd, cwd, args.container, log, fail_re, skip_re, pass_re, dur_re)
             alt = spare.get(cmd)
             if res["missing"] and alt:  # main command missing in the project — the slot fallback
                 print(f"  {en('selfcheck.not-run')} — fallback: $ {alt}", flush=True)
                 res = run_part(part_name(alt), alt, cwd, args.container, log, fail_re, skip_re, pass_re, dur_re)
             results.append(res)
+            if prog:
+                prog.done(labels[cmd], res["code"], res["sec"])
             state = f"{en('selfcheck.not-run')}: {res['timeout']}" if res.get("timeout") else en("selfcheck.not-run") if res["missing"] else (
                 "ok" if res["code"] == 0 else f"{en('selfcheck.red')} ({len(res['failures'])})")
             print(f"  {state}, {res['sec']} s", flush=True)
+    if prog:
+        stop_tick.set()
+        print(prog.finish(), flush=True)
     base_rows = [r for r in history if r.get("mode") == "baseline"]
     known = set(base_rows[-1]["failures"]) if base_rows and mode != "baseline" else set()
     known |= {f for r in history if r.get("base") == args.base for f in r.get("inherited", [])}  # already checked against the base
     found = sorted({f for r in results for f in r["failures"]})
     new = [f for f in found if f not in known]
-    inherited, lazy_note = [], None
+    inherited, lazy_note, jr, unjudged = [], None, {}, []
     if new and not base_rows and mode != "baseline" and not args.integration:  # lazy base: only what failed
         failed = [(r["name"], r["cmd"], r["failures"]) for r in results if set(r["failures"]) & set(new)]
         with log_path.open("a", encoding="utf-8") as log:
-            at_base, notes = base_failures(project, args.base, failed, args.sub, fail_re, log, args.container)
+            at_base, notes = base_failures(project, args.base, failed, args.sub, fail_re, log, args.container, jr)
         lazy_note = "; ".join(notes) or None
         inherited = [f for f in new if f in at_base]
         new = [f for f in new if f not in at_base]
+        if jr.get("error"):  # the copy did not come up: the reds are not judged, not declared new
+            unjudged, new = new, []
     held.close()
     foreign, expected, breaks = [], [], []
     if mode.removeprefix("integration-").startswith("files"):  # developer in a shared tree: a failure in a foreign file is not theirs, does not hold the gate
@@ -2153,7 +2288,7 @@ def cmd_run(args):
     late = any(r.get("timeout") for r in results)  # a part out of time — not checked, not «new failures»
     unrun = own_unrun(files, args.sub, expected, {p for r in results for p in r.get("passed", [])}) \
         if expected and not new and pass_re else []
-    code = 1 if new else 2 if late or missing_parts or unrun else 0  # a mandatory part that did not run — never green
+    code = 1 if new else 2 if late or missing_parts or unrun or unjudged else 0  # a mandatory part that did not run — never green
     if mode == "baseline":
         code = 2 if not ran or late else 0
     elif not ran:
@@ -2165,10 +2300,13 @@ def cmd_run(args):
            **({"itg_tree": itg_tree} if args.integration else {}),
            **({"full_tree": itg_tree} if args.integration and "+full" in mode else {}),
            "hash": digest, "framework": stamp, "code": code,
-           "failures": found, "new": new, "foreign": foreign, "expected": expected, "inherited": inherited, "base_note": lazy_note,
-           "parts": [{k: r[k] for k in ("name", "code", "sec", "missing", "eyes", "skipped", "slowest", "pkgs") if k in r} for r in results],
+           "failures": found, "new": new, "foreign": foreign, "expected": expected, "inherited": inherited,
+           "base_note": "; ".join(jr.get("notes") or []) or None,  # the journal is committed: no part output
+           **({"base_error": jr["error"]} if jr.get("error") else {}),
+           "parts": [{**{k: r[k] for k in ("name", "code", "sec", "missing", "eyes", "skipped", "slowest", "pkgs") if k in r},
+                      **({"inputs": pin[r["cmd"]]} if r.get("cmd") in pin else {})} for r in results],
            "head": rev(project, "HEAD"),
-           "warn": warn, "load": [load0, load_avg()], "cpus": os.cpu_count(), "par": int(cpus()),
+           "warn": warn, "load": [load0, load_avg()], "cpus": os.cpu_count(), "par": int(cpus()), **(picked or {}),
            **({"status": "not-run", "reason": f"own tests not run: {', '.join(unrun[:5])} — the planned break "
                f"({', '.join(breaks[:3])}) stops their build"} if unrun else {})}
     write_row(project, args.task, row)
@@ -2177,6 +2315,9 @@ def cmd_run(args):
     if "+full" in mode:
         for line in slow_lines(project):
             print(line)
+    signal = select_signal(project) if picked else None
+    if signal:
+        print(signal)
     if mode == "baseline":
         print(f"red base: {len(found)} failures before edits" + "".join(f"\n  {f}" for f in brief(found, NEW_SHOWN)))
         return code
@@ -2217,7 +2358,8 @@ def cmd_run(args):
         print(f"{en('selfcheck.repeated')}: file content — as in the red run {same['time']} — no new round, "
               f"next step — models.py next (approaches/process/models.md, escalation)")
     verdict = en("selfcheck.green") if code == 0 else en("selfcheck.red") if code == 1 else (
-        f"{en('selfcheck.not-run')}: {', '.join(missing_parts)} — not green, the rest ran" if ran and missing_parts
+        f"{en('selfcheck.base-not-taken')}: {jr['error']} — {len(unjudged)} reds are not judged" if unjudged
+        else f"{en('selfcheck.not-run')}: {', '.join(missing_parts)} — not green, the rest ran" if ran and missing_parts
         else f"{en('selfcheck.not-run')}: {row['reason']} — not green; run again after "
              f"{', '.join(dict.fromkeys(b.split(' → ')[-1] for b in breaks if ' → ' in b)) or 'the break'} is done"
         if unrun else en("selfcheck.nothing-run"))
@@ -2229,9 +2371,17 @@ def cmd_run(args):
 DEVELOPER = "jdi-code"
 
 
+MODULE_LIST = "module list not parsed"  # the gate's refusal when `gated_roles` fails
+
+
+class ModuleListError(Exception):
+    """The project's module list or a manifest on it does not parse: which roles the gate holds is unknown."""
+
+
 def gated_roles(project: Path) -> set[str]:
     """Agents the role-finish gate holds: the developer and the performer of every `program` step of the project's
-    direction chains (slot `chain`, `core/contract.md#chain`)."""
+    direction chains (slot `chain`, `core/contract.md#chain`). ModuleListError — the list, a manifest or a chain does not
+    parse (a `requires` without a module, broken JSON): not «not gated» — the caller refuses with the reason."""
     roles = {DEVELOPER}
     try:
         allm = manifests()
@@ -2241,8 +2391,8 @@ def gated_roles(project: Path) -> set[str]:
                 role, _, level = step.partition(":")
                 if level == "program":
                     roles.add(role if role.startswith("jdi-") else f"jdi-{role}")
-    except Exception:  # noqa: BLE001 — modules unparsable: the developer gate stays
-        pass
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise ModuleListError(str(error) or type(error).__name__) from error
     return roles
 
 
@@ -2336,8 +2486,13 @@ def gate(project: Path, task: str, files, agent: str | None = None, fix_review: 
     integration run (slot `verify.integration-files`) — also an `--integration` run. `agent` — the role finishing: not in
     `gated_roles` — pass; the developer — also its files within its `plan.md` row (`scope`); a direction performer —
     its result in docs/tasks/<task>/ is the run input."""
-    if agent and agent not in gated_roles(project):
-        return True, "role not gated"
+    if agent:
+        try:
+            roles = gated_roles(project)
+        except ModuleListError as error:
+            return False, f"{MODULE_LIST}: {error} — fix .jdi/modules.json or the module's module.json and repeat"
+        if agent not in roles:
+            return True, "role not gated"
     try:
         module, slots, _ = stack_slots(project, module, agent or DEVELOPER)
     except ValueError as error:
@@ -2396,8 +2551,16 @@ def last_run(project: Path, history: list, files: list[str], integration: bool, 
             return False, f"the last {kind[2:] if kind.startswith('a ') else kind} ({r['time']}) predates the last edits — run again"
         if r.get("framework") and r["framework"] != framework_stamp(project, integration, module or r.get("module")):  # a row without the field — before L271, taken
             return False, f"the last {kind[2:] if kind.startswith('a ') else kind} ({r['time']}) ran under another framework version — run again by the new rules"
+        if r.get("base_error"):  # the copy of the base did not come up: the reds were not judged
+            return False, (f"{en('selfcheck.base-not-taken')}: {r['base_error']} — reds are not judged; "
+                           "fix the copy environment or run --baseline")
         if r.get("code") == 1:
-            return False, f"the last run is {en('selfcheck.red')}: " + "; ".join(brief(r.get("new", []), 5, 200))
+            mine, other = split_red(r, files)
+            if mine or not other:
+                return False, f"the last run is {en('selfcheck.red')}: " + "; ".join(brief(mine, 5, 200)) + "".join(
+                    "\n" + line for line in not_mine_lines(other))
+            return True, f"{en('selfcheck.green')} (the red is outside your files)" + "".join(
+                "\n" + line for line in not_mine_lines(other))
         gone = [p["name"] for p in r.get("parts", []) if p.get("missing")]
         partly = gone and any(not p.get("missing") for p in r.get("parts", []))
         return True, en("selfcheck.green") if r.get("code") == 0 else (
@@ -2447,6 +2610,9 @@ def cmd_gate(args):
         idle = unchanged(project, args.task, args.files)
         if idle:
             ok, why = False, idle
+    if why.startswith(MODULE_LIST):  # not the role's fail: the gate cannot tell its roles — no attempt
+        print(why)
+        return 2
     if args.accept and why.startswith(NO_RUN):  # the orchestrator accepts before any run of these files: its order, not the role's fail
         print(f"{why} — run selfcheck.py first (the role's run with --files), then gate --accept; no attempt recorded")
         return 2
@@ -2462,7 +2628,8 @@ def cmd_gate(args):
             tid = None if tid in ("state.md", "bug.md") else tid  # short path, /jdi-fix — models.py takes the task key
         sys.path.insert(0, str(DF / "tools" / "models"))
         from models import ENV, record_attempt  # noqa: E402
-        outcome = ENV if ok and (en("selfcheck.nothing-run") in why or en("selfcheck.not-run") in why) else ok  # environment
+        outcome = ENV if ok and (en("selfcheck.nothing-run") in why or en("selfcheck.not-run") in why) \
+            or why.startswith(en("selfcheck.base-not-taken")) else ok  # environment
         record_attempt(project, args.task, role, outcome, why, tid, args.model, "selfcheck.py gate")
     return 0 if ok else 1
 

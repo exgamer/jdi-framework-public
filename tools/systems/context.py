@@ -13,12 +13,13 @@ Library, no command line: a system audit writes the snapshot (`/jdi-audit`, its 
   task's stable key, the same id the project backlog import gets), component, owner, tag, level, bucket (`urgent` | `backlog`
   | `optional` | `outside`), summary, places [`<id>/<path>:<line>`], invariant}].
 - `changes/<id>.json` — events, one file each, never edited (parallel writers do not conflict): id (the file name:
-  component, commit, kind, branch, task), component, branch, commit, time (the commit's, seconds), kind (`hook` |
+  component, commit, kind, branch, task), component, branch, commit, time (the commit's, seconds), seq (recording
+  order, `time.time_ns()` and a counter; orders events of one second — `order`, an old event without it — 0), kind (`hook` |
   `task`), task, base (a branch's merge base with `ref`), calls, routes (the component's whole surface, its project
   map), closed [finding keys]; a task's — dirty (uncommitted edits at its end) and at (its end, seconds); a `ref`
   event's — merged and dropped [ids of this component's earlier events]. The current context = the snapshot + the
   events, applied on read (`view`): the same result in any order of arrival. A hook event of the component's `ref`
-  branch is state (the latest by commit time gives its calls and routes); the other events (other branches; a task's —
+  branch is state (the latest by `order` gives its calls and routes); the other events (other branches; a task's —
   the working tree at its end) — the layer «in work», compared with its base, until a later `ref` event names them
   merged (their commit in the main branch; a dirty task's — a later commit of its branch; then their closed findings
   count) or dropped (a branch gone unmerged — ignored). A new snapshot folds the events its pinned commits contain
@@ -51,6 +52,25 @@ LIMIT = 30              # lines `select` prints
 MAX_LOG = 500           # commits of HEAD a rebased or squashed branch is looked for in
 BUCKETS = ("urgent", "backlog", "optional", "outside")
 USERINFO = re.compile(r"(?<=://)[^/@\s]+@")
+_last_seq = 0  # the last `seq` this process gave: two events in one nanosecond still differ
+
+
+def next_seq() -> int:
+    """The event's recording number: `time.time_ns()`, raised past this process's last one — orders two events whose
+    commit time is the same second."""
+    global _last_seq
+    _last_seq = max(time.time_ns(), _last_seq + 1)
+    return _last_seq
+
+
+def order(e: dict) -> tuple:
+    """Event order: the commit time (seconds), then `seq` (an old event without it — 0), then the commit."""
+    return e.get("time") or 0, e.get("seq") or 0, e.get("commit") or ""
+
+
+def after(hook: dict, task: dict) -> bool:
+    """A hook event's commit is made after a task's end: a later second, or the same second and recorded later (`seq`)."""
+    return (hook.get("time") or 0, hook.get("seq") or 0) > (task.get("at") or 0, task.get("seq") or 0)
 
 
 def folder(ws) -> Path:
@@ -437,7 +457,7 @@ def record(project: Path, task: str = "", closed=(), kind: str = "", commit: str
     kind = kind or ("task" if task or closed else "hook")
     name = f"{_slug(cid)}-{head[:12]}-{kind}-{_slug(branch)}" + (f"-{_slug(task)}" if kind == "task" else "")
     ev = {"id": name, "component": cid, "branch": branch, "commit": head,
-          "time": int(_git(project, "show", "-s", "--format=%ct", "HEAD") or 0), "kind": kind, "task": task,
+          "time": int(_git(project, "show", "-s", "--format=%ct", "HEAD") or 0), "seq": next_seq(), "kind": kind, "task": task,
           **({"via": via} if kind == "hook" and via else {}), "base": "" if branch == ref else _merge_base(project, head, ref), **surface(project, snap), "closed": closed}
     if kind == "task":
         ev.update(dirty=bool(_git(project, "status", "--porcelain")), at=int(time.time()))
@@ -470,7 +490,7 @@ def _merge_base(project: Path, head: str, ref: str) -> str:
 
 def _settle(project: Path, ws: Path, cid: str, ev: dict) -> tuple[list[str], list[str]]:
     """(merged, dropped) — ids of the component's earlier events of other lanes, at this `ref` event: a hook event —
-    its commit in HEAD; a task's — clean: its commit in HEAD; dirty: a commit of its branch made after its end and in
+    its commit in HEAD; a task's — clean: its commit in HEAD; dirty: a commit of its branch made after its end (`after`) and in
     HEAD (`_landed`: merged, rebased or squashed); not merged and its branch gone — dropped. By event, not by branch: a branch merged once and worked on
     again, or a name taken again, is in work again."""
     head = ev["commit"]
@@ -487,7 +507,7 @@ def _settle(project: Path, ws: Path, cid: str, ev: dict) -> tuple[list[str], lis
             continue
         if e.get("kind") == "task" and e.get("dirty"):  # its commit — made here after its end, not pulled
             ok = any(h.get("kind") == "hook" and h.get("via", "post-commit") == "post-commit"
-                     and h.get("branch") == e.get("branch") and h.get("time", 0) >= e.get("at", 0)
+                     and h.get("branch") == e.get("branch") and after(h, e)
                      and _landed(project, h["commit"], head, cache) for h in evs)
         else:
             ok = _landed(project, e["commit"], head, cache)
@@ -528,7 +548,7 @@ def view(ctx: dict, fs: list[dict], events: list[dict]) -> dict:
     at = {(e["component"], e["commit"]): e for e in main}
     now = {}
     for cid, c in comps.items():
-        mine = sorted((e for e in main if e["component"] == cid), key=lambda e: (e.get("time") or 0, e["commit"]))
+        mine = sorted((e for e in main if e["component"] == cid), key=order)
         cur = mine[-1] if mine else c
         now[cid] = {"calls": cur.get("calls") or [], "routes": cur.get("routes") or [], "updates": len(mine),
                     "changed": changed(c, cur) if mine else {}}
@@ -549,7 +569,7 @@ def view(ctx: dict, fs: list[dict], events: list[dict]) -> dict:
     for e in events:
         key = (e["component"], lane(e))
         if e["component"] in comps and e not in main and e.get("id") not in done | gone:
-            if key not in latest or (e.get("time") or 0, e["commit"]) > (latest[key].get("time") or 0, latest[key]["commit"]):
+            if key not in latest or order(e) > order(latest[key]):
                 latest[key] = e
     work, owners = [], {}
     for (cid, br), e in sorted(latest.items()):

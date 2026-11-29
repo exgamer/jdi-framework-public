@@ -119,7 +119,7 @@ def context_data(path, project):
                 payload = event.get("payload") or {}
                 if event.get("type") == "session_meta":
                     cwd = payload.get("cwd")
-                    belongs = isinstance(cwd, str) and Path(cwd).resolve().is_relative_to(project)
+                    belongs = isinstance(cwd, str) and Path(cwd).resolve().is_relative_to(Path(project).resolve())  # a symlinked path
                     try:
                         started = datetime.fromisoformat(str(event.get("timestamp")).replace("Z", "+00:00")).timestamp()
                     except ValueError:

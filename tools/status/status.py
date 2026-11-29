@@ -50,8 +50,6 @@ from terms import forms, rx, starts, which  # noqa: E402
 STOPS_SHOWN = 20
 EVENTS_SHOWN = 20
 DECISIONS_SHOWN = 5
-ROLE_STAGE = {"jdi-analyst": "requirements", "jdi-architect": "design", "jdi-security": "threats", "jdi-qa": "qa",
-              "jdi-code": "code", "jdi-review": "review"}
 # «Now: Phase N» → stage: /jdi (skills/jdi) and /jdi-fix (skills/jdi-fix, state in bug.md)
 PHASES = {"": {0: "context", 1: "exploration", 2: "questions", 3: "answers", 4: "code", 5: "qa", 6: "review", 7: "report",
                8: "rules-log"},
@@ -61,7 +59,7 @@ NOT_RUNS = ("baseline", "attempt", "next", "prefix", "time-base")  # checks.json
 WORSE_THRESHOLD = 30  # %, as `metrics.py summary` by default
 # fixed value lists — one source, the schema (`--vocab` prints them)
 _TASK = json.loads((Path(__file__).with_name("schema.json")).read_text(encoding="utf-8"))["$defs"]["task"]["properties"]
-from roles import ROLES, role_key, role_name  # noqa: E402 — one set for every reader (tools/metrics/roles.py)
+from roles import ROLES, STAGE, role_key, role_name  # noqa: E402 — one set for every reader (tools/metrics/roles.py)
 SCHEMA_ROLES = tuple(_TASK["usage"]["properties"]["roles"]["propertyNames"]["enum"])
 VOCAB = {"plan_status": _TASK["plan"]["properties"]["tasks"]["items"]["properties"]["status"]["enum"],
          "checks_state": _TASK["checks"]["properties"]["state"]["enum"], "roles": list(ROLES),
@@ -183,7 +181,8 @@ def stage(task_dir: Path, place: str | None, src: str | None) -> str | None:
             if s == "exploration":  # analyst, then architect: the furthest artifact
                 s = "design" if "design.md" in files else "requirements"
             return s
-        return ROLE_STAGE.get(rest.strip())  # a role outside the chain — no stage, not its name
+        r = rest.strip()
+        return STAGE.get(role_key(r)) if r.startswith("jdi-") else None  # a role outside the chain — no stage, not its name
     return None  # no «Now» line — not guessed from the files present
 
 

@@ -34,8 +34,9 @@ CACHE = lint.CACHE
 def build_tags() -> list[str]:
     """Build tags of the module's integration run (slot `verify.integration`, `-tags x,y`): golangci analyzes files under
     them too — otherwise integration tests and their helpers pass the gates unanalyzed."""
-    import json
-    slots = json.loads((Path(__file__).resolve().parents[1] / "module.json").read_text(encoding="utf-8"))["slots"]
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "modules"))
+    from manifest import read  # noqa: PLC0415 — the one manifest reader
+    slots = read(Path(__file__).resolve().parents[1]).get("slots", {})
     tags = [w for c in slots.get("verify.integration", []) for m in re.finditer(r"-tags[= ](\S+)", c) for w in m.group(1).split(",")]
     return list(dict.fromkeys(tags))
 

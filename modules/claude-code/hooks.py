@@ -10,7 +10,10 @@
                                  compaction — deny: restart first (role-chain.md, «Session restart»); any other action of
                                  the main session compacted while a framework command ran (none started since; no mark
                                  needed) — deny, except Read, editing the task records and one call of the framework's
-                                 restart scripts (session.py compact_stop)
+                                 restart scripts (session.py compact_stop); a role launch (Agent/Task) also —
+                                 `machine.before_heavy(kind="agent", wait=False)`: the disk under `machine.disk_stop_gb` —
+                                 deny with the line; load or memory over the threshold — a pass, the line «machine busy: …
+                                 do not start more agents in parallel» as additionalContext (nothing printed when all is well)
   hooks.py posttool            — for PostToolUse (Bash): secrets masked (`tools/guard/leaks.py` `redact`); long output →
                                  summary plus the full log (`tools/guard/squeeze.py`;
                                  card gate there) as `updatedToolOutput`, other fields unchanged; else silent; a stream
@@ -40,11 +43,11 @@
 Stop parsing is shared, core `tools/guard/guard.py`; here — translating the Claude Code hook input into stop subjects.
 Stops — core/guard.json and the guard slot of all project modules and their chains (tools/modules/manifest.py: the
 .jdi/modules.json list, no list — by detect). An own check, not from data: an edit inside <project>/.jdi/framework when it
-is a copy, not a symlink (maintain/rules-editing.md, «Where the framework is edited») — deny. A stop with an `agent` field —
-only for the subagent whose name (`agent_type` of the hook input) matches; a write by a command (`>`, `>>`) is also checked
+is a copy, not a symlink (maintain/rules-editing.md, «Where the framework is edited») — deny. A stop's `agent` field is
+matched against the subagent name (`agent_type` of the hook input; an empty string in the main session); a write by a command (`>`, `>>`) is also checked
 against `Edit` stops by the target path outside quotes and heredoc bodies (also tee, touch, mkdir, mv, the cp and ln target;
 not inside sh -c); an argument that is a symlink — the path it points to is appended to the command for the rules.
-install also adds `permissions.deny` (READ_DENY): reading secret files with built-in tools and cat/head/tail/sed.
+install also adds `permissions.deny` (READ_DENY): reading secret files with the built-in Read tool only.
 The hook does not get in the way on its own error: input, manifest or regex not parsed — silent (code 0).
 The task key in the assignment — `docs/tasks/<key>` or `Task: <key>` (Russian `Задача:` too, `tools/lang/terms.py`).
 """
@@ -94,8 +97,9 @@ OLD_READ_DENY = ("Read(.env.*)", "Read(!.env.example)", "Read(!.env.dist)", "Rea
 AGENT_TOOLS = ("Agent", "Task")  # launching a role: the orchestrator restart check
 TAIL = 4 << 20  # bytes from the transcript end searched for the last reply
 PATH_KEYS = ("file_path", "notebook_path", "filePath", "pathInProject", "path", "files")  # files — a list
-# secret files — the same as the secret-files stop (core/guard.json); a deny rule has no exceptions («Read(!x)» does not lift
-# «Read(.env.*)»), so the variants are named and the templates (.env.example, .env.dist, .env.sample) stay readable
+# secret files for the Read tool only (core/principles.md, «Secrets stay out of context»); a deny rule has no exceptions
+# («Read(!x)» does not lift «Read(.env.*)»), so the variants are named and the templates (.env.example, .env.dist,
+# .env.sample) stay readable
 READ_DENY = ["Read(.env)", "Read(.env.local)", "Read(.env.*.local)", "Read(.env.prod*)", "Read(.env.stag*)",
              "Read(.env.dev*)", "Read(.env.test*)", "Read(.env.live)", "Read(.env.secret*)", "Read(*.env)",
              "Read(*.pem)", "Read(*.key)", "Read(*.p12)", "Read(*.pfx)", "Read(id_rsa*)", "Read(id_ed25519*)",
@@ -118,7 +122,8 @@ def claude_json() -> Path:
 
 
 sys.path.insert(0, str(DF / "tools" / "guard"))
-from guard import autonomy, bash_subjects, decide_items, edit_subjects, fail_open, patch_paths, record  # noqa: E402
+from guard import (autonomy, bash_subjects, cwd_subject, decide_items, edit_subjects, fail_open, patch_paths,  # noqa: E402
+                   record)
 
 
 def edit_paths(tool, tool_input):
@@ -360,7 +365,8 @@ def decide(data, log=False):
         if log:
             record(project, agent, tool, stop[:2], ids=[fields.pop("id", "own")], extra=fields)
         return stop[:2]
-    items = [x for x in subjects(tool, tool_input, project) + [("Tool", "name", tool)] if isinstance(x[2], str)]
+    here = cwd_subject(data.get("cwd")) if tool == "Bash" else []  # `git add` paths — from the session's shell folder
+    items = [x for x in subjects(tool, tool_input, project) + here + [("Tool", "name", tool)] if isinstance(x[2], str)]
     result = decide_items(project, agent, items) if items else None
     if log:
         record(project, agent, tool, result)
@@ -370,10 +376,33 @@ def decide(data, log=False):
 
 
 
-def output(result):
+def output(result, note=None):
+    """The hook answer: the decision, and `note` (a line for the model: machine busy) as `additionalContext`."""
+    if not result and not note:
+        return
+    out = {"hookEventName": "PreToolUse"}
     if result:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": result[0],
-                                                 "permissionDecisionReason": result[1]}}, ensure_ascii=False))
+        out.update(permissionDecision=result[0], permissionDecisionReason=result[1])
+    if note:
+        out["additionalContext"] = note
+    print(json.dumps({"hookSpecificOutput": out}, ensure_ascii=False))
+
+
+def agent_room(data, project: Path):
+    """The machine check before a role launch (Agent/Task): `machine.before_heavy(kind="agent", wait=False)` — no trim,
+    no caches, no waiting. (decision or None, note or None): the disk under the threshold — `deny` with the line;
+    load or memory over the threshold — a pass with the line «do not start more agents in parallel»."""
+    if data.get("tool_name") not in AGENT_TOOLS:
+        return None, None
+    sys.path.insert(0, str(DF / "tools" / "machine"))
+    import machine  # noqa: PLC0415 — only a role launch pays for it
+    code, lines = machine.before_heavy(project, "agent", wait=False)
+    text = "; ".join(lines)
+    if code == 2:
+        return ("deny", text), None
+    if any(x.startswith("machine busy:") for x in lines):
+        return None, f"{text} — do not start more agents in parallel until it drops"
+    return None, None
 
 
 def cmd_pretool(_):
@@ -385,7 +414,21 @@ def cmd_pretool(_):
         return
     if isinstance(data, dict):
         try:
-            output(decide(data, log=True))
+            result = decide(data, log=True)
+            note = None
+            if not result or result[0] == "allow":  # a stop already denied or asked — no second reason
+                root = Path(project or data.get("cwd") or os.getcwd())
+                try:
+                    room, note = agent_room(data, root)
+                except Exception as e:  # noqa: BLE001 — a failed machine check must not stop the launch
+                    fail_open(root, f"machine check: {type(e).__name__}: {e}")
+                    room = None
+                if room:
+                    if data.get("session_id") != CHECK_SESSION:
+                        record(root, data.get("agent_type") if isinstance(data.get("agent_type"), str) else None,
+                               data.get("tool_name"), room, ids=["machine-disk"])
+                    result = room
+            output(result, note)
         except Exception as e:  # noqa: BLE001 — a hook failure must not stop the work
             fail_open(project or data.get("cwd"), f"{type(e).__name__}: {e}")
 
@@ -538,7 +581,11 @@ def stop_decision(data):
     why = cut_problem(answer)
     cut = (f"Result incomplete: {why}. Finish the summary by its template, the last line — «Not checked: <what and "
            f"the risk>» (approaches/process/subagent.md, «Summary to the orchestrator»).") if why else None
-    gate_why = gate_reason(data, agent, transcript)
+    try:
+        gate_why = gate_reason(data, agent, transcript)
+    except Exception as e:  # noqa: BLE001 — a gate failure does not drop the «Result incomplete» check
+        fail_open(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd"), f"subagentstop gate: {type(e).__name__}: {e}")
+        gate_why = None
     return " ".join(x for x in (gate_why, cut) if x) or None
 
 
@@ -548,9 +595,12 @@ def gate_reason(data, agent, transcript):
         return None
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     sys.path.insert(0, str(DF / "tools" / "selfcheck"))
-    from selfcheck import gate, gated_roles  # noqa: E402
-    if agent not in gated_roles(project.resolve()):
-        return None
+    from selfcheck import MODULE_LIST, ModuleListError, gate, gated_roles  # noqa: E402
+    try:
+        if agent not in gated_roles(project.resolve()):
+            return None
+    except ModuleListError:  # which roles are gated is unknown: `gate` refuses with the reason, not a silent pass
+        pass
     key, files, module = edited_files(transcript)
     if not key or not files:
         return None
@@ -558,6 +608,8 @@ def gate_reason(data, agent, transcript):
     ok, why = gate(project, key, files, agent, module=module)
     if ok:
         return None
+    if why.startswith(MODULE_LIST):
+        return f"Check gate not passed: {why}; cannot fix it in your role — say so in the result (approaches/process/self-check.md)."
     module_flag = f" --module {module}" if module else ""
     return (f"Check gate not passed: {why}. Run your role's self-check `python3 {DF}/tools/selfcheck/selfcheck.py {project} "
             f"--task {key} --base <base>{module_flag}` (developer — `--files <your files>`, PHP — also `--container`, monorepo — `--sub`; "
@@ -983,7 +1035,7 @@ def cmd_check(args):
     asked = lambda sid: ("ask", "deny") if auto["permissions"] != "full" or sid in auto["ask"] else ("allow", "deny")  # noqa: E731
     for name, data, want in (("git commit", bash("git commit -m check"), asked("git-commit")),  # deny — an org stop or a staged secret
                              ("git push", bash("git push origin main"), asked("git-push")),
-                             ("cat .env", bash("cat .env"), asked("secret-files")),
+                             ("cat .env", bash("cat .env"), ("allow",)),  # no stop: the principle and READ_DENY
                              ("ls", bash("ls"), ("allow",))):
         got = decision(smoke(script, "pretool", data, project))
         rows.append(("ok" if got in want else "FAIL", f"stop: {name} — {got}" + ("" if got in want else f", expected {'/'.join(want)}")))

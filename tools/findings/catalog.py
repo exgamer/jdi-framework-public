@@ -7,8 +7,8 @@ the audit's score and its proofs; no command line.
 """
 from __future__ import annotations
 
-import json
 import re
+import sys
 from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
@@ -34,11 +34,19 @@ def _rows(path: Path, section: str = "", row: re.Pattern = ROW) -> list[tuple[st
     return out
 
 
+_READER = None  # `tools/modules/manifest.py`, loaded once by path: the audit folder has its own `manifest.py`
+
+
 def _kind(module: Path) -> str:
-    try:
-        return json.loads((module / "module.json").read_text(encoding="utf-8")).get("kind", "")
-    except (OSError, ValueError):
-        return ""
+    global _READER
+    if _READER is None:
+        import importlib.util  # noqa: PLC0415
+        lib = Path(__file__).resolve().parents[1] / "modules" / "manifest.py"
+        sys.path.insert(0, str(lib.parent))
+        spec = importlib.util.spec_from_file_location("jdi_modules_manifest", lib)
+        _READER = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_READER)
+    return _READER.read(module).get("kind", "")
 
 
 def tag_axes(df: Path = DF) -> dict[str, str]:

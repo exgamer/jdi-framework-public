@@ -3,8 +3,8 @@
 
   install.py sync <project> [--update] [--force]   — copy: `<project>/.jdi/framework/` and role copies in
                                                      the runtime role directories; shows what changes, then writes
-  install.py sync <project> --link [--maintainer]  — symlinks to the clone (framework maintainer); `--maintainer` adds
-                                                     `maintain/skills/*`
+  install.py sync <project> --link                 — symlinks to the clone (framework maintainer); `--maintainer` —
+                                                     the same as `--link`
   install.py remove <project>                      — remove the copy and roles listed in VERSION, own symlinks
 
 Role copies — only into the folders of slot `runtime.roles` of the project's runtimes (a runtime with its own wrappers
@@ -28,8 +28,8 @@ Over an existing copy (`--update`, a repeated install) — the [SECURITY]/[ERROR
 `.jdi/framework/VERSION` (JSON): clone commit (no git — date), the published base's number (`version.json`, if any), clone path (`clone`: the guard stops edits there from the project), modules, sha1 of every installed file (project-relative).
 A file whose hash differs from VERSION is a local edit: sync stops without `--force` and changes nothing.
 Foreign paths (not in VERSION and not a symlink into the clone) are skipped with a message.
-`.jdi/.gitignore` — local state only (resume mark, session step counter, metrics, model addresses, local settings, map, orchestrator temp files, intro mark,
-module-local files);
+`.jdi/.gitignore` — local state only (resume mark, session step counter, metrics, model addresses, local settings, map, orchestrator and task temp files, logs,
+intro mark, module-local files — `workdir.LOCAL`);
 the project `.gitignore` is never written. Not ignored copy in a git project — a two-line note.
 A project linked to an audit's system context (`systems.py link-audit`) — its git hooks set again after a sync, removed
 by `remove` (`tools/systems/context.py` `hooks`).
@@ -186,7 +186,7 @@ def role_links(project: Path, allm):
             yield from (p for p in sorted(directory.iterdir()) if into_src(p))
 
 
-def role_sources(allm, mods, maintainer=False):
+def role_sources(allm, mods):
     """Shared skill and agent sources selected by the project modules."""
     units, off = {}, set()
     for d in sorted((SRC / "skills").iterdir()):
@@ -195,10 +195,6 @@ def role_sources(allm, mods, maintainer=False):
                 units[f"skills/{d.name}"] = d
             else:  # a core role on demand the project's modules do not ask for (core/modules.md#core-on-demand)
                 off.add(d.name)
-    if maintainer:
-        for d in sorted((SRC / "maintain" / "skills").glob("*/")):
-            if (d / "SKILL.md").is_file():
-                units[f"skills/{d.name}"] = d
     for a in sorted((SRC / "agents").glob("*.md")):
         if a.stem not in off:
             units[f"agents/{a.name}"] = a
@@ -210,9 +206,9 @@ def role_sources(allm, mods, maintainer=False):
     return units
 
 
-def role_units(allm, mods, maintainer=False):
+def role_units(allm, mods):
     """Project-relative destinations for runtimes that read the shared source format."""
-    units = role_sources(allm, mods, maintainer)
+    units = role_sources(allm, mods)
     return {
         f"{directory}/{name}": source
         for directory in sorted(role_dirs(allm, mods))
@@ -448,11 +444,10 @@ def sync_copy(project: Path, update: bool, force: bool) -> int:
     for p in links:
         p.unlink()
         print(f"moved   {p.relative_to(project)}: symlink to the clone → copy")
-    # own role symlinks into the clone that are no longer roles (dangling, maintainer skills on a copy install)
+    # own role symlinks into the clone that are no longer roles (dangling, a removed role)
     for p in role_links(project, allm):
         p.unlink()
-        print(f"removed {p} — symlink to the clone" + (" (maintainer: install.sh --link --maintainer)"
-                                                       if p.name == "jdi-rule" else ""))
+        print(f"removed {p} — symlink to the clone")
     for k in new + changed:
         dst = project / k
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -538,6 +533,8 @@ def nested_go_roots(project: Path) -> list[str]:
 
 
 def sync_link(project: Path, maintainer: bool, force: bool) -> int:
+    if maintainer:
+        print("note    --maintainer = --link")
     allm, mods = selected(project)  # before anything is removed: a refusal leaves the install as it was
     packed = [n for n in mods if "_pack_dir" in allm[n]]
     if packed:
@@ -559,7 +556,7 @@ def sync_link(project: Path, maintainer: bool, force: bool) -> int:
             print(f"stop    {project / FW}: files not installed by JDI remain — move them away and rerun")
             return 1
         print(f"moved   {FW}: copy → symlink to the clone")
-    units = {FW: SRC, **role_units(allm, mods, maintainer)}
+    units = {FW: SRC, **role_units(allm, mods)}
     for p in role_links(project, allm):
         real = os.path.realpath(p)  # dangling, or a module / core role the modules no longer ask for
         if not p.exists() or (any(real.startswith(str(SRC / d) + os.sep) for d in ("modules", "skills", "agents"))
@@ -582,8 +579,6 @@ def sync_link(project: Path, maintainer: bool, force: bool) -> int:
             continue
         dst.symlink_to(src)
         print(f"linked  {dst} -> {src}")
-    if not maintainer and not (project / ".claude" / "skills" / "jdi-rule").exists():
-        print("maint   /jdi-rule (framework maintenance) is not installed — install.sh --maintainer <project>")
     write_local_ignore(project)
     migrate_doc(project)
     return 0

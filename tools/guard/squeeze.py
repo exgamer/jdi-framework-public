@@ -16,8 +16,9 @@ long output, own threshold); no field — every output over LINES when the card 
 builds, installs — by the command or by log-shaped or repeated lines) over WIDE lines → summary; content (files, diffs,
 history, query results, JSON, grep matches) — never; unrecognized output over HUGE lines — head and tail with the cut
 named and the log path; else unchanged.
-Log: `docs/tasks/<key>/logs/<n>.log` — key from `--task`, else the only unfinished task mark of `tools/resume/resume.py`
-whose folder exists; else `.jdi/logs/<n>.log`.
+Log: `.jdi/tmp/tasks/<key>/logs/<n>.log` (`workdir.task_tmp`: never committed; a key with other than letters, digits,
+`_`, `.`, `-` — no log, the output unchanged) — key from `--task`, else the only unfinished task mark of
+`tools/resume/resume.py` whose `docs/tasks/<key>/` exists; else `.jdi/logs/<n>.log`.
 Summary by kind (command, then content): go test, phpunit/pest, pytest — counts, each failed test with its file:line
 lines; linters — count per rule and the first findings; grep — count per file and the first matches; build and other —
 head, tail. Error lines (error, fail, panic, exception, traceback, fatal) are kept, repeats collapsed «(×N)», with the
@@ -303,7 +304,10 @@ def squeeze(project: Path, agent: str | None, command: str, text: str, exit_code
                 return None
             action = "cut"
     key = task or task_key(project)
-    folder = project / "docs" / "tasks" / key / "logs" if key else project / ".jdi" / "logs"
+    try:
+        folder = _load("df_workdir", "tools/modules/workdir.py").task_tmp(project, key) / "logs" if key else project / ".jdi" / "logs"
+    except ValueError:  # a key that would lead the log out of `.jdi/tmp/tasks/` — no log, the output as it is
+        return None
     note = runtime_cut(cut_at) if cut_at else None
     log = write_log(folder, f"{note}\n{text}" if note else text)
     rel = str(log.relative_to(project) if log.is_relative_to(project) else log)

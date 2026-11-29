@@ -16,7 +16,7 @@ Benefit: <what the reader gets>
 Reason to believe: <a fact from «Facts»>
 CTA: <one action>
 Ad marking: <jurisdiction>, <own | paid>, <label or "not required: reason">
-Labels: Ad
+Labels: <labels from «Ad marking», comma-separated, or none>
 Audience: <who reads>
 
 ## Facts
@@ -28,6 +28,10 @@ Audience: <who reads>
 ## Text — telegram
 
 <post text>
+
+## Sources
+
+Snapshots: `sources/S<n>.md` for every fact of «Facts», comma-separated.
 ```
 
 - Text length — characters of the «Text — <channel>» section without blank lines at the edges; Telegram — UTF-16 code units (an emoji — 2); an empty limit — the channel default (telegram 4096, telegram caption 1024).

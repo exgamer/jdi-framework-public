@@ -24,7 +24,8 @@ the artifact's reason first); cut off — no «Not checked:» line among its las
 (roles with a mandatory artifact: a new attempt rewrites it); the role's artifact in
 `docs/tasks/<key>/` is missing or empty (ARTIFACTS; `?name` — checked only when present; a role not listed — a module's
 own role — the answer only); the artifact's template (English and Russian forms — `tools/lang/terms.py`): mandatory
-sections (SECTIONS), `## ` headings only from the template (HEADINGS: `design.md` — exact, `requirements.md` (not in a direction
+sections (SECTIONS), `## ` headings only from the template (HEADINGS: `design.md` — exact, plus the section a project
+module names by `Section:` in its `design.questions` file (`headings`), `requirements.md` (not in a direction
 chain without `code`), `bug.md`, `threats.md` — a form as the prefix), table columns
 (COLUMNS, `threats.md`: each tag of a row's cell (comma-separated) in a catalog or named in `rules-log.md`, «Layer» without a file/function, a test file
 named in «Test» exists and holds the named test), `qa.md` names every AC*, S*.a and I* defined in `requirements.md` (a line starting with the id, not a mention in text) and Th* of `threats.md`
@@ -447,11 +448,32 @@ def coverage_problems(text: str, folder: Path) -> list[str]:
     return [f"qa.md: no case for {', '.join(lost[:8])}{' …' if len(lost) > 8 else ''} (jdi-qa, Step 2)"] if lost else []
 
 
-def template_heading(name: str, heading: str) -> bool:
-    """A `## ` heading is the template's: design.md — a form exactly (plan.md refers to it); other files — a form followed
-    by a non-word character or the end («Invariants (none — omit)», «Decisions needed from the product»)."""
+SECTION_LINE = re.compile(r"^Section:\s*(.+?)\s*$", re.M)
+
+
+def headings(name: str, project: Path | None) -> list[str]:
+    """`## ` headings the file's template allows: the forms of HEADINGS[name]; for `design.md` also the section a module
+    of the project names in its `design.questions` file (a line `Section: <heading>`; `core/modules.md`)."""
+    out = [f for k in HEADINGS[name] for f in forms(k)]
+    if name != "design.md" or project is None:
+        return out
+    try:
+        sys.path.insert(0, str(DF / "tools" / "route"))
+        from route import slot_files  # noqa: PLC0415 — the files of a slot over the project's modules
+        for f in slot_files(project, "design.questions"):
+            if f.is_file():
+                out += [s for s in SECTION_LINE.findall(f.read_text(encoding="utf-8", errors="ignore")) if s not in out]
+    except Exception:  # noqa: BLE001 — modules not parsed: the core template only
+        pass
+    return out
+
+
+def template_heading(name: str, heading: str, allowed: list[str] | None = None) -> bool:
+    """A `## ` heading is the template's (`allowed` — `headings`, else the core template's): design.md — a form exactly
+    (plan.md refers to it); other files — a form followed by a non-word character or the end («Invariants (none —
+    omit)», «Decisions needed from the product»)."""
     h = heading.strip("*_ ").casefold()
-    fs = [f.casefold() for k in HEADINGS[name] for f in forms(k)]
+    fs = [f.casefold() for f in (headings(name, None) if allowed is None else allowed)]
     if name == "design.md":
         return h in fs
     return any(h == f or h.startswith(f) and not h[len(f)].isalnum() for f in fs)
@@ -481,8 +503,9 @@ def template_problems(name: str, text: str, folder: Path, sections: list[str] | 
         if not any(h.startswith(f) for h in heads for f in forms(key)):
             out.append(f"{name}: no section «{forms(key)[0]}»")
     if name in HEADINGS and (name != "requirements.md" or code_route(folder)):
+        allowed = headings(name, folder.parents[2] if len(folder.parents) > 2 else None)
         out += [f"{name}: heading «## {h}» is not in the template — verbatim names ({TEMPLATE[name]})"
-                for h in re.findall(r"^##\s+(.*?)\s*$", text, re.M) if not template_heading(name, h)]
+                for h in re.findall(r"^##\s+(.*?)\s*$", text, re.M) if not template_heading(name, h, allowed)]
     if name in COLUMNS:
         heads = [cells(line) for line in text.split("\n") if line.lstrip().startswith("|") and not is_sep(line)]
         if not any(all(any(starts(c, k) for c in row) for k in COLUMNS[name]) for row in heads):
@@ -814,12 +837,16 @@ def known_roles(project: Path) -> list[str]:
 def gated(project: Path, role: str) -> bool:
     """The role's acceptance ends with `selfcheck.py gate --accept` (developer, `program` step performer): that call writes
     the pass attempt, not this one."""
+    name = role if role.startswith("jdi-") else f"jdi-{role}"
     try:
         sys.path.insert(0, str(DF / "tools" / "selfcheck"))
-        from selfcheck import gated_roles  # noqa: E402
-        return (role if role.startswith("jdi-") else f"jdi-{role}") in gated_roles(project)
-    except Exception:  # noqa: BLE001 — modules unparsable: write the row as before
+        from selfcheck import DEVELOPER, ModuleListError, gated_roles  # noqa: E402
+    except Exception:  # noqa: BLE001 — the gate tool not importable: write the row as before
         return False
+    try:
+        return name in gated_roles(project)
+    except ModuleListError:  # the module list not parsed: the developer is gated in any project
+        return name == DEVELOPER
 
 
 def main():

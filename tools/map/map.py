@@ -21,6 +21,7 @@ Exit code: 0 — ok (incomplete map too — with a warning); 1 — no part was b
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -272,6 +273,8 @@ def about(m: dict, units: dict, patterns: list[str], main_layer: str) -> str:
 
 
 def cmd_build(project: Path, quiet=False, extra: list[str] | None = None) -> int:
+    if _BATCH is not None:
+        _BATCH["fresh"].pop(Path(project).resolve(), None)  # a rebuild — the next `fresh` checks again
     extra = added(project) if extra is None else extra
     cmds = build_commands(project, extra)
     if not cmds:
@@ -345,9 +348,42 @@ def load(project: Path) -> dict | None:
         return None
 
 
+_BATCH: dict | None = None  # inside `batch()`: project → `fresh` result, and a store for callers' own per-pass caches
+
+
+@contextlib.contextmanager
+def batch():
+    """One pass over many tasks (`health.py` — every spend row): `fresh` checks the tree once per project, not git and the
+    whole map per row (minutes on a project with a long history); `store()` keeps a caller's results for the pass. Outside
+    a pass — every call checks again (a process that changes the tree sees it)."""
+    global _BATCH
+    outer = _BATCH is not None
+    if not outer:
+        _BATCH = {"fresh": {}, "store": {}}
+    try:
+        yield
+    finally:
+        if not outer:
+            _BATCH = None
+
+
+def store() -> dict | None:
+    """The current pass's store for a caller's cache (keyed by the caller), None — no pass."""
+    return _BATCH["store"] if _BATCH is not None else None
+
+
 def fresh(project: Path) -> tuple[dict | None, int]:
     """(map for the current tree, code): behind, incomplete or missing — rebuild; no slot — (None, 2), the build failed
-    entirely — (None, 1). An incomplete map — with a warning per failed part."""
+    entirely — (None, 1). An incomplete map — with a warning per failed part. Inside `batch()` — once per project."""
+    if _BATCH is None:
+        return _fresh(project)
+    key = Path(project).resolve()
+    if key not in _BATCH["fresh"]:
+        _BATCH["fresh"][key] = _fresh(project)
+    return _BATCH["fresh"][key]
+
+
+def _fresh(project: Path) -> tuple[dict | None, int]:
     cmds = build_commands(project)
     if not cmds:
         print(NO_SLOT)

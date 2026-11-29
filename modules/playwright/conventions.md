@@ -2,7 +2,9 @@
 
 UI autotests on Python + Playwright + pytest (Page Object Model). Read by `/jdi-qa` in mode `tests` (`skills/jdi-qa/SKILL.md`, Step 3); general code form rules — `core/style.md`.
 
-<a id="other-runner"></a>Runner — by the project: `@playwright/test` in `package.json` of the UI tests folder or a parent — `conventions-ts.md` (the sections below it names apply in TS); `pytest.ini` or Python `playwright` — this file. Another runner — follow its form with the selector, wait and assertion rules below. No UI tests yet and the client is JS/TS — ask the user in the task questions: TS by `conventions-ts.md` or Python by this file.
+<a id="other-runner"></a>Runner — by the project: `@playwright/test` in `package.json` of the UI tests folder or a parent — `conventions-ts.md` (the sections below it names apply in TS); `pytest.ini` or Python `playwright` — this file. Another runner — follow its form with the selector, wait and assertion rules below. No UI tests yet — the offer to set them up: `approaches/process/testing.md#ui-suite-missing`; the client is JS/TS — the same item asks the runner: TS by `conventions-ts.md` or Python by this file.
+
+Reference example — `examples/tariff/`, map «file → rule» — `examples/tariff/README.md`.
 
 Check before handing in: `python3 {DF}/tools/lint/lint.py playwright <UI tests root> [--base <base>]` — rules marked «(lint)» below and early exit; findings are fixed, the printed remainder — by eye.
 
@@ -32,7 +34,7 @@ project/
 <a id="framework"></a>
 ## Helpers in `framework/`
 
-Mechanics two or more tests need — one helper in `framework/`, not a copy per test. A helper has no asserts; on its deadline it raises `AssertionError` with what did not happen.
+Test mechanics (not a scenario step) — one helper in `framework/` from its first use, not a copy per test (`core/style.md`, «Technical mechanics — as a component», O-27). A helper has no asserts; on its deadline it raises `AssertionError` with what did not happen.
 
 | Helper | What it does |
 |---|---|

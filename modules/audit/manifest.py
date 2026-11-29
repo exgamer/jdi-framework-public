@@ -555,12 +555,14 @@ def source_of(ws: Path, r: dict) -> Path | None:
 
 
 def detect(path: Path | None) -> dict:
-    """{stack: [most specific stack modules], chain: [stack modules, general first], role, zone, why}."""
+    """{stack: [most specific stack modules], chain: [stack modules, general first], role, zone, why}. By detection only:
+    a component's committed module list (`.jdi/modules.json` or an old place) is untrusted input — never read here, so
+    it neither replaces the stack or role nor adds the repository's own modules, and no «move it» hint is printed."""
     if path is None:
         return {"stack": [], "chain": [], "role": None, "zone": None, "why": "not cloned yet — audit.py pin",
                 "front": [], "front_why": []}
     lib, allm = _lib(), module_names()
-    names, _ = lib.project_modules(path, allm)
+    names = [n for n, m in allm.items() if lib.detected(m, path) or m.get("default")]
     stacks = [n for n in names if allm.get(n, {}).get("kind") == "stack"]
     chains = {}
     for s in stacks:

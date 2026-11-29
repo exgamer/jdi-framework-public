@@ -57,7 +57,7 @@ Narrower switches instead of the first one: `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT
 
 What compact mode means in work: `/jdi` with a short-path task — questions, the developer, gates, review, as usual; a document opinion — too. A task that breaks a short-path sign (more files or modules, a migration, a sensitive area) or the card's `task_limit`, a non-code direction chain, `--full` — one line with options and a stop before any work. A window of 64K tokens and more — the full orchestrator.
 
-Long bash output (tests, linters, grep) on a small-window card reaches the model as a summary: counts, failed tests with `file:line` and error lines — up to 30, the rest counted, the path of the full log (`docs/tasks/<key>/logs/<n>.log` or `.jdi/logs/`). Card field `squeeze` — `off`, `on` or a line count (`approaches/process/models.md`, «Configs»).
+Long bash output (tests, linters, grep) on a small-window card reaches the model as a summary: counts, failed tests with `file:line` and error lines — up to 30, the rest counted, the path of the full log (`.jdi/tmp/tasks/<key>/logs/<n>.log` or `.jdi/logs/`). Card field `squeeze` — `off`, `on` or a line count (`approaches/process/models.md`, «Configs»).
 
 ## 3a. Hybrid (optional)
 

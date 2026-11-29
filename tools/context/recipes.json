@@ -150,7 +150,7 @@
         {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
         {"p": 1, "checklists": ["Tests and checks", "Formatting", "Checks", "Code form"], "core_rest": 3, "slot_rest": 3, "other": 9},
         {"p": 2, "file": "approaches/process/testing.md"},
-        {"p": 2, "file": "core/principles.md", "sections": ["Gaps and disputes", "Scope", "Honest result"]},
+        {"p": 2, "file": "core/principles.md", "sections": ["Gaps and disputes", "Scope", "Honest result", "Brevity"]},
         {"p": 4, "slot": "test.guide"},
         {"p": 4, "slot": "structure.tests"},
         {"p": 5, "slot": "test.ui"},
@@ -173,7 +173,7 @@
         {"stops": true},
         {"p": 2, "file": "approaches/process/subagent.md", "items": "rest"},
         {"p": 2, "file": "approaches/process/analysis.md"},
-        {"p": 3, "file": "core/principles.md", "sections": ["Scope", "Gaps and disputes"]},
+        {"p": 3, "file": "core/principles.md", "sections": ["Scope", "Gaps and disputes", "Brevity"]},
         {"p": 4, "file": "approaches/process/before-start.md"}
       ],
       "not_in_pack": {

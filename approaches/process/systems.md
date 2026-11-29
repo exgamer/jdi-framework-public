@@ -7,7 +7,7 @@ What the project talks to and what the company runs on — kept between tasks, s
 ### Local systems of this machine <a id="local"></a>
 
 Registered projects of one machine grouped into systems: a component — a registered project or a folder inside it,
-with a role (`frontend`, `backend`, `worker`…); a link — `from` calls `to` over a channel, with a contract reference.
+with a role (e.g. a web client, a server, a worker); a link — `from` calls `to` over a channel, with a contract reference.
 Kept in `systems.json` of the JDI state directory (not in git) by `systems.py local` (`install.sh --systems`):
 `create`, `attach`, `link`; `unlink`, `detach` (with its links), `drop` — a mistake undone. `systems.py show <project>`
 prints the project's links from its side (`out`, `in`, the words of the table below) after its rows — roles read the

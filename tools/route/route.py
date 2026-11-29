@@ -22,7 +22,9 @@ override it (migration, sensitive area, approval before code):
 - sensitive (hard): a path or the request touches an area of `approaches/process/security.md`, «Sensitive areas»
   (authorization, money, incoming integrations, secrets, personal data, files, CI and deploy) — words in English and Russian,
   owned data too («право», «своей парковки», «чужой»);
-- approval (hard): the request names a new service or a new external system.
+- approval (hard): the request names a new service or a new external system;
+- route (hard; only with slot `route` of a project module, `core/modules.md`): a file under its `full` globs. Its `code`
+  globs — files that count as code for `files` (texts too). Glob: `*` crosses `/`; a trailing `/` — everything under.
 Not seen by the script (judgment of `/jdi`): a contract change, an owner-scoped access change hidden in a code file, the
 developer's «small change» limit. A word match errs on the side of excess: in doubt — the larger route.
 Review depth (`--review --base REV --task KEY [--fix-base FILE --findings F …]`; `core/principles.md#review-depth`): the
@@ -49,9 +51,11 @@ import json
 import re
 import subprocess
 import sys
+from fnmatch import fnmatchcase
+from functools import lru_cache
 from pathlib import Path
 
-TEST = re.compile(r"(_test\.go|Test\.php|(^|/)test_[^/]*\.py|_test\.py|\.(spec|test)\.[jt]sx?)$|(^|/)tests?/", re.I)
+TEST =re.compile(r"(_test\.go|Test\.php|(^|/)test_[^/]*\.py|_test\.py|\.(spec|test)\.[jt]sx?)$|(^|/)tests?/", re.I)
 TEXT = re.compile(r"\.(md|txt|rst)$", re.I)
 SKIP = re.compile(r"^(docs/tasks/|\.jdi/|\.claude/|\.opencode/)")
 LAYER_DIRS = {"services", "service", "repositories", "repository", "dto", "dtos", "enums", "controllers", "requests", "http",
@@ -196,15 +200,52 @@ def diff_files(project: Path, base: str, merge_base: bool = False) -> list[str]:
     return out.stdout.split() + new.stdout.split()
 
 
-def code_files(files: list[str]) -> list[str]:
-    """Files that count as code: not skipped, not tests, texts or dependency manifests."""
-    return sorted({f for f in files if not SKIP.match(f) and not TEST.search(f) and not TEXT.search(f) and not DEP_PATH.search(f)})
+MODULES_TOOLS = Path(__file__).resolve().parents[1] / "modules"
+
+
+def slot_files(project: Path, slot: str) -> list[Path]:
+    """Files of a file slot over the project modules and their chains, each once; a broken chain — that module skipped."""
+    sys.path.insert(0, str(MODULES_TOOLS))
+    from manifest import project_slot_files  # noqa: PLC0415 — the module list's owner
+    return project_slot_files(project, slot)
+
+
+@lru_cache(maxsize=None)
+def route_slot(project: Path | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(`full`, `code`) globs of slot `route` over the project modules; no slot — empty. ValueError — a broken file
+    (not skipped: a lost list would let a protected path through the short route)."""
+    if project is None or not (project / ".jdi").is_dir():
+        return (), ()
+    full, code = [], []
+    for f in slot_files(project, "route"):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not all(isinstance(data.get(k, []), list) for k in ("full", "code")):
+                raise ValueError('expected {"full": [glob], "code": [glob]}')
+        except (OSError, ValueError) as e:
+            raise ValueError(f"route.py: slot route {f}: {e}") from None
+        full += [g for g in data.get("full", []) if isinstance(g, str) and g not in full]
+        code += [g for g in data.get("code", []) if isinstance(g, str) and g not in code]
+    return tuple(full), tuple(code)
+
+
+def under(path: str, globs) -> bool:
+    """`path` matches a glob (`*` crosses `/`) or lies under a `dir/` one."""
+    return any(path.startswith(g) if g.endswith("/") else fnmatchcase(path, g) for g in globs)
+
+
+def code_files(files: list[str], project: Path | None = None) -> list[str]:
+    """Files that count as code: not skipped; not tests, texts or dependency manifests — unless slot `route` `code` names them."""
+    code = route_slot(project)[1]
+    return sorted({f for f in files if not SKIP.match(f) and (under(f, code) or (
+        not TEST.search(f) and not TEXT.search(f) and not DEP_PATH.search(f)))})
 
 
 def signs(files: list[str], text: str, project: Path | None = None) -> list[tuple[str, bool, bool, str]]:
     """[(sign, broken, hard, detail)]."""
     files = sorted({f for f in files if not SKIP.match(f)})
-    code = code_files(files)
+    code = code_files(files, project)
+    full = route_slot(project)[0]
     mm = ModuleMap(project)
     mods = sorted({mm.label(f) for f in code if not MIGRATION_PATH.search(f)})  # a migration — its own (hard) sign
     hits = lambda rx: [f for f in files if rx.search(f)]  # noqa: E731
@@ -213,6 +254,7 @@ def signs(files: list[str], text: str, project: Path | None = None) -> list[tupl
     tw = {k: words(rx) for k, rx in (("mig", MIGRATION_TEXT), ("api", API_TEXT), ("dep", DEP_TEXT), ("sens", SENSITIVE_TEXT),
                                       ("appr", APPROVAL_TEXT))}
     detail = lambda fs, ws: "; ".join(x for x in (", ".join(fs[:5]), ", ".join(f"«{w}»" for w in ws[:5])) if x)  # noqa: E731
+    routed = [f for f in files if under(f, full)]
     return [
         ("files", not code or len(code) > 3, False,
          f"{len(code)} code" + (f" (+{len(files) - len(code)} tests/texts)" if len(files) > len(code) else "")
@@ -223,7 +265,7 @@ def signs(files: list[str], text: str, project: Path | None = None) -> list[tupl
         ("dependency", bool(dep or tw["dep"]), False, detail(dep, tw["dep"])),
         ("sensitive", bool(sens or tw["sens"]), True, detail(sens, tw["sens"])),
         ("approval", bool(tw["appr"]), True, detail([], tw["appr"])),
-    ]
+    ] + ([("route", bool(routed), True, detail(routed, []))] if full else [])
 
 
 def main(argv: list[str]) -> int:
@@ -241,6 +283,11 @@ def main(argv: list[str]) -> int:
     project = Path(a.project).resolve()
     if not project.is_dir():
         print(f"route.py: no directory {project}")
+        return 2
+    try:
+        route_slot(project)
+    except ValueError as e:
+        print(e)
         return 2
     text = sys.stdin.read() if a.text == "-" else a.text
     files = [Path(f).resolve().relative_to(project).as_posix() if Path(f).is_absolute() else f for f in a.files]
@@ -279,7 +326,7 @@ def main(argv: list[str]) -> int:
             print(f"route.py: --fix-base {a.fix_base!r}: no state file (write it before the fix: --save-state)")
             return 2
         now = state(project, list(before) + files)
-        fixed = code_files([f for f in set(before) | set(now) if before.get(f, "-") != now.get(f, "-")])
+        fixed = code_files([f for f in set(before) | set(now) if before.get(f, "-") != now.get(f, "-")], project)
     if a.review:
         task_dir = project / "docs" / "tasks" / a.task.strip("/")
         for name in ("requirements.md", "bug.md", "state.md"):
@@ -287,7 +334,7 @@ def main(argv: list[str]) -> int:
                 text += "\n" + (task_dir / name).read_text(encoding="utf-8", errors="replace")
     res = signs(files, text, project)
     if a.review:
-        if not code_files(files):  # tests or texts alone — the review is still short
+        if not code_files(files, project):  # tests or texts alone — the review is still short
             res = [(n, False if n == "files" else b, h, d) for n, b, h, d in res]
         threats = (task_dir / "threats.md").is_file()
         res.append(("threats", threats, True, f"docs/tasks/{a.task.strip('/')}/threats.md" if threats else ""))
@@ -305,7 +352,7 @@ def main(argv: list[str]) -> int:
     hard = [n for n, b, h, _ in res if b and h]
     print("route: short" if not broken else f"route: full — {', '.join(broken)}")
     print("--short: allowed" if not hard else f"--short: impossible: {', '.join(hard)}")
-    stop = compact_stop(project, res, len(code_files(files)))
+    stop = compact_stop(project, res, len(code_files(files, project)))
     if stop:
         print(stop)
         if stop.startswith("compact: stop"):

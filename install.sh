@@ -5,7 +5,7 @@
 # — .jdi/framework/VERSION. Only into the project, not ~/.claude: skill and agent descriptions load into every session.
 # ~/.claude/dev-framework (the previous version) is not touched. Source — this repository; --update refreshes the copy:
 # shows what will change, does not overwrite local edits of the copy without --force. Symlinks (to the clone, edits
-# visible at once) — --link; --maintainer — symlinks plus rule maintenance (/jdi-rule, maintain/README.md). A previous symlink installation becomes a copy on a normal run.
+# visible at once) — --link (--maintainer — the same, plus the maintainer's tools in --doctor). A previous symlink installation becomes a copy on a normal run.
 # Also — the runtime (slot runtime.install of the runtime module, tools/modules/runtime.py): hooks, stops before action,
 # resume after a session restart and the /jdi-intro tour hint. Project modules (.jdi/modules.json, core/contract.md), language (.jdi/settings.json)
 # and models — setup wizard tools/install/wizard.py.

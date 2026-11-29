@@ -1,7 +1,7 @@
 {
   "name": "business",
   "version": "0.1.0",
-  "contract": "0.28",
+  "contract": "0.30",
   "kind": "direction",
   "title": "Business analysis",
   "description": "Direction «business analysis»: market, competitors, unit economics, conclusions and recommendations — figures with sources and dates, recomputed by a program, checked by a fact-checker and a critic",

@@ -52,13 +52,14 @@ import metrics  # noqa: E402
 from models import ATTEMPT, Models, compact, current_model, journal_rows  # noqa: E402
 from roles import role_key  # noqa: E402
 import settings  # noqa: E402 — `.jdi/settings.json`'s owner (tools/modules)
+from workdir import TASK_TMP, WORK  # noqa: E402 — the task's run files folder (`pack.py task` writes the pack there)
 
 MODES = ("ab", "on", "off")
 MIN, GAIN, WORSE = 8, 0.2, 0.1
 CODE_MIN = 6  # finished tasks an arm of the code A/B (short and fix tasks are fewer than plan rows)
 RECORD = "ab.json"  # docs/tasks/<key>/ab.json — the task's recorded arms
 BUDGET = 40000  # tokens of the pack without a code model card (pack.py task — the card's role_budget otherwise)
-PACK_LINE = ("Context: docs/tasks/{key}/pack-{tid}-context.md — start from it; open a file only for what it lacks "
+PACK_LINE = (f"Context: {WORK}/{TASK_TMP}/pack-{{tid}}-context.md — start from it; open a file only for what it lacks "
              "(its «do not change the signature» marks are for rules-pack models: you — impact-analysis.md as usual)")
 
 

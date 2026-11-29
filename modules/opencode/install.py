@@ -82,7 +82,7 @@ NATIVE_BASH = {
     "db-schema": ["dropdb *", "pg_restore *"],
     "db-volume": ["docker compose down -v*", "docker volume rm *", "docker volume prune*"],
 }
-# reading secret files with the built-in read tool — the same files as the secret-files stop (core/guard.json)
+# reading secret files with the built-in read tool only (core/principles.md, «Secrets stay out of context»)
 READ_DENY = ["*.env", "*.env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*id_rsa*", "*id_ed25519*", "*.netrc", "*.pgpass",
              "*.git-credentials", "auth.json", "*/auth.json", "credentials*.json", "*/credentials*.json"]
 READ_ALLOW = ["*.env.example", "*.env.dist", "*.env.sample"]

@@ -26,3 +26,5 @@ modules/go/lint/gocheck/gocheck
 .jdi/resume.json
 .jdi/intro-shown
 .jdi/stops.jsonl
+.jdi/logs/
+.jdi/guard.log

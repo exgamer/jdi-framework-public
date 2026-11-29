@@ -1240,7 +1240,7 @@ func embeddedFixtureIDs(dir string, patterns []string, out map[string]bool) {
 }
 
 func artifactRefMsg(ref string) string {
-	return fmt.Sprintf("task artifact reference %q: docs/tasks/ is not in the repository — write what and why, without an item ID (task-artifact-ref-in-code)", ref)
+	return fmt.Sprintf("task artifact reference %q: a task artifact is not a lasting reference (core/style.md, «Comments») — write what and why, without an item ID (task-artifact-ref-in-code)", ref)
 }
 
 const crossContextMsg = "entry point of context %s imports context %s — contexts share code only through workflows, domains or internal/common (layer-dependency-forbidden)"

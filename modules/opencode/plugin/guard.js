@@ -29,7 +29,7 @@ export const DENY_PREFIX = "JDI, stop:"
 export const ASK_PREFIX = "JDI, user's \"yes\" needed:"
 const COMPACT =
   'JDI: include in the summary verbatim — "Context compacted. If a framework command is running (/jdi, /jdi-fix, /jdi-mr, ' +
-  "/jdi-rule, /jdi-review, /jdi-security, /jdi-parallel, /jdi-audit), the framework rules are now only a retelling: compact mode (.jdi/pack-orchestrator.md " +
+  "/jdi-review, /jdi-security, /jdi-parallel, /jdi-audit), the framework rules are now only a retelling: compact mode (.jdi/pack-orchestrator.md " +
   "exists) — first re-read .jdi/pack-orchestrator.md in full, then the restart steps; do not start new agents, wait for " +
   `the running ones, record their results and offer a restart by ${DF}/approaches/process/role-chain.md, «Session restart» ` +
   '(re-read the whole section; in opencode — /new, then \'continue\'). No framework command — do nothing."'

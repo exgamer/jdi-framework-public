@@ -1006,8 +1006,7 @@ class Wizard:
                         "other": base["other"], "stats": self.local_settings.get(STATS_KEY),
                         "packs": self.settings.get("packs", {}),
                         "warn_line": self.settings.get("warn_line") is not False,
-                        "kind": ("maintainer" if (self.project / ".claude" / "skills" / "jdi-rule").exists() else "link")
-                        if (self.project / ".jdi" / "framework").is_symlink() else "copy",
+                        "kind": "link" if (self.project / ".jdi" / "framework").is_symlink() else "copy",
                         "models": {"mode": self.models_mode(), "model": local,
                                    "url": ((self.local_doc.get("models") or {}).get(local) or {}).get("url") if local else None,
                                    "cloud": c.get("default") if self.models_mode() == "hybrid" else None,

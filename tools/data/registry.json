@@ -89,7 +89,7 @@
       "owner": [
         "tools/modules/settings.py"
       ],
-      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, warn_line, ui_app {start, cwd, url, ready, timeout, stand}, untrusted_code [path]",
+      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, machine {disk_stop_gb, disk_warn_gb, load_wait_x, load_warn_x, memory_wait, mem_wait_pct, wait_min, cache_gb, tmp_gb, tmp_days, narrow_min} (defaults — tools/machine/machine.py), warn_line, ui_app {start, cwd, url, ready, timeout, stand}, untrusted_code [path], task_artifacts (local | committed; the user's choice)",
       "same_in_copies": true,
       "writers": [
         "tools/install/wizard.py",
@@ -165,7 +165,7 @@
       "owner": [
         "tools/systems/context.py"
       ],
-      "fields": "component, branch, commit, time, kind (hook | task), task, calls, routes, closed [finding keys], merged, dropped [lanes]"
+      "fields": "component, branch, commit, time, seq, at, kind (hook | task), task, calls, routes, closed [finding keys], merged, dropped [lanes]"
     },
     "system-context.log": {
       "where": ".jdi/tmp/",

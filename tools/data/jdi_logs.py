@@ -91,6 +91,14 @@ def hook_failure(project):
             pass
 
 
+def slow_hook(project, hook, seconds):
+    """A hot path over its budget on a live project (`resume.py hook`): the workshop sees which project and how long."""
+    try:
+        append("feedback", [{**metadata(Path(project)), "kind": "slow-hook", "hook": hook, "seconds": round(seconds, 1)}])
+    except OSError:
+        pass
+
+
 def task_feedback(project, key, usage_failed=False):
     """Index framework-scoped signals by task and row; source text stays in the project."""
     if not VALID_TASK.fullmatch(key) or key in {".", ".."}:

@@ -102,6 +102,19 @@ repos:
   without network); `--host-keys` — dependencies by this machine's tools → `coverage.json`; `--elsewhere` — allowed only
   in another environment, not measured; `--timeout` — seconds per command (900), over it — «not run» with the reason.
   Failed tests with a report — the percent with a note in the report.
+- Own modules of a repository (rows of its `.jdi/modules.json` with a `source` not `{DF}/…`) — untrusted input, read only by
+  the user's permission per repository: `audit.py pin <ws> --own-modules ID/NAME,ID/NAME` (a bare NAME — refused, exit 2:
+  one «yes» never covers a module name in every repository) puts their text slots (`checklist`, `review.checks`,
+  `review.tags`, `structure`, `style`, `security`; clean of control, bidi and invisible characters, up to 200 lines a file)
+  into `brief.md` between marked lines, «rules of the repository» — they add checks, the framework's rules win; the
+  permission holds the clone's commit and the sha256 of `module.json`. A path outside the clone after `realpath` and every
+  executable slot — «not read». Without the permission the clone's own list is not read at all, a list at an old place
+  (`.claude/df-modules.json`) — never: the slot table is the detection plus the role's direction, and `scan`, `coverage`
+  use the framework's modules only.
+  `audit.py own-checks <ws> [--run ID …] [--timeout S]` — the last step of Phase 8: their `verify.commands` run in the
+  clone only for an allowed module and a repository of `--run`, in an environment without tokens and keys, the process
+  group killed over the timeout, the output's end masked → `scan/own-checks.json`; otherwise «not run: reason», exit 0.
+  A project without an own module — one row «no own module», the audit ends.
 - C4 — `c1`, `c2`, `c3-<id>`, `deployment-<id>` by `map`, `dynamic-<scenario>` by `merge` (`tools/c4/c4.py`).
 - `audit.py clean <ws> [--keep [ID …]]` — deletes the clones `repos/<id>` after the run; nothing outside `repos/`.
 - Scores — `score.py`; their numbers (penalties by level, the share of an unconfirmed [SECURITY], the exposure of a trust

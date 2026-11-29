@@ -22,7 +22,7 @@ Answer: <go | no-go | go if <conditions>> — <the findings and scenario it rest
 
 ## Key risks
 
-- <location, seasonality, competition, a key assumption> — <scenario or sensitivity row>.
+- <risk: regulation, entry barriers, competitors' response, supply, location, seasonality, a key assumption> — likelihood: <high | medium | low> (<why>); impact: <what changes — scenario or sensitivity row>; mitigation: <what reduces it>.
 
 ## Next steps
 

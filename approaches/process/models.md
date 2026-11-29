@@ -37,7 +37,7 @@ A role model with `rules: pack` does not read its files in full: before launch t
 Line in the role's brief:
 
 ```
-Pack: docs/tasks/<key>/pack-<T>-<role>-rules.md — read instead of Step 1
+Pack: .jdi/tmp/tasks/<key>/pack-<T>-<role>-rules.md — read instead of Step 1
 ```
 
 Other SKILL steps — as usual. `rules: full` — no pack, rules in full.
@@ -52,7 +52,7 @@ The full request — the runtime's fixed part (base prompt, tool schemas, MCP �
 <a id="task-context"></a>
 ## Task context
 
-A developer with `rules: pack` also gets a context pack: `python3 {DF}/tools/context/pack.py task --project <project root> --task <key> --id <T>` → `docs/tasks/<key>/pack-<T>-context.md`: task files, `design.md` "Layer contracts", facts from code — calls to the task files' symbols outside the task (count and places), the package's test helpers, field types of nearby entities; from the map — types and signatures of neighbors in own and adjacent layers without implementation, and declarations of changed files ±5 lines; budget — the window left after the rules pack (below). In the brief — the line `Context: docs/tasks/<key>/pack-<T>-context.md — do not read neighbors in full`.
+A developer with `rules: pack` also gets a context pack: `python3 {DF}/tools/context/pack.py task --project <project root> --task <key> --id <T>` → `.jdi/tmp/tasks/<key>/pack-<T>-context.md` (generated, not committed): task files, `design.md` "Layer contracts", facts from code — calls to the task files' symbols outside the task (count and places), the package's test helpers, field types of nearby entities; from the map — types and signatures of neighbors in own and adjacent layers without implementation, and declarations of changed files ±5 lines; budget — the window left after the rules pack (below). In the brief — the line `Context: .jdi/tmp/tasks/<key>/pack-<T>-context.md — do not read neighbors in full`.
 
 <a id="context-ab"></a>A developer on a strong model (`rules: full`), `/jdi` Phase 4 and the short path (not `/jdi-fix`, not a fix round): before its first launch for a row, after the row's model is chosen (`models.py pick`, when the config picks) — `python3 {DF}/tools/context/ab.py arm <project root> --task <key> --id <T>` (a group — its id `T3+T4`; short path — `S`): it decides the arm, builds the pack for `pack` itself and prints the brief lines — put them in the brief as they are (`Context A/B: <arm> <T>`, for `pack` also `Context: … — start from it; open a file only for what it lacks`). Mode — `.jdi/settings.json` `context_pack`: `ab` (default — a stable half of the rows: the measurement is the project's own tasks, no extra runs), `on`, `off`. A fix round of the row — the same brief lines, not a new `arm`. The developer's result — `result.py check code … --id <T>` (the row's attempts are the quality side of the A/B; short path — no `--id`: its attempts go under the task key, as `selfcheck.py gate --accept` writes them). `python3 {DF}/tools/context/ab.py report <project root>` — first launches by arm: start tokens, tokens, failed attempts of their rows, the verdict; the user switches `context_pack` by it.
 

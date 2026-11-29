@@ -16,6 +16,7 @@ Slot `product.results`. Result — a file in `docs/tasks/<key>/` named as below;
 | `meeting.md` | `results/meeting.md` | decisions, task readiness, questions |
 | `roadmap.md` | `results/roadmap.md` | stages, goals, periods, dependencies |
 
+- <a id="form-text"></a>A form field — the point, the criterion and a link; per `core/principles.md#brevity`.
 - <a id="form-none"></a>A list section may hold one item `- none`.
 - <a id="form-size"></a>Size: `<n>d` (days) or `<n>h` (8h = 1d).
 - <a id="form-period"></a>Period: `YYYY-MM`, `YYYY-MM-DD`, `YYYY-Qn` or `<start>..<end>`.

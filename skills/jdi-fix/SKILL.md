@@ -58,9 +58,9 @@ Before it — the base signal `python3 {DF}/tools/git/sync.py <project root> --b
 
 ## Phase 5 — Result
 
-First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); the bug came as a tracker key — the result back to its issue, `{DF}/approaches/process/role-chain.md#tracker-result` (its plan — in the message below, the write on «yes»); after this phase's own spend line (below) — `python3 {DF}/tools/health/health.py <project root> --task <key> --write` (as `/jdi` Phase 7 «signals»).
+First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); the bug came as a tracker key — the result back to its issue, `{DF}/approaches/process/role-chain.md#tracker-result` (its plan — in `result.md` below, the write on «yes» asked in chat); after this phase's own spend line (below) — `python3 {DF}/tools/health/health.py <project root> --task <key> --write` (as `/jdi` Phase 7 «signals»).
 
-Then one message, copied to `docs/tasks/<key>/result.md`:
+Then the list below goes to `docs/tasks/<key>/result.md`; in chat — as in `/jdi`, Phase 7 (`{DF}/core/principles.md#brevity`, «Chat»):
 - symptom and cause — one line each; where fixed (files);
 - bug test: path and name; check on the pre-fix copy — fails / not run (why); full run — result;
 - the same defect in neighboring places — fixed / out of scope; impact — what was run;
@@ -69,8 +69,8 @@ Then one message, copied to `docs/tasks/<key>/result.md`:
 - the line `Not checked: <what and the risk>` (`{DF}/core/principles.md#not-checked`);
 - `--hotfix` — branch from the hotfix base and a line about carrying the fix over per the organization's branch flow (slot `org.git`); no slot `org.git` or a library package — `--hotfix` does not apply, branch from `main` (`{DF}/approaches/process/git.md`, "Branches");
 - usage — `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --task-kind fix --route fix` (slot `runtime.usage`; none — "spend not measured"), a line in the result;
-- ready to commit: branch and message per `{DF}/approaches/process/git.md` and slot `org.git` (`docs/tasks/<key>/` is not committed — `git.md`, "Commits"), no Claude/AI signatures (`{DF}/core/principles.md`, "Git"). **Commit and push — only after an explicit "yes".**
+- ready to commit: branch and message per `{DF}/approaches/process/git.md` and slot `org.git` (task artifacts — `git.md`, "Commits"), no Claude/AI signatures (`{DF}/core/principles.md`, "Git"). **Commit and push — only after an explicit "yes".**
 
 `result.md` written — `python3 {DF}/tools/guard/result.py final <project root> <key>` before the message: exit 1 — fix `result.md` and repeat.
 
-Then — the `rules-log.md` review, as in `/jdi`, Phase 8 (mark — `resume.py done jdi-fix <key>`; when reviewed in a new session with maintenance installed — `set jdi-rule …`). A bug whose class a rule can catch — a row in `rules-log.md` proposing "framework: a tag in the catalog and a checklist item (core or stack)" (`{DF}/core/rules-evolution.md`, "When to add").
+Then — the `rules-log.md` review, as in `/jdi`, Phase 8 (mark — `resume.py done jdi-fix <key>`). A bug whose class a rule can catch — a row in `rules-log.md` proposing "framework: a tag in the catalog and a checklist item (core or stack)" (`{DF}/core/rules-evolution.md`, "When to add").
