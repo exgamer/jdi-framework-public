@@ -17,11 +17,15 @@ in the project's language not to paste personal data, secrets and corporate info
 
   resume.py set <command> <task> [--flags "<flags>"]   — mark: /<command> [flags] <task>
                                                        (with the runtime session id — slot runtime.session-self)
-  resume.py done <command> <task>                      — remove the mark
-  resume.py list                                       — unfinished commands of the project
+  resume.py done <command> <task> [--note TEXT]        — remove the mark; the task is finished (`docs/tasks/<task>/result.md`
+      exists) — also rewrites its «Now» line (`plan.md`, `state.md` or `bug.md`) to «Now: done — TEXT» (default — today's
+      UTC date) via `journal.finish_now`; no `result.md` or no «Now» line — only the mark is removed
+  resume.py list                                       — unfinished commands of the project; a mark running in another live
+      session (slot `runtime.session-state`, `session_alive`) — with the tail «running in session <id> — do not continue»;
+      the hook names such marks apart and does not offer them (unknown state — the mark stays continuable)
   resume.py ready <command> <task>                     — the session is ready to restart (role-chain.md, «Session restart»,
       steps 1–3 done): under a runtime that restarts itself (env JDI_RUN_SIGNAL — Claude Code under `run.py`) writes
-      .jdi/tmp/restart-ready.json with the line to type after `/clear` (the mark's command) and prints «auto restart: on»
+      .jdi/state/restart-ready.json with the line to type after `/clear` (the mark's command) and prints «auto restart: on»
       — end the turn; otherwise «auto restart: off» — the user restarts by hand
   (set/done/list take --project <dir> when the current dir is not in the project, e.g. in the framework repo)
   resume.py hook                                       — for SessionStart: stdin — hook JSON, stdout — context
@@ -37,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -44,10 +49,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
-from workdir import LEGACY, work_path  # noqa: E402
+from workdir import LEGACY, state_path, state_paths, work_path  # noqa: E402
 
 MARK = Path(".jdi") / "resume.json"
-READY = Path(".jdi") / "tmp" / "restart-ready.json"  # read by the runtime's end-of-turn hook (Claude Code — hooks.py stop)
+READY = "restart-ready.json"  # in `.jdi/state/`; read by the runtime's end-of-turn hook (Claude Code — hooks.py stop)
+ALIVE_TIMEOUT = 10  # seconds for the slot `runtime.session-state`: a slow slot must not slow the session start
 INTRO_MARK = Path(".jdi") / "intro-shown"
 MAX_AGE = timedelta(days=14)
 # no <project>/.jdi/framework (framework removed) — the hook stays silent instead of failing on every start
@@ -144,13 +150,19 @@ def age(e):
     return f"{minutes // (24 * 60)} d ago"
 
 
-def context(entries):
+def context(entries, running=()):
+    """The hook's text. `running` — (mark, session id) of marks that run in another live session: named apart, not
+    offered for continuing; the choice «one/several» is by `entries` (the marks to continue)."""
     rows = "\n".join(f"- `{line(e)}` — marked {age(e)}" for e in entries)
+    busy = "\n".join(f"- `{line(e)}` runs in session `{sid}` — do not continue it" for e, sid in running)
     pick = ("One command — continue it." if len(entries) == 1
             else "Several commands — ask in one line which one to continue.")
+    if not entries:
+        return ("JDI: unfinished work in this project (mark `.jdi/resume.json`) runs in another live session — "
+                f"do not continue it:\n{busy}\nDo not offer to continue and do not remind.")
     return (
         "JDI: unfinished work in this project (mark `.jdi/resume.json`):\n"
-        f"{rows}\n"
+        f"{rows}\n" + (f"Not to continue:\n{busy}\n" if busy else "") +
         "If the user's first message asks to continue (\"continue\", \"go on\", \"ok\", «дальше», «продолжай», «го» etc.) — "
         "it continues this command: call its skill (name without \"/\", arguments — the rest of the line) as if "
         f"the user had typed it; the skill's Phase 0 (Step 1) — again, then from the stopping point by the task artifacts, as the skill says. {pick} "
@@ -200,6 +212,55 @@ def session_id(project: Path) -> str | None:
     return None
 
 
+def session_alive(project: Path, sid: str) -> bool | None:
+    """Does session `sid` run now (slot `runtime.session-state`: the first command + ` --session <sid>`, field
+    `session_alive`); no slot, an error, a timeout, no field — None (unknown: the mark stays continuable). Never raises.
+    Proof input substitution (no change of behaviour): `DF_SESSION_ALIVE` — a JSON `{session: bool}` or a mode:
+    `none` (no slot), `fail` (a failed slot), `slow` (a slot over the timeout); `DF_SESSION_ALIVE_LOG` — a file the
+    asked ids are appended to."""
+    try:
+        log = os.environ.get("DF_SESSION_ALIVE_LOG")
+        if log:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(sid + "\n")
+        fake = os.environ.get("DF_SESSION_ALIVE")
+        if fake is not None:
+            if fake in ("none", "fail"):
+                return None
+            if fake == "slow":
+                subprocess.run("sleep 30", shell=True, capture_output=True, timeout=ALIVE_TIMEOUT)
+                return None
+            alive = json.loads(fake).get(sid)
+            return alive if isinstance(alive, bool) else None
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "usage"))
+        import session as rt  # noqa: PLC0415
+        for cmd in rt.runtime_cmds(project, "runtime.session-state")[:1]:
+            r = subprocess.run(f"{rt.fill(cmd, project)} --session {shlex.quote(sid)}", shell=True, capture_output=True,
+                               text=True, timeout=ALIVE_TIMEOUT)
+            alive = json.loads((r.stdout.strip().splitlines() or ["{}"])[-1]).get("session_alive")
+            return alive if isinstance(alive, bool) else None
+    except Exception:  # noqa: BLE001 — a session check must not break the start: the mark stays continuable
+        return None
+    return None
+
+
+def split_running(project: Path, entries: list, caller: str | None) -> tuple[list, list]:
+    """(marks to continue, [(mark, session id)] running in another live session): running — the mark has a `session`
+    other than `caller` and `session_alive` is True; a mark without a session, the caller's own, unknown — to continue."""
+    go, busy = [], []
+    asked: dict[str, bool] = {}  # one slot call per distinct session per call
+    for e in entries:
+        sid = e.get("session")
+        if isinstance(sid, str) and sid and sid != caller:
+            if sid not in asked:
+                asked[sid] = session_alive(project, sid) is True
+        if isinstance(sid, str) and sid and sid != caller and asked[sid]:
+            busy.append((e, sid))
+        else:
+            go.append(e)
+    return go, busy
+
+
 def cmd_set(args):
     project = target(args)
     args.task = same_task(project, args.task)
@@ -222,14 +283,25 @@ def cmd_done(args):
     left = [e for e in entries if (e["command"], e["task"]) != (args.command, args.task)]
     save(project, left)
     print("mark removed" if len(left) < len(entries) else "no mark")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
+    import journal as j  # lazy: journal imports resume at the top
+    key = j.mark_key(args.task)
+    folder = project / "docs" / "tasks" / key
+    if "/" in key or key in ("", ".", "..") or not folder.is_dir():
+        return
+    note = args.note or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    written = j.finish_now(folder, note)
+    if written:
+        line = next(x for x in written.read_text(encoding="utf-8", errors="replace").splitlines()
+                    if j.NOW_LINE.match(x))
+        print(f"{line.strip()} in {written.name}")
 
 
 def write_ready(project: Path, next_line: str) -> bool:
     """The restart-ready mark for the runtime's end-of-turn hook; False — no self-restarting runtime (no JDI_RUN_SIGNAL)."""
     if not os.environ.get("JDI_RUN_SIGNAL"):
         return False
-    path = project / READY
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path = state_path(project, READY, write=True)
     path.write_text(json.dumps({"time": now().isoformat(timespec="seconds"), "next": next_line,
                                 "signal": os.environ["JDI_RUN_SIGNAL"]}, ensure_ascii=False) + "\n")
     return True
@@ -241,7 +313,7 @@ READY_MAX_SEC = 600  # a restart mark older than this — a session that did not
 def signal_restart(project: Path, stop_hook_active=False) -> str | None:
     """The line the runtime types after a fresh start, the signal written and the marks removed; None — nothing to do."""
     sig = os.environ.get("JDI_RUN_SIGNAL")
-    ready = project / READY
+    ready = state_path(project, READY)
     if not sig or stop_hook_active or not ready.is_file():
         return None
     try:
@@ -255,8 +327,8 @@ def signal_restart(project: Path, stop_hook_active=False) -> str | None:
     if not isinstance(nxt, str) or not nxt.strip() or not 0 <= old <= READY_MAX_SEC:
         return None
     Path(sig).write_text(json.dumps({"next": nxt}, ensure_ascii=False), encoding="utf-8")
-    ready.unlink(missing_ok=True)
-    (project / ".jdi" / "tmp" / "restart-requested.json").unlink(missing_ok=True)  # a stage's agent stop: the new session works
+    for p in (*state_paths(project, READY), *state_paths(project, "restart-requested.json")):
+        p.unlink(missing_ok=True)  # the ready mark and a stage's agent stop (the new session works), both locations
     return nxt
 
 
@@ -273,9 +345,12 @@ def cmd_ready(args):
 
 
 def cmd_list(args):
-    entries = load(target(args))
+    project = target(args)
+    entries = load(project)
+    busy = {id(e): sid for e, sid in split_running(
+        project, entries, session_id(project) if any(e.get("session") for e in entries) else None)[1]}
     for e in entries:
-        print(f"{line(e)}\t{age(e)}")
+        print(f"{line(e)}\t{age(e)}" + (f"\trunning in session {busy[id(e)]} — do not continue" if id(e) in busy else ""))
     if not entries:
         print("no unfinished commands")
 
@@ -367,7 +442,11 @@ def cmd_hook(_):
             pass
     entries = load(project)
     if entries:
-        parts.append(context(entries))
+        caller = data.get("session_id")
+        if not (isinstance(caller, str) and caller):
+            caller = session_id(project) if any(e.get("session") for e in entries) else None
+        go, busy = split_running(project, entries, caller)
+        parts.append(context(go, busy))
     brief = journal(project)
     if brief:
         parts.append(brief)
@@ -486,6 +565,7 @@ def main():
     d = sub.add_parser("done")
     d.add_argument("command", choices=COMMANDS)
     d.add_argument("task")
+    d.add_argument("--note", default="")
     d.set_defaults(func=cmd_done)
     ls = sub.add_parser("list")
     ls.set_defaults(func=cmd_list)

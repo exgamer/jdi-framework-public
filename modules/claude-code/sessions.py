@@ -16,6 +16,10 @@
         `LONG` tools (Monitor, a blocking TaskOutput, WebFetch, MCP tools) — 10 min; an agent call — judged by every agent
         transcript changed since the call; pending_tool — its name (`agent:<tool>` for an agent's call), `AskUserQuestion`
         — waits for the user's answer in that window.
+  sessions.py state <folder> --session <id>
+      — the same JSON plus `"session_alive": bool`: session `<id>` works — its transcript or an agent's changed within
+        60 min and a `claude` process of the folder is not the caller's (`CLAUDE_PID`; unset — at least two processes,
+        as one may be the caller); no transcript of `<id>` — false.
   sessions.py self
       — the calling session (slot `runtime.session-self`): `{"session", "runtime_pid"}` from `CLAUDE_CODE_SESSION_ID` and
         `CLAUDE_PID` of the command's environment (none — null); a watch left by a cleared session is taken over by it.
@@ -42,6 +46,7 @@ BASH_DEFAULT_MS = 120_000  # Claude Code cuts a foreground command at its timeou
 LONG_SEC = 600  # tools that legitimately run long before their result
 LONG = ("Monitor", "WebFetch", "WebSearch")
 TAIL = 256 * 1024
+SESSION_FRESH_MIN = 60  # a named session's transcript (or its agent's) changed this recently — it may still be running
 
 
 def claude_pids() -> list[int] | None:
@@ -167,7 +172,7 @@ def under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip("/") + "/")
 
 
-def state(folder: Path) -> dict:
+def state(folder: Path, sid: str | None = None) -> dict:
     now = time.time()
     root = os.path.realpath(folder)
     found = claude_pids()
@@ -200,10 +205,24 @@ def state(folder: Path) -> dict:
         waiting, tool = True, call["name"]
     working = bool(pids) and bool(call) and not waiting and call["name"] not in ("Agent", "Task") \
         and not call["input"].get("run_in_background") and now - call["since"] <= limit_sec(call)  # a long command runs
-    return {"alive": bool(pids), "pids": pids, "session": newest.stem if newest else None, "idle_min": idle,
-            "busy": idle is not None and (bool(pids) or not seen) and (idle < BUSY_SEC / 60 or running > 0 or working),
-            "agents_running": running,
-            "waiting_permission": waiting, "pending_tool": tool, "pending_id": call["id"] if waiting else None}
+    out = {"alive": bool(pids), "pids": pids, "session": newest.stem if newest else None, "idle_min": idle,
+           "busy": idle is not None and (bool(pids) or not seen) and (idle < BUSY_SEC / 60 or running > 0 or working),
+           "agents_running": running,
+           "waiting_permission": waiting, "pending_tool": tool, "pending_id": call["id"] if waiting else None}
+    if sid is not None:
+        out["session_alive"] = session_alive(sid, pids, [times[p] for p in mains if p.stem == sid]
+                                             + [times[a] for a in agents if a.parent.parent.name == sid], now)
+    return out
+
+
+def session_alive(sid: str, pids: list[int], stamps: list[float], now: float) -> bool:
+    """Session `sid` still works: its transcript or an agent's changed within SESSION_FRESH_MIN and a `claude` process
+    of the folder is not the caller's own (`CLAUDE_PID`; unknown — at least two processes: one may be the caller)."""
+    if not stamps or now - max(stamps) > SESSION_FRESH_MIN * 60:
+        return False
+    own = os.environ.get("CLAUDE_PID", "")
+    others = [p for p in pids if not (own.isdigit() and p == int(own))]
+    return len(others) >= (1 if own.isdigit() else 2)
 
 
 def self_state() -> dict:
@@ -216,11 +235,16 @@ def main() -> int:
     if sys.argv[1:] == ["self"]:
         print(json.dumps(self_state()))
         return 0
-    if len(sys.argv) != 3 or sys.argv[1] != "state":
+    args = sys.argv[1:]
+    sid = None
+    if len(args) == 4 and args[2] == "--session" and args[3]:
+        sid = args[3]
+        args = args[:2]
+    if len(args) != 2 or args[0] != "state":
         print(__doc__)
         return 2
-    folder = Path(sys.argv[2]).expanduser().resolve()
-    print(json.dumps(state(folder)))
+    folder = Path(args[1]).expanduser().resolve()
+    print(json.dumps(state(folder, sid)))
     return 0
 
 

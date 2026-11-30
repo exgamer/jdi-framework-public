@@ -10,7 +10,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 LEASE_ENV = "JDI_CODEX_STAGE_LEASE"
-LEASES = Path(".jdi/tmp")
+LEASES = Path(".jdi/state")  # new leases (`workdir.STATE`)
+OLD_LEASES = Path(".jdi/tmp")  # leases of a wrapper started before the move: still read
+FRESH_MIN = 60  # a lease older than this is not a live session
 
 
 def write_state(path, state):
@@ -42,12 +44,52 @@ def event_state(project, session, busy):
     value = os.environ.get(LEASE_ENV)
     if value:
         path = Path(value)
-        if path.parent.resolve() == (project / LEASES).resolve() and path.is_file():
+        if path.parent.resolve() in {(project / d).resolve() for d in (LEASES, OLD_LEASES)} and path.is_file():
             write_state(path, {"session": session, "busy": busy})
 
 
+def lease_files(project):
+    return [p for d in (LEASES, OLD_LEASES) for p in sorted((project / d).glob("codex-session-*.lock"))]
+
+
+def held(path):
+    """Is the lease lock held by a live wrapper (None: unreadable)."""
+    try:
+        with path.open() as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return None
+    return False
+
+
+def stage_alive(project, session):
+    """Does Codex session `session` run now: a lease held under flock, its JSON names the session and is at most
+    FRESH_MIN old, and it is not this process's own lease. No leases at all — None (unknown)."""
+    paths = lease_files(project)
+    if not paths:
+        return None
+    own = os.environ.get(LEASE_ENV)
+    own = Path(own).resolve() if own else None
+    for path in paths:
+        if own is not None and path.resolve() == own:
+            continue
+        if held(path) is not True:
+            continue
+        target = path.with_suffix(".json")
+        try:
+            state = json.loads(target.read_text(encoding="utf-8"))
+            fresh = time.time() - target.stat().st_mtime <= FRESH_MIN * 60
+        except (OSError, ValueError):
+            continue
+        if isinstance(state, dict) and state.get("session") == session and fresh:
+            return True
+    return False
+
+
 def stage_state(project):
-    paths = list((project / LEASES).glob("codex-session-*.lock"))
+    paths = lease_files(project)
     if not paths:
         return {}
     live = []

@@ -24,8 +24,8 @@
   session.py restart-stop <project root> --tokens N [--compacted]
       — for a runtime's pre-action hook before launching a role (`restart_stop`): a framework command running (resume mark)
         and the orchestrator context over min(250K, 70% of the window) or compacted, or a parallel stage that asked a
-        restart (`.jdi/tmp/restart-requested.json`, `parallel.py restart-request`) — the deny reason on stdout, exit 1;
-        else nothing, exit 0. The reason names the next step: a stage copy (`.jdi/tmp/parallel-prompt.md`) —
+        restart (`.jdi/state/restart-requested.json`, `parallel.py restart-request`) — the deny reason on stdout, exit 1;
+        else nothing, exit 0. The reason names the next step: a stage copy (`.jdi/state/parallel-prompt.md`) —
         `parallel.py restart-request`; under a self-restarting runtime (env JDI_RUN_SIGNAL) — `resume.py ready`; else
         «/clear» by the user. A runtime module calls it from its pre-action hook (`runtime.ops`, «restart with resume»).
   library `compact_stop` — for a runtime's pre-action hook on any action of a session compacted while a framework command
@@ -53,7 +53,7 @@ sys.path.insert(0, str(DF / "tools" / "data"))
 from jdi_logs import task_feedback  # noqa: E402
 from manifest import ROOT, manifests, project_modules  # noqa: E402
 from terms import forms  # noqa: E402
-from workdir import work_path  # noqa: E402
+from workdir import state_path, work_path  # noqa: E402
 from stats import share  # noqa: E402
 
 LIMIT = 250_000  # context above it — each step re-reads too much
@@ -136,7 +136,7 @@ def restart_stop(project: Path, tokens, compacted, here=None, started=None, info
     info = {} if info is None else info
     if os.environ.get("JDI_NO_RESTART_STOP"):
         return None
-    mark = project / ".jdi" / "tmp" / "restart-requested.json"  # `parallel.py restart-request` of this stage
+    mark = state_path(project, "restart-requested.json")  # `parallel.py restart-request` of this stage
     if mark.is_file():
         try:
             req = json.loads(mark.read_text(encoding="utf-8"))
@@ -258,7 +258,7 @@ def compact_stop(commands, kind: str, target) -> str | None:
             "restart all the same; the stop off — env JDI_NO_RESTART_STOP=1.")
 
 
-STAGE_PROMPTS = ("parallel-prompt.md", "parallel-restart.md")  # `.jdi/tmp/` of a stage copy: `parallel.py prompt`
+STAGE_PROMPTS = ("parallel-prompt.md", "parallel-restart.md")  # `.jdi/state/` of a stage copy: `parallel.py prompt`
 STAGE_RE = re.compile(r"^Task key: (\S+?)\.?$.*?^Parallel program: ([^\n]+)$", re.M | re.S)
 
 
@@ -267,7 +267,7 @@ def stage_of(project: Path) -> tuple[str, str, str] | None:
     m = None
     for f in STAGE_PROMPTS:
         try:
-            m = m or STAGE_RE.search((project / ".jdi" / "tmp" / f).read_text(encoding="utf-8"))
+            m = m or STAGE_RE.search(state_path(project, f).read_text(encoding="utf-8"))
         except OSError:
             continue
     if not m:

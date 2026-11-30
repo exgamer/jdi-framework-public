@@ -44,6 +44,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import py_docker  # noqa: E402 — the image and the Python version, one source with the stand
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "machine"))
+import containers  # noqa: E402 — the run label: one source with the cleanup
+
 SKIP = {".venv", "venv", "node_modules", ".git"}
 PYTEST_COV = "pytest-cov==7.0.0"
 EXCLUDE = "--exclude=./.venv --exclude=./.git --exclude='*/__pycache__' --exclude=./.pytest_cache --exclude=./.mypy_cache"
@@ -75,7 +78,7 @@ def cpus() -> str:
 
 
 def docker(image: str, plat: str, mounts: dict[Path, str], cmd: str, env: dict, extra: tuple = ()) -> subprocess.CompletedProcess:
-    args = ["docker", "run", "--rm", "--init", "--cpus", cpus(), *(["--platform", plat] if plat else []), *extra,
+    args = ["docker", "run", "--rm", *containers.run_labels("py-coverage"), "--init", "--cpus", cpus(), *(["--platform", plat] if plat else []), *extra,
             "-w", "/tmp"]
     if sys.platform.startswith("linux"):
         args += ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]

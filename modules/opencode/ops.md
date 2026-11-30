@@ -4,7 +4,7 @@ Operation unavailable — fallback: roles run sequentially in one context, the r
 
 | operation | in opencode | fallback |
 |---|---|---|
-| role in a separate context | subagent: tool `task` with `subagent_type` — a `jdi-*` agent from `<project>/.opencode/agents/` (a wrapper over `agents/jdi-*.md`, installed by `install.py`); the brief — field `prompt` | the role runs in the orchestrator context by its `skills/*/SKILL.md` |
+| role in a separate context | before a `task` launch the plugin runs `tools/machine/machine.py agent` (resource check: low disk — the launch is denied, a load note is appended to the result; no python3 or a failure — no decision); subagent: tool `task` with `subagent_type` — a `jdi-*` agent from `<project>/.opencode/agents/` (a wrapper over `agents/jdi-*.md`, installed by `install.py`); the brief — field `prompt` | the role runs in the orchestrator context by its `skills/*/SKILL.md` |
 | parallel and in background | several `task` calls in one response; background — `background: true` only with `OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true`, a background result reaches the orchestrator as a message `<task … state="completed">` | one at a time, no background |
 | resume an agent with its context | `task` with the same `task_id` (subagent session id — from `<task id="…">` of the result); its context size — `opencode export <task_id>` (message tokens) | a new agent with task artifacts in the brief |
 | agent cut off | result `task_error` or a result missing mandatory template parts; the agent's step limit — `steps` (install.py writes the card's `task_limit.steps` into a server-model agent) | a result missing mandatory parts — cut off |

@@ -895,28 +895,12 @@ def root_mark(project: Path) -> str:
     return hashlib.sha256(str(project.resolve()).encode()).hexdigest()[:12]
 
 
-def no_machine_paths(project: Path, text: str) -> str:
-    """A journal text without machine paths (the journal is committed): the project root → `.`, the temp folder →
-    `$TMPDIR`, the home folder → `~` — a refusal line names the disk path or the copy it holds."""
-    for real, mark in ((project, "."), (Path(tempfile.gettempdir()), "$TMPDIR"), (Path.home(), "~")):
-        for p in sorted({str(real), str(real.resolve())}, key=len, reverse=True):
-            if len(p) > 1:
-                text = text.replace(p, mark)
-    return text
-
-
-REASON_MAX = 300  # a journal row's reason fields are cut to this, after their paths are replaced
-REASON_FIELDS = ("reason", "affected_why")
-
-
 def write_row(project: Path, task: str, row: dict) -> None:
-    """A row into the task's check journal through its owner; the task folder is made if missing. Its texts — without
-    machine paths (`no_machine_paths`); the reason fields are then cut to `REASON_MAX` here, not by callers: a cut
-    before the replacement could split a path and leave its head in the journal."""
+    """A row into the task's check journal through its owner; the task folder is made if missing. Machine paths and the
+    cut of the reason fields — in the owner (`journal.append_check`), not here: a cut before the replacement could split
+    a path and leave its head in the journal."""
     d = project / "docs" / "tasks" / task
     d.mkdir(parents=True, exist_ok=True)
-    row = {k: no_machine_paths(project, v) if isinstance(v, str) else v for k, v in row.items()}
-    row = {k: v[:REASON_MAX] if k in REASON_FIELDS and isinstance(v, str) else v for k, v in row.items()}
     if not checks.append_check(d, {**row, "root": root_mark(project)}):
         print(f"check journal not written: {journal(project, task)}", file=sys.stderr)
 

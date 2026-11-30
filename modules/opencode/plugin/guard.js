@@ -2,6 +2,7 @@
 // post-compaction reminder and long bash output squeezed for a small-window model card (modules/opencode/ops.md).
 // Installed as a re-export line in <project>/.opencode/plugins/jdi-guard.js (install.py): opencode calls every export
 // of a plugin file, so the project re-exports only DfGuard.
+// Before a `task` launch: machine resources (tools/machine/machine.py agent) — a refusal on low disk, a load note appended to the result.
 // Stop parsing is shared, core tools/guard/guard.py; here — translating an opencode tool call into its input.
 // A plugin or python3 failure does not get in the way: no decision — the action goes on (like a silent Claude Code hook).
 // No import of tools/lang/terms.py from JS: the bilingual tokens below mirror its keys (prompt.task, guard.stop).
@@ -15,6 +16,7 @@ const SELFCHECK = path.join(DF, "tools", "selfcheck", "selfcheck.py")
 const RESUME = path.join(DF, "tools", "resume", "resume.py")
 const SQUEEZE = path.join(DF, "tools", "guard", "squeeze.py")
 const MODELS = path.join(DF, "tools", "models", "models.py")
+const MACHINE = path.join(DF, "tools", "machine", "machine.py")
 const SQUEEZE_MIN = 20 // this many lines or fewer — no python3 call (the least card `squeeze` line count, models.py)
 export const ASK_MARK = "DF_ASK" // permission.bash "DF_ASK=*": "ask" — set by install.py
 const MIN_CHARS = 20 // near-empty answer, as MIN_CHARS of tools/guard/result.py
@@ -184,6 +186,17 @@ export function squeeze(project, agent, command, out, exit) {
   }
 }
 
+// resources before a role launch (tools/machine/machine.py agent): {deny, note}; no python3 or a failure — no decision
+export function agentRoom(project) {
+  try {
+    const r = python([MACHINE, "agent", "--project", project])
+    const v = JSON.parse(r.out || "{}")
+    return v && typeof v === "object" ? { deny: v.deny || null, note: v.note || null } : {}
+  } catch {
+    return {}
+  }
+}
+
 function editedPaths(tool, args, project) {
   const req = request(tool, args)
   if (!req || req.bash || req.sql) return []
@@ -208,6 +221,7 @@ export const DfGuard = async ({ directory, worktree, client }) => {
   const edits = new Map() // session → files edited with edit tools
   const gated = new Set() // subagent sessions already sent back by the gate
   const resumed = new Map() // session → resume context (once per session)
+  const notes = new Map() // `task` callID → machine load note, appended to the result in tool.execute.after
   const note = (input) => {
     if (input?.sessionID && input?.agent) agents.set(input.sessionID, input.agent)
   }
@@ -215,6 +229,11 @@ export const DfGuard = async ({ directory, worktree, client }) => {
     "chat.message": async (input) => note(input),
     "chat.params": async (input) => note(input),
     "tool.execute.before": async (input, output) => {
+      if (input.tool === "task") {
+        const room = agentRoom(project)
+        if (room.deny) throw new Error(`${DENY_PREFIX} ${room.deny}`)
+        if (room.note && input.callID) notes.set(input.callID, room.note)
+      }
       const req = request(input.tool, output?.args)
       if (!req) return
       apply(input.tool, output.args, decide(project, agents.get(input.sessionID), req))
@@ -232,7 +251,11 @@ export const DfGuard = async ({ directory, worktree, client }) => {
           if (short !== null) output.output = short
           return
         }
-        if (input.tool !== "task" || !output || typeof output.output !== "string") return
+        if (input.tool !== "task") return
+        const note = notes.get(input.callID)
+        notes.delete(input.callID)
+        if (!output || typeof output.output !== "string") return
+        if (note) output.output += `\n\nJDI: ${note}`
         const a = input.args || {}
         const child = output.metadata?.sessionId
         if (roleName(a.subagent_type || "").startsWith("jdi-") && !a.background) {

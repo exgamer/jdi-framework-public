@@ -4,9 +4,11 @@
   machine.py check [--project P] [--kind run|agent] [--no-wait]   — print the lines, exit 0 (go) or 2 (refused)
 
 Also a library: `before_heavy(project, kind)` — what `selfcheck.py`, the other heavy runs and the agent hook call before a heavy step.
-Order: `.jdi/tmp` trim, build cache check (kind `run`), disk (under `machine.disk_stop_gb` free — refuse, code 2), room
-(load above cores × `machine.load_wait_x`, memory pressure — wait up to `machine.wait_min`, then go with a line).
-Kind `agent` (the agent start hook) skips the trim and the caches; with `wait=False` it only names the reason.
+Order: `.jdi/tmp` trim, build cache check, the framework's Docker leftovers (`containers.maybe_clean`, once in ten minutes;
+kind `run`), disk (under `machine.disk_stop_gb` free — refuse, code 2, the line names `containers.py clean` with the
+reclaimable size), room (load above cores × `machine.load_wait_x`, memory pressure — wait up to `machine.wait_min`, then
+go with a line).
+Kind `agent` (the agent start hook) skips the trim, the caches and Docker; with `wait=False` it only names the reason.
 
 Thresholds — section `machine` of `.jdi/settings.json` (`DEFAULTS` below), then the old `parallel_watch` keys.
 Test overrides: `DF_MACHINE=cores,mem_gb,load` (the memory field is read by `mem_gb`), `DF_DISK_GB=<free GB of every path>`,
@@ -42,7 +44,6 @@ DEFAULTS = {"disk_stop_gb": 10, "disk_warn_gb": 15, "load_wait_x": 1.0, "load_wa
             "mem_wait_pct": 10, "wait_min": 30, "cache_gb": 30, "tmp_gb": 2, "tmp_days": 14, "narrow_min": 5}
 OLD_KEYS = {"disk_gb": "disk_warn_gb", "load_x": "load_warn_x", "cache_gb": "cache_gb"}  # `parallel_watch` → `machine`
 POLL_S = 30  # the wait loop's step (a proof sets it small)
-TRIM_DIRS = ("tasks", "checks")  # `.jdi/tmp/` folders of run output; the rest of `.jdi/tmp` is state read later
 LIVE_S = 3600  # a file younger than this is a live run's
 MEASURE_S = 600  # a cache size is measured again after this
 LEVELS = {"normal": 0, "warn": 1, "critical": 2}
@@ -176,11 +177,11 @@ def _flocked(p: Path) -> bool:
 
 
 def tmp_trim(project: Path) -> list[str]:
-    """`.jdi/tmp` run output (`TRIM_DIRS`): files older than `tmp_days` go, then the oldest until the folders are within
-    `tmp_gb`; a file younger than an hour or held by a lock stays. State files of `.jdi/tmp` (fact bases, stage prompts) stay."""
+    """The whole `.jdi/tmp` root: files older than `tmp_days` go, then the oldest until it is within `tmp_gb`; a file
+    younger than an hour or held by a lock stays. State lives in `.jdi/state/` and is never trimmed."""
     from workdir import WORK  # noqa: PLC0415
     top = Path(project) / WORK / "tmp"
-    roots = [top / d for d in TRIM_DIRS if (top / d).is_dir()]
+    roots = [top] if top.is_dir() else []
     if not roots:
         return []
     t = thresholds(project)
@@ -317,18 +318,23 @@ def _paths(project: Path, paths: list[Path] | None) -> list[Path]:
 def before_heavy(project: Path, kind: str, paths: list[Path] | None = None, wait: bool = True) -> tuple[int, list[str]]:
     """(0 go | 2 refused, lines). Kind `run` — a check run, `agent` — an agent start (no trim, no caches). Under a held
     machine slot of a live ancestor the run does not wait for room again (the parent waits for the child); disk still counts."""
+    import containers  # noqa: PLC0415 — it imports this module's constants: not at the top
     project = Path(project)
     t = thresholds(project)
     lines = []
     if kind != "agent":
         lines += tmp_trim(project)
         lines += cache_check(project)
+        lines += containers.maybe_clean(project)
     f = facts(_paths(project, paths))
     stop = float(t["disk_stop_gb"])
     low = [(p, gb) for p, gb in f["disk"].items() if gb < stop]
     if low:
         p, gb = min(low, key=lambda x: x[1])
         clean = [d["clean"] for d in _slot(project)] + ["`.jdi/tmp`"]
+        hint = containers.room_hint() if kind != "agent" else None  # the agent hook makes no Docker call
+        if hint:
+            clean.append(hint)
         return 2, [f"disk: {p} — {gb:.1f} GB free, under {stop:g} (machine.disk_stop_gb); free space: {', '.join(clean)}"]
     if f["memory"]["how"] == "none":
         lines.append(f"memory not measured: {sys.platform}")
@@ -350,14 +356,36 @@ def before_heavy(project: Path, kind: str, paths: list[Path] | None = None, wait
     return 0, [*lines, f"still busy after machine.wait_min — running anyway: {why}"]
 
 
+def agent_room(project: Path) -> tuple[str | None, str | None]:
+    """The check before a role launch in any environment: (refusal text | None, note | None). No trim, no caches, no
+    waiting. The disk under the threshold — the refusal line; load or memory over it — a note for the model."""
+    code, lines = before_heavy(Path(project), "agent", wait=False)
+    text = "; ".join(lines)
+    if code == 2:
+        return text, None
+    if any(x.startswith("machine busy:") for x in lines):
+        return None, f"{text} — do not start more agents in parallel until it drops"
+    return None, None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    g = sub.add_parser("agent", help="the room for a role launch: one JSON line {deny, note}")
+    g.add_argument("--project", default=".")
     c = sub.add_parser("check", help="the room for a heavy step")
     c.add_argument("--project", default=".")
     c.add_argument("--kind", choices=("run", "agent"), default="run")
     c.add_argument("--no-wait", action="store_true")
     a = ap.parse_args()
+    if a.cmd == "agent":
+        try:
+            deny, note = agent_room(Path(a.project).resolve())
+            out = {"deny": deny, "note": note}
+        except Exception:  # noqa: BLE001 — a failed check must not stop a launch
+            out = {}
+        print(json.dumps(out, ensure_ascii=False))
+        return 0
     code, lines = before_heavy(Path(a.project).resolve(), a.kind, wait=not a.no_wait)
     for ln in lines:
         print(ln)

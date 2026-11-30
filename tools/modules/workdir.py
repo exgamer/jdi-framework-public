@@ -8,6 +8,7 @@ Tools always write the new path. Same for model address variables: `JDI_MODEL_*`
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 WORK = ".jdi"
@@ -25,8 +26,59 @@ LEGACY = {  # name in .jdi/ → old path from the project root
     "intro-shown": ".claude/df-intro-shown",
 }
 # local state of .jdi/ — never committed: install.py writes these lines to `.jdi/.gitignore`
-LOCAL = ["resume.json", "session.json", "metrics.jsonl", "guard.log", "stops.jsonl", "models.local.json", "settings.local.json", "systems-sources.json", "map/", "tmp/", "logs/", "sdk-ref/", "intro-shown", "__pycache__/", "*.pyc"]
+LOCAL = ["resume.json", "session.json", "metrics.jsonl", "guard.log", "stops.jsonl", "models.local.json", "settings.local.json", "systems-sources.json", "map/", "tmp/", "state/", "logs/", "sdk-ref/", "intro-shown", "__pycache__/", "*.pyc"]
+STATE = "state"  # `.jdi/state/` — state a later run reads (not one-off, so not in `tmp/`)
+STATE_FILES = (  # what lives in `.jdi/state/`
+    "parallel-prompt.md", "parallel-restart.md", "restart-requested.json", "restart-ready.json", "system-context.log",
+    "facts-<key>.json", "codex-session-*",
+    "codex-usage/<task>/<thread>.json",
+)
 _told = set()
+
+
+def state_path(project, name: str, write: bool = False) -> Path:
+    """Path of state file `.jdi/state/<name>`. `write` — that path, its folder is made. Reading — the new path if the file
+    exists, else the old `.jdi/tmp/<name>` if it exists, else the new path (no hint: hooks read on every start)."""
+    new = Path(project) / WORK / STATE / name
+    if write:
+        new.parent.mkdir(parents=True, exist_ok=True)
+        return new
+    old = Path(project) / WORK / "tmp" / name
+    return old if not new.exists() and old.exists() else new
+
+
+def state_paths(project, name: str) -> list:
+    """Both paths of a state file (new, old) — for deleting."""
+    return [Path(project) / WORK / STATE / name, Path(project) / WORK / "tmp" / name]
+
+
+def journal_text(root, text: str, limit=None) -> str:
+    """A journal text (committed) without machine paths: the project root → `.`, the temp folder → `$TMPDIR`, the home
+    folder → `~` (plain and resolved form, the longer first); then cut to `limit` — the cut after the replacement cannot
+    leave a head of a path."""
+    for real, mark in ((Path(root), "."), (Path(tempfile.gettempdir()), "$TMPDIR"), (Path.home(), "~")):
+        for p in sorted({str(real), str(real.resolve())}, key=len, reverse=True):
+            if len(p) > 1:
+                text = text.replace(p, mark)
+    return text if limit is None else text[:limit]
+
+
+def journal_row(root, row, limits=None):
+    """`journal_text` for every string in a row (`dict`/`list`, recursive); `limits` — a cut per top-level key."""
+    limits = limits or {}
+    if isinstance(row, dict):
+        return {k: _clean(root, v, limits.get(k)) for k, v in row.items()}
+    return _clean(root, row, None)
+
+
+def _clean(root, v, limit):
+    if isinstance(v, str):
+        return journal_text(root, v, limit)
+    if isinstance(v, dict):
+        return {k: _clean(root, x, None) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_clean(root, x, None) for x in v]
+    return v
 
 
 def task_tmp(project, key: str) -> Path:

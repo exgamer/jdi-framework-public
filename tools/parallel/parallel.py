@@ -36,7 +36,7 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      action: on the user's «yes»; an existing copy — only this step). A non-empty folder
                                      that is not this stage's copy — refused. Without --run — printed only
   prompt <name> <stage> [--restart]
-                                   — the stage prompt file `<folder>/.jdi/tmp/parallel-prompt.md` (task, the program's
+                                   — the stage prompt file `<folder>/.jdi/state/parallel-prompt.md` (task, the program's
                                      decisions file, ranges, branch; first line `/jdi <task>`, then the blocks
                                      `User (verbatim, source)` and `Coordinator (constraints)`); prints its path. --restart — `parallel-restart.md`:
                                      the same prompt for a fresh session that continues the task from its artifacts
@@ -54,7 +54,7 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      `run.py`) — the stage restarts itself: the restart prompt, `restart-ready.json` and the
                                      agent stop in its folder, its end-of-turn hook clears the context; no coordinator step.
                                      Otherwise the stage asks the coordinator for a restart: `restart/<stage>.json` (reason, time,
-                                     its «Now» line), and `<folder>/.jdi/tmp/restart-requested.json` — the stage's
+                                     its «Now» line), and `<folder>/.jdi/state/restart-requested.json` — the stage's
                                      pre-action hook launches no agent (`tools/usage/session.py restart_stop`); shown by
                                      `status` (with its age) and `watch`; both cleared once `launch --run` (or `restart
                                      --run`) opened the session, or by `mark <stage> running` after a start by hand; the
@@ -191,6 +191,9 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "journal"))
 import journal  # noqa: E402
+
+sys.path.insert(0, str(DF / "tools" / "modules"))
+from workdir import journal_row, journal_text, state_path, state_paths  # noqa: E402 — state files, journal rows without machine paths
 
 sys.path.insert(0, str(DF / "tools" / "machine"))
 import lock as machine_lock  # noqa: E402 — the machine queue's owner: lock folder, holders, owner lines
@@ -926,7 +929,7 @@ def merge(project: Path, prog: dict, a) -> int:
         if s["status"] == "merged":
             write_table(load(project, name), stage(load(project, name), s["stage"]), "done")
         with log.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"stage": s["stage"], "undone": row["merge"], "date": date.today().isoformat()}) + "\n")
+            f.write(json.dumps(journal_row(project, {"stage": s["stage"], "undone": row["merge"], "date": date.today().isoformat()})) + "\n")
         print(f"{s['stage']}: merge undone, the base is back at {row['pre'][:10]}; status done")
         return 0
     if a.recheck:
@@ -965,8 +968,8 @@ def merge(project: Path, prog: dict, a) -> int:
     if verdict == "red" and not os.environ.get("DF_MERGE_CHECK"):
         verdict, tail, flaky = rerun_under_load(project, pre, name, verdict, tail)
     with log.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"stage": s["stage"], "pre": pre, "merge": head, "check": verdict,
-                            **({"flaky": flaky} if flaky else {}), "date": date.today().isoformat()}) + "\n")
+        f.write(json.dumps(journal_row(project, {"stage": s["stage"], "pre": pre, "merge": head, "check": verdict,
+                                                 **({"flaky": flaky} if flaky else {}), "date": date.today().isoformat()})) + "\n")
     if flaky:
         print(f"flaky under load: {', '.join(flaky[:SHOW])} — red in the full check on a loaded machine, green when rerun "
               "alone; into the report as «flaky under load», the cause is hunted like a bug (testing.md, flaky test)")
@@ -1058,8 +1061,8 @@ def recheck(project: Path, prog: dict, s: dict, a, log: Path) -> int:
     if verdict != "green":
         return 1
     with log.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"stage": s["stage"], "rechecked": row["merge"], "check": "green",
-                            "date": date.today().isoformat()}) + "\n")
+        f.write(json.dumps(journal_row(project, {"stage": s["stage"], "rechecked": row["merge"], "check": "green",
+                                                 "date": date.today().isoformat()})) + "\n")
     fresh = load(project, name)
     write_table(fresh, stage(fresh, s["stage"]), "merged")
     print(f"{s['stage']}: merged; `parallel.py cleanup {name} {s['stage']}` removes its copy")
@@ -1186,7 +1189,7 @@ def adopt(project: Path, a) -> int:
     return code
 
 
-REINSTALL = (".jdi/framework/", ".jdi/tmp/", ".jdi/map/", ".jdi/intro-shown")  # reinstalled or rebuilt, not lost
+REINSTALL = (".jdi/framework/", ".jdi/tmp/", ".jdi/state/", ".jdi/map/", ".jdi/intro-shown")  # reinstalled or rebuilt, not lost
 REBUILT = ("__pycache__", "*.pyc", ".pytest_cache", ".DS_Store")  # interpreter, test runner and OS leftovers anywhere; a stack's — slot `structure.rebuildable`
 LINE_SETS = (".jdi/.gitignore",)  # written by install.sh in each copy: the same lines in any order — not lost
 
@@ -1314,12 +1317,13 @@ def pdir(project: Path, name: str) -> Path:
     return project / "docs" / "parallel" / name
 
 
-STOP_MARK = Path(".jdi") / "tmp" / "restart-requested.json"  # in the stage folder: its pre-action hook launches no agent
+STOP_NAME = "restart-requested.json"  # `.jdi/state/` of the stage folder: its pre-action hook launches no agent
 
 
 def clear_request(project: Path, name: str, s: dict):
     (pdir(project, name) / "restart" / f"{s['stage']}.json").unlink(missing_ok=True)
-    (folder(project, s) / STOP_MARK).unlink(missing_ok=True)
+    for q in state_paths(folder(project, s), STOP_NAME):
+        q.unlink(missing_ok=True)
 
 
 def merges_rows(program_dir: Path) -> list[dict]:
@@ -1475,8 +1479,7 @@ def files_age(project: Path, s: dict) -> int | None:
 
 
 def write_prompt(project: Path, prog: dict, s: dict, restart: bool) -> Path:
-    p = folder(project, s) / ".jdi" / "tmp" / ("parallel-restart.md" if restart else "parallel-prompt.md")
-    p.parent.mkdir(parents=True, exist_ok=True)
+    p = state_path(folder(project, s), "parallel-restart.md" if restart else "parallel-prompt.md", write=True)
     text = prompt_text(project, prog, s)
     if restart:  # the command line stays first: a runtime reads a leading slash command only there
         first, _, rest = text.partition("\n\n")
@@ -1491,8 +1494,8 @@ def self_restart(project: Path, prog: dict, s: dict, req: dict, name: str) -> in
     p = write_prompt(project, prog, s, True)
     rel = p.relative_to(folder(project, s)).as_posix()
     nxt = f"/jdi {s['stage']} Read {rel} in full first — it is the whole request of this restarted program stage."
-    write_json(folder(project, s) / STOP_MARK, {**req, "program": name, "project": str(project), "self": True})
-    write_json(folder(project, s) / ".jdi" / "tmp" / "restart-ready.json",
+    write_json(state_path(folder(project, s), STOP_NAME, write=True), {**req, "program": name, "project": str(project), "self": True})
+    write_json(state_path(folder(project, s), "restart-ready.json", write=True),
                {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "next": nxt})
     print(f"{s['stage']}: restarts itself (context) — end the turn now: no new agents; the session clears its context and "
           "continues from «Now» with the restart prompt; the coordinator does nothing")
@@ -2024,7 +2027,7 @@ def keep_events(path: Path, ev: list[tuple[str, str]]):
         t = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with path.open("a", encoding="utf-8") as f:
             for kind, text in ev:
-                f.write(json.dumps({"time": t, "kind": kind, "text": text}, ensure_ascii=False) + "\n")
+                f.write(json.dumps({"time": t, "kind": kind, "text": journal_text(path.parents[3], text)}, ensure_ascii=False) + "\n")
         lines = path.read_text(encoding="utf-8").splitlines()
         if len(lines) > 2 * EVENTS_KEEP:
             path.write_text("\n".join(lines[-EVENTS_KEEP:]) + "\n", encoding="utf-8")
@@ -2179,7 +2182,7 @@ def main() -> int:
             return self_restart(project, prog, s, req, a.name)
         write_json(pdir(project, a.name) / "restart" / f"{s['stage']}.json", req)
         if folder(project, s).is_dir():
-            write_json(folder(project, s) / STOP_MARK, {**req, "program": a.name, "project": str(project)})
+            write_json(state_path(folder(project, s), STOP_NAME, write=True), {**req, "program": a.name, "project": str(project)})
         print(f"{s['stage']}: restart request ({a.reason}) written — end the turn now: no new agents (the stage's "
               "pre-action hook denies them); the coordinator restarts the session")
         return 0
@@ -2237,7 +2240,7 @@ def main() -> int:
         write_table(prog, s, a.args[1])
         print(f"{s['stage']}: {s['status']} → {a.args[1]}")
         req = pdir(project, a.name) / "restart" / f"{s['stage']}.json"
-        if a.args[1] == "running" and (req.is_file() or (folder(project, s) / STOP_MARK).is_file()):  # started by hand
+        if a.args[1] == "running" and (req.is_file() or any(q.is_file() for q in state_paths(folder(project, s), STOP_NAME))):  # started by hand
             clear_request(project, a.name, s)
             print(f"{s['stage']}: restart request cleared")
         return 0

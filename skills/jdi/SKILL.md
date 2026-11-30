@@ -42,7 +42,7 @@ Read the `runtime.ops` file for the current runtime before the first role. Use i
 
 **Task chain** — slot `chain` of the table: present — the task's steps follow it instead of steps 1–4 of Phase 1 and Phases 4–6 (`role-chain.md`, "Direction chain"), absent — the phases below. After a performer step of a chain without `code` — the `factcheck` step when `result.py check` notes facts (`role-chain.md`, `#facts-step`; short path — the same). After `analyst` of such a chain — the step of slot `chain.system-step` when `result.py check` notes `Subject: system` (`role-chain.md#system-step`).
 
-Type (full path): feature · legacy refactor (`{DF}/approaches/process/legacy-refactor.md`) · stack migration (`stack-migration.md`) — for the last two the contract question is always asked (`{DF}/approaches/process/before-start.md`, row 12); audit and bug — the "Request route" table.
+Type (full path): feature · legacy refactor (`{DF}/approaches/process/legacy-refactor.md`) · stack migration (`stack-migration.md`) — for the last two the contract question (row 12) and the legacy defects policy (row 12b) are always asked (`{DF}/approaches/process/before-start.md`); audit and bug — the "Request route" table.
 
 **Code navigation** — `role-chain.md`, "Code navigation" (question list — Phase 2, re-check — before Phase 4).
 
@@ -74,7 +74,8 @@ One message, plain text, numbered:
 - briefly: what you understood of the task, what will be done (slice), what is deferred;
 - questions — each with options and a **recommendation**, so the user can answer "1 — yes, 2 — B, the rest per recommendation";
 - working branch: "I'll create `<branch>` from `<base>` — ok?" (if not on it now; name and base — slot `org.git`, no slot — `approaches/process/git.md`, "Branches"; a library package — from `main`);
-- **backward compatibility** — the task changes existing behavior: changed contracts and consumers outside the service from "Open questions" of `design.md` — a separate item, as a list, with options "keep / break with approval" and a recommendation; a contract change — always, even with no consumers found (`{DF}/approaches/process/impact-analysis.md`, "Backward compatibility", O-29); for refactor and migration this is question O-19 above;
+- **backward compatibility** — the task changes existing behavior: changed contracts and consumers outside the service from "Open questions" of `design.md` — a separate item, as a list, with options "keep / break with approval" and a recommendation; a contract change — always, even with no consumers found (`{DF}/approaches/process/impact-analysis.md`, "Backward compatibility", O-29); for refactor and migration this is question O-19 above, with the legacy defects policy (row 12b);
+- **external infrastructure** — the plan adds or extends it: a separate item per `before-start.md`, row 11b, with what was found and the recommendation;
 - **parts** — `design.md` has section «Parts»: a separate item — the parts, what runs one after another and what at the same time, and «one task with agents or separate sessions (`/jdi-parallel`)» with the architect's recommendation (`planning.md`, «Parts»);
 - **Mockups** — already approved in Phase 1 (step 1, «UI design»): one information line with the files; an approval given there is not asked again;
 - **DB schema** — `design.md` has section "DB schema": a separate item, the whole table (slot `patterns` (`migrations`), "DB schema"), question "approved?"; without a "yes" tasks with migrations do not start;
@@ -145,7 +146,7 @@ Before it — the base signal (Phase 4, [`#base-signal`](#base-signal)). Review 
 
 ## Phase 8 — Deviation log review
 
-The resume mark (Phase 0) is cleared after the user's commit decision — `resume.py done jdi <key>`, whether the log is empty or not.
+The resume mark (Phase 0) is cleared after the user's commit decision — `resume.py done jdi <key> --note "<commit or decision>"` (`role-chain.md#resume-mark`), whether the log is empty or not.
 
 Framework edits are not made in this task: an (F) row becomes a separate `/jdi` task in the framework's repository. `rules-log.md` empty — Phase 8 is done. Otherwise after Phase 7 and the user's commit decision (commit and MR drafts — in `result.md`, not only in chat) — review here: the log as one table per `{DF}/core/rules-evolution.md`, "Review at the end of the task" (groups, recommendation, for (F) — why the rule is shared, "Shared or specific"); per the user's answer ("all per recommendation" is fine): (F) — maintenance installed (`.jdi/framework` is a symlink to the framework clone) — status `F` and a proposed `/jdi` task in the framework's repository (the (F) rows are its specification), not installed — status `F proposed`, these rows — a section "Proposed to the framework" in `result.md` (the team passes it to the maintainer); (P) — «Project rules» of the project's `AGENTS.md`; (L) — nothing. Statuses and the line `Review: <date>` — into the log, only by the user's answer (autonomy does not decide it); postponed — nothing written.
 

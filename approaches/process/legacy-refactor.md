@@ -7,10 +7,9 @@ Goal — bring existing code to the framework rules without breaking behavior.
 **Only contracts and business rules carry over from legacy; the implementation is not a sample** (in review — tag `legacy-pattern-copied`, level — `review-tags.md`).
 
 - **Contracts** — URLs, response format, DB tables and values, morph types, cache tags and keys, events, queues — are kept or redone by the rules (as a new version) — per the user's answer, the question is mandatory (section "Contract: keep or follow the rules").
-- **Business rules** — as requirements: *what* must happen ("the user's organization must exist"), without the legacy mechanism (`exists:users,id` in a Request).
+- **Business rules** — as requirements: *what* must happen ("the user's organization must exist"), without the legacy mechanism (`exists:users,id` in a Request). A legacy outcome against what must happen is a defect, not a business rule (section "Legacy defects").
 - **Implementation** — check layer, class form, filters, validation, techniques — only by the stack's rules (stack module slots; the layer of a measure — slot `security`, "Measures by layer"). Neighboring project code is a sample only if it matches the rules; otherwise — write by the rules and name the divergence in the result and in `rules-log.md`.
 - The inventory (analyst — in `requirements.md`, architect — in `design.md`) splits findings into "contract" and "implementation (does not carry over)"; each measure and check in `design.md`/`threats.md` has its layer.
-- A difference of new code from legacy outside the contract — **a question to the user only if visible behavior changes** (search results, who sees and can do what); otherwise — a line in `design.md` ("was / now / why") without a question.
 
 ```
 bad (threats.md): "user_id — exists:users,id in Request, as in legacy"
@@ -36,6 +35,27 @@ good (b): v1 — legacy unchanged; POST /api/admin/v2/archive — new code by th
 
 - Tables read by other services are not split by version — the schema changes backward-compatibly (expand/contract, slot `patterns` (`migrations`)).
 - A contract without external consumers (technical component below) — the question is still asked, but (b) there has no version.
+
+## Legacy defects — one policy per task <a id="legacy-defects"></a>
+
+Only for refactor and migration tasks. Ask the policy once per task, together with the contract question (O-19): row 12b of `before-start.md`.
+
+- **A legacy defect** — a legacy outcome against the business intent. Classes: lost data or payment, a crash or 500, an inconsistent state, a security hole. Any other difference is not a defect.
+- **(a) fix — the recommendation.** Any role (developer, security engineer, review fix) fixes the defect without a question:
+  - write a test of the fixed behaviour;
+  - add a row with it: `python3 {DF}/tools/legacy/legacy_diff.py add <project> --task <key> --where … --was … --now … --why "<class>: <reason>" --policy fix --test <test>`;
+  - a characterization test pinned the defect — replace it with this test. Point the row to it: `legacy_diff.py set <project> --task <key> <LDn> --test <test>`.
+- **(b) as legacy.** Carry the defect over 1:1. Add a row with `--policy legacy`. Put the defect into `result.md` as a separate task.
+- **Autonomy** "questions: recommended" takes (a). Choose (b) only by the user's direct answer.
+- **Not a defect** — a difference in the contract or business logic. The contract — per the answer to O-19; business logic — as in legacy, without a question.
+- **The question stays** only in two cases:
+  - unclear: is it a defect, or do consumers rely on it (formats, codes, empty values)? Ask the user. Before Phase 2 — into the list. Along the way — by the new-questions policy (`role-chain.md`, "New questions along the way");
+  - the fix changes the contract — the contract question (O-19; `impact-analysis.md`, "Backward compatibility").
+- **The register** `docs/tasks/<key>/legacy-diff.md` — one row per difference from legacy in data, responses or visible behaviour. A difference only in implementation — no row.
+  - The role that changes the behaviour writes the row: the developer; QA — when it replaces a characterization test. Edit the file only by `legacy_diff.py`.
+  - The reviewer only reads it: `legacy_diff.py show <project> --task <key>`.
+  - `design.md` "Contracts" links `legacy-diff.md`.
+- **Review:** a difference from legacy in the diff without a row — `legacy-diff-unrecorded`.
 
 ## Order
 
@@ -67,5 +87,4 @@ The question — with the list found, options and the recommendation from sectio
 - Refactoring and new functionality — separate tasks/MRs.
 - Do not rewrite old code en masse without a task: new code — by the rules, old code — when a task touches it (boy scout rule — only the task's changed code within the task's files, slot `patterns` (`code-refactoring`), «Boy-scout rule»).
 - Found in legacy, "done this way, but the rules don't cover it" — not a sample (section "What carries over from legacy"); a topic the rules do not cover — for discussion (`core/principles.md`).
-- **A difference from legacy in data or responses is the user's decision, not a role's.** A threat model measure, a review fix or a "legacy bug fix" that changes DB writes, an endpoint's response or its code relative to legacy with a kept contract — a question to the user before code (options: as legacy / the measure; recommendation), not a decision by the security engineer, reviewer or developer per recommendation. No answer — do it 1:1 with legacy, keep the difference in one place in the code. Exception — a rule the user already gave for a class of cases (e.g. "we do not repeat legacy 500 errors").
 - Dead code is removed only after checking nothing references it (grep across the project, routes, queue and cron configs).

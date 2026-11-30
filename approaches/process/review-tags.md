@@ -37,6 +37,7 @@ A tagged finding's level is **only here** (O-24): rule files and checklists carr
 | `enum-list-drift` | [ERROR] | A new enum/status/allowlist value not reflected in all places of the old set (validations, Swagger `enum`, frontend dictionaries, mappers, `switch`/`match`) | `approaches/process/impact-analysis.md`; `review.md`, "Beyond the diff", item 3 |
 | `legacy-pattern-copied` | [ERROR] | Implementation carried over from legacy or neighboring code against a stack rule — in code or in `threats.md`/`design.md` measures | `approaches/process/legacy-refactor.md` (O-17) |
 | `refactor-toggle` | [ERROR] | Refactor/migration with a switch between old and new implementation, or a new contract under the old address without a version | `approaches/process/legacy-refactor.md` (O-19) |
+| `legacy-diff-unrecorded` | [WARNING] | Refactor/migration: behaviour differs from legacy in data, responses or visible behaviour, and `legacy-diff.md` has no row for it | `approaches/process/legacy-refactor.md#legacy-defects` |
 | `deploy-risk-flag-enabled` | [ERROR] | An uncommented cron, an enabled flag, a removed `if (false)` — first run on accumulated data | `review.md`, "Beyond the diff", item 7 |
 | `mr-hygiene-lockfile-drift` | [WARNING] | Lock file not updated together with the manifest, generated files got into the MR | `review.md`, "Beyond the diff", item 7 |
 | `project-doc-stale` | [WARNING] | The project doc `AGENTS.md` contradicts the diff: run, check, environment, an area or a trap changed, the doc not updated | `review.md`, "Beyond the diff", item 7 |

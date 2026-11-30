@@ -1,7 +1,7 @@
 {
   "name": "product",
   "version": "0.1.0",
-  "contract": "0.30",
+  "contract": "0.31",
   "kind": "direction",
   "title": "Product (requirements)",
   "description": "Direction «product»: PRD, story, technical task, bug report, decomposition, estimate, prioritization, release, status, meeting, roadmap",

@@ -25,7 +25,7 @@ Read `{DF}/core/principles.md`, `{DF}/approaches/process/bugfix.md`, `{DF}/appro
 ## Phase 1 — Analysis (no questions to the user)
 
 1. `bugfix.md`, "Steps", item 1 — yourself: symptom, expected behavior and where it comes from, reproduction — from the request, tracker (a key with slot `tracker.issue` — the issue read into `docs/tasks/<key>/issue.md` by that slot first), logs, code (`grep` by error text, route, name) → section "Symptom" of `bug.md`. Read only what the symptom and the boundaries need — the developer looks for the cause.
-2. Boundaries: the fix is already clearly beyond `bugfix.md`, "Boundaries" — stop, propose `/jdi <key>` with `bug.md` and clear the mark (`resume.py done jdi-fix <key>`).
+2. Boundaries: the fix is already clearly beyond `bugfix.md`, "Boundaries" — stop, propose `/jdi <key>` with `bug.md` and clear the mark (`resume.py done jdi-fix <key> --note "<reason>"`).
 3. Environment pre-check — tests can be built and run (as in `/jdi`, Phase 1, item 5).
 
 ## Phase 2 — Questions
@@ -44,7 +44,7 @@ User answers: <…>. New-questions policy: <a/b>. Permissions: DB — <…>.
 Project doc: AGENTS.md — loaded into your context by the runtime (not there — python3 {DF}/tools/project/doc.py show <project root> --role code); read before exploring; replace its `<!-- fill` markers if any (format — {DF}/approaches/process/project-doc.md, «Format»); you change what it describes — update it.
 ```
 
-Developer result — per `bugfix.md`: "Test", "Cause", "Fix", "Corrupted data", "Out of scope" are written in `bug.md`; returned "does not reproduce" or "out of scope" — stop, show the user (`bugfix.md`) — no code change without a "yes"; the user moves to `/jdi` (the bug test stays in the tree and joins the plan — `bugfix.md`, "Boundaries") or drops the bug — clear the mark (`resume.py done jdi-fix <key>`).
+Developer result — per `bugfix.md`: "Test", "Cause", "Fix", "Corrupted data", "Out of scope" are written in `bug.md`; returned "does not reproduce" or "out of scope" — stop, show the user (`bugfix.md`) — no code change without a "yes"; the user moves to `/jdi` (the bug test stays in the tree and joins the plan — `bugfix.md`, "Boundaries") or drops the bug — clear the mark (`resume.py done jdi-fix <key> --note "<reason>"`).
 
 After the result:
 1. `git status` — only files named in `bug.md` changed (and `AGENTS.md` with its bridge files — `{DF}/approaches/process/project-doc.md`); role gates — `selfcheck.py gate … --accept` (`{DF}/approaches/process/self-check.md`, "Running checks").
@@ -73,4 +73,4 @@ Then the list below goes to `docs/tasks/<key>/result.md`; in chat — as in `/jd
 
 `result.md` written — `python3 {DF}/tools/guard/result.py final <project root> <key>` before the message: exit 1 — fix `result.md` and repeat.
 
-Then — the `rules-log.md` review, as in `/jdi`, Phase 8 (mark — `resume.py done jdi-fix <key>`). A bug whose class a rule can catch — a row in `rules-log.md` proposing "framework: a tag in the catalog and a checklist item (core or stack)" (`{DF}/core/rules-evolution.md`, "When to add").
+Then — the `rules-log.md` review, as in `/jdi`, Phase 8 (mark — `resume.py done jdi-fix <key> --note "<commit or decision>"`). A bug whose class a rule can catch — a row in `rules-log.md` proposing "framework: a tag in the catalog and a checklist item (core or stack)" (`{DF}/core/rules-evolution.md`, "When to add").

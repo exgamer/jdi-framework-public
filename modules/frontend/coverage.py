@@ -42,6 +42,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "deps"))
 from slot import js_manager  # noqa: E402 — the one picker of the JS package manager
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "machine"))
+import containers  # noqa: E402 — the run label: one source with the cleanup
+
 SKIP = {"node_modules", ".git"}
 RUNNERS = ("vitest", "jest")
 PROVIDERS = ("@vitest/coverage-v8", "@vitest/coverage-istanbul")
@@ -99,7 +102,7 @@ def node_image(d: Path, root: Path) -> str:
 
 
 def docker(image: str, mounts: dict[Path, str], workdir: str, script: str, extra: tuple = ()) -> subprocess.CompletedProcess:
-    args = ["docker", "run", "--rm", "--init", "--cpus", cpus(), "--entrypoint", "", *extra, "-w", workdir,
+    args = ["docker", "run", "--rm", *containers.run_labels("js-tools"), "--init", "--cpus", cpus(), "--entrypoint", "", *extra, "-w", workdir,
             "-e", "npm_config_cache=/cache/npm", "-e", "COREPACK_HOME=/cache/corepack", "-e", "YARN_CACHE_FOLDER=/cache/yarn",
             "-e", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "-e", "CI=1"]
     if sys.platform.startswith("linux"):

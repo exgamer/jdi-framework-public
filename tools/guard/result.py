@@ -50,6 +50,7 @@ delta run inside a stage with no `contract` line naming a row not started (`plan
 (a module's own role of a chain without `code` and `factcheck`) — facts in the result or changed project `.md`
 (`facts.py scan --any --changed`): add the `factcheck:critic` step (role-chain.md#facts-step).
 Gates of the developer — `tools/selfcheck/selfcheck.py gate`, not here. Output — up to 5 lines, the reason.
+An answer over ANSWER_LINES (15) non-empty lines — a finding of its own (`length_problem`, after the empty/cut one; not in the hooks).
 Also a library: `answer_problem(text)`, `cut_problem(text)` — for runtime hooks (empty or cut last answer of a role agent).
 Exit: 0 — accepted by this check; 1 — empty or failed result (the reason); 2 — bad arguments, an unknown role (the list:
 core roles of `core/contract.md#chain` and modules' own roles), no task folder or (`--dry-run`) no answer.
@@ -176,6 +177,20 @@ def cut_problem(text: str | None) -> str | None:
         return None
     return (f"the answer does not end with «{en('result.not-checked')}: <what and the risk>» (nothing — «"
             f"{en('result.not-checked')}: —»): cut off or incomplete (core/principles.md#not-checked)")
+
+
+ANSWER_LINES = 15  # the summary to the orchestrator — up to this many non-empty lines (subagent.md, «Summary to the orchestrator»)
+
+
+def length_problem(text: str | None) -> str | None:
+    """Reason the answer is longer than ANSWER_LINES non-empty lines, or None. None or empty input — not judged."""
+    if not text or not text.strip():
+        return None
+    n = len([line for line in text.splitlines() if line.strip()])
+    if n <= ANSWER_LINES:
+        return None
+    return (f"the answer has {n} non-empty lines, over {ANSWER_LINES} (approaches/process/subagent.md, "
+            f"«Summary to the orchestrator»)")
 
 
 def level_key(text: str) -> str | None:
@@ -910,7 +925,7 @@ def main():
               "a heredoc, or --answer FILE) and repeat; nothing recorded")
         return 2
     found = art + [x for x in [answer_problem(answer)] if x] if not answer.strip() else \
-        [x for x in [answer_problem(answer) or cut_problem(answer)] if x] + art
+        [x for x in [answer_problem(answer) or cut_problem(answer), length_problem(answer)] if x] + art
     log = [x for x in found if x.startswith("rules-log.md:")]  # anyone may write the log: not the role's fail
     mine = [x for x in found if x not in log]
     if not a.dry_run and not mine and not log and gated(Path(a.project).resolve(), a.role):

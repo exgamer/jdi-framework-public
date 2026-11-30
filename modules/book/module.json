@@ -1,7 +1,7 @@
 {
   "name": "book",
   "version": "0.1.0",
-  "contract": "0.30",
+  "contract": "0.31",
   "kind": "direction",
   "title": "Books & courses",
   "description": "Direction «book and course»: a long text in chapters by plan — structure, length, consistent terms",

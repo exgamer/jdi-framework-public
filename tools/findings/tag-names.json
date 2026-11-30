@@ -277,6 +277,7 @@
     "kit-bypassed": "Компонент в обход UI-кита",
     "layer-dependency-forbidden": "Запрещённая зависимость слоёв",
     "ldap-injection": "Внедрение в запрос LDAP",
+    "legacy-diff-unrecorded": "Отличие от legacy без строки реестра",
     "legacy-pattern-copied": "Скопирован старый приём",
     "legal-advice-claimed": "Выдано за юридическую гарантию",
     "legal-jurisdiction-gap": "Не проверена юрисдикция",

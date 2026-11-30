@@ -24,6 +24,7 @@ EXAMPLE="${DF_NUXT_PROJECT:-$HERE/../examples/tariff}"
 IMAGE=node:24.22.3-slim
 PNPM_VERSION=12.19.0
 VOLUME=df-nuxt-check
+LABEL=(--label jdi.run=node-check)  # the framework's run mark: `tools/machine/containers.py clean` removes the leftovers by it
 CPUS="${DF_CPUS:-$(python3 -c 'import os; print(max(1, (os.cpu_count() or 4) // 4))')}"
 [ -n "${DF_NUXT_PROJECT:-}" ] && VOLUME="$VOLUME-$(basename "$DF_NUXT_PROJECT")"
 MODE=check
@@ -50,7 +51,7 @@ copy_example() {
 }
 
 if [ "$MODE" = lock ]; then
-    copy_example | docker run --rm -i -v "$VOLUME:/work" "$IMAGE" sh -c "$ENV_PATH && $PNPM_TOOL && $SYNC \
+    copy_example | docker run --rm -i "${LABEL[@]}" -v "$VOLUME:/work" "$IMAGE" sh -c "$ENV_PATH && $PNPM_TOOL && $SYNC \
         && pnpm install $PNPM_FLAGS >&2 && rm -f .deps.sum && cat pnpm-lock.yaml" > "$EXAMPLE/pnpm-lock.yaml.new"
     mv "$EXAMPLE/pnpm-lock.yaml.new" "$EXAMPLE/pnpm-lock.yaml"
     echo "pnpm-lock.yaml written"
@@ -58,23 +59,23 @@ if [ "$MODE" = lock ]; then
 fi
 
 # Install stage — the only one with network; skipped when the dependency files did not change
-copy_example | docker run --rm -i -v "$VOLUME:/work" "$IMAGE" sh -c "$ENV_PATH && $PNPM_TOOL && $SYNC \
+copy_example | docker run --rm -i "${LABEL[@]}" -v "$VOLUME:/work" "$IMAGE" sh -c "$ENV_PATH && $PNPM_TOOL && $SYNC \
     && test -f pnpm-lock.yaml || { echo 'no pnpm-lock.yaml — run.sh --lock' >&2; exit 2; } \
     && SUM=\$(cat package.json pnpm-lock.yaml pnpm-workspace.yaml | sha1sum | cut -d' ' -f1) \
     && if [ \"\$SUM\" != \"\$(cat .deps.sum 2>/dev/null)\" ] || [ ! -d node_modules ]; then \
          pnpm install --frozen-lockfile $PNPM_FLAGS && echo \$SUM > .deps.sum; fi"
 
 if [ "$MODE" = serve ]; then
-    exec docker run --rm -i --init -p "${PORT:-3000}:3000" --cpus "$CPUS" -v "$VOLUME:/work" "$IMAGE" sh -c \
+    exec docker run --rm -i "${LABEL[@]}" --init -p "${PORT:-3000}:3000" --cpus "$CPUS" -v "$VOLUME:/work" "$IMAGE" sh -c \
         "$ENV_PATH && cd /work/app && pnpm exec nuxt dev --dotenv .env.mock --host 0.0.0.0 --port 3000"
 fi
 
 if [ "$MODE" = prepare ]; then
-    exec docker run --rm --network none --cpus "$CPUS" -v "$VOLUME:/work" "$IMAGE" sh -c \
+    exec docker run --rm "${LABEL[@]}" --network none --cpus "$CPUS" -v "$VOLUME:/work" "$IMAGE" sh -c \
         "$ENV_PATH && cd /work/app && pnpm exec nuxt prepare >/dev/null && echo 'prepared'"
 fi
 
-docker run --rm --network none --cpus "$CPUS" -v "$VOLUME:/work" "$IMAGE" sh -c "$ENV_PATH && cd /work/app \
+docker run --rm "${LABEL[@]}" --network none --cpus "$CPUS" -v "$VOLUME:/work" "$IMAGE" sh -c "$ENV_PATH && cd /work/app \
     && N='nice -n 10' && STATUS=0 \
     && echo '== nuxt prepare' && \$N pnpm exec nuxt prepare >/dev/null \
     && echo '== eslint' && { \$N pnpm run --silent lint || STATUS=1; } \

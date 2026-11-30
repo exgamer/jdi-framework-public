@@ -4,7 +4,7 @@ dependency install and a failed step's report.
 
 - `image()` — `php-tools.Dockerfile` next to this file (composer:2, the extensions a boot needs, pcov), built when
   missing and tagged by the file's hash;
-- `docker(image, mounts, workdir, cmd, extra)` — `docker run --rm --init`, at most `DF_CPUS` CPUs (default a quarter of
+- `docker(image, mounts, workdir, cmd, extra)` — `docker run --rm --init` labelled `jdi.run=php-tools` (`tools/machine/containers.py`), at most `DF_CPUS` CPUs (default a quarter of
   the cores); on Linux as the calling user (files in `vendor/` stay theirs); `--init` — a SIGTERM to the client (a
   caller's timeout, `tools/deps/slot.py` `run_cmd`) stops the container too, not only the client; the image's
   entrypoint cleared (`--entrypoint ""`): composer:2's does not reroute the command (`php …` read as an abbreviation of a
@@ -34,6 +34,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "machine"))
+import containers  # noqa: E402 — the run label: one source with the cleanup
+
 DOCKERFILE = Path(__file__).with_name("php-tools.Dockerfile")
 INSTALL = ["composer", "install", "--no-scripts", "--no-plugins", "--no-interaction", "--ignore-platform-reqs",
            "--no-progress", "--prefer-dist"]
@@ -57,7 +60,7 @@ def cpus() -> str:
 
 def docker(image: str, mounts: dict[Path, str], workdir: str, cmd: list[str],
            extra: tuple = ()) -> subprocess.CompletedProcess:
-    args = ["docker", "run", "--rm", "--init", "--cpus", cpus(), *extra, "-e", "COMPOSER_CACHE_DIR=/composer", "-e", "COMPOSER_ALLOW_SUPERUSER=1",
+    args = ["docker", "run", "--rm", *containers.run_labels("php-tools"), "--init", "--cpus", cpus(), *extra, "-e", "COMPOSER_CACHE_DIR=/composer", "-e", "COMPOSER_ALLOW_SUPERUSER=1",
             "-w", workdir, "--entrypoint", ""]
     if sys.platform.startswith("linux"):
         args += ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]

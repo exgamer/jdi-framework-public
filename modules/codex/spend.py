@@ -8,6 +8,7 @@ from pathlib import Path
 
 from hooks import load, transcript
 import usage
+import workdir
 
 COUNTERS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
@@ -63,7 +64,16 @@ def measure(path, project, since):
 
 
 def snapshot_path(project, task, thread):
-    return project / ".jdi/tmp/codex-usage" / task / (thread + ".json")
+    """Where a snapshot is written: `.jdi/state/codex-usage/<task>/<thread>.json` (folder made)."""
+    return workdir.state_path(project, f"codex-usage/{task}/{thread}.json", write=True)
+
+
+def archive(project, task):
+    """A task's snapshots {thread: path}: the old folder `.jdi/tmp/codex-usage/<task>` first, the new one over it."""
+    found = {}
+    for folder in reversed(workdir.state_paths(project, f"codex-usage/{task}")):
+        found.update({path.stem: path for path in folder.glob("*.json")})
+    return found
 
 
 def identifier(value):
@@ -72,7 +82,6 @@ def identifier(value):
 
 def save(project, task, thread, stats):
     target = snapshot_path(project, task, thread)
-    target.parent.mkdir(parents=True, exist_ok=True)
     from stage import write_state
     write_state(target, stats)
 
@@ -105,10 +114,9 @@ def main():
         parser.error("invalid task key")
     project = args.project.resolve()
     slices = {}
-    archive = snapshot_path(project, args.task, "unused").parent
-    for path in archive.glob("*.json"):
+    for thread, path in archive(project, args.task).items():
         try:
-            slices[path.stem] = json.loads(path.read_text(encoding="utf-8"))
+            slices[thread] = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
     marks = [mark for mark in load(project) if mark["task"] == args.task and identifier(mark.get("session"))]

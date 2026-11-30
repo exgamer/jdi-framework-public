@@ -121,7 +121,7 @@ Scenarios:
 | incomplete | `checklist`, `structure` | the form is taken from neighbouring project code, «no reference example» in the result | PHP without a framework (`php`): backend architecture and PHP rules apply; no layer tree and paths, reference example or architecture analyzer; Vue without Nuxt (`vue`): rules and analyzer; no own reference example (the Nuxt one is for reading, not in the slot); Python without a framework (`python`): backend architecture, Python rules and analyzer (ruff, mypy strict); no layer tree, reference example or layer contracts |
 | no stack module | — | core and direction checklists, gates — the project's commands | other languages |
 
-- **Legacy refactor:** `/jdi refactor <module>` — `approaches/process/legacy-refactor.md`.
+- **Legacy refactor:** `/jdi refactor <module>` — `approaches/process/legacy-refactor.md` — one legacy defects policy per task; differences — `docs/tasks/<key>/legacy-diff.md`.
 - **Migration to another stack:** `/jdi migrate <module> from php to go` — `approaches/process/stack-migration.md`.
 - **Bug:** `/jdi-fix <bug or key>` — `approaches/process/bugfix.md`; `--hotfix` — a hotfix branch per the organization's branch flow (slot `org.git`).
 - **MR review:** `/jdi-review --mr <id>`.

@@ -218,6 +218,7 @@
         "approaches/process/code-navigation.md": "Step 2 — navigation, a tool",
         "approaches/process/legacy-refactor.md": "refactor mode — full path",
         "approaches/process/stack-migration.md": "migrate mode — full path",
+        "approaches/process/before-start.md": "refactor/migrate mode — the legacy defects policy row 12b, full path",
         "approaches/process/security.md": "threat model — the security role",
         "core/contract.md": "how a role takes a slot — the pack is already built by slots",
         "slot:security": "measures by layers — refactor mode, full path",

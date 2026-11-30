@@ -26,7 +26,7 @@ Library, no command line: a system audit writes the snapshot (`/jdi-audit`, its 
   (`write` with the clones).
 A project's link — `.jdi/settings.local.json` key `system` {path, component} of the main worktree (`tools/modules/settings.py`,
 not in git; a `git worktree` copy uses it); its git hooks `post-commit`, `post-merge` (`hooks`) record an event in the
-background; a failure — a line in `.jdi/tmp/system-context.log` that `select` shows.
+background; a failure — a line in `.jdi/state/system-context.log` that `select` shows.
 """
 from __future__ import annotations
 
@@ -40,13 +40,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 import settings  # noqa: E402
+import workdir  # noqa: E402
 
 VERSION = 1
 CONTEXT, FINDINGS = "system/context.json", "system/findings.json"  # in the workspace
 CHANGES = "system/changes"
 HOOKS = ("post-commit", "post-merge")
 MARK = "jdi-system-context"   # our line in a git hook
-FAIL_LOG = ".jdi/tmp/system-context.log"
+FAIL_NAME = "system-context.log"
+FAIL_LOG = f".jdi/state/{FAIL_NAME}"
 KEY = "system"          # the key of `.jdi/settings.local.json`
 LIMIT = 30              # lines `select` prints
 MAX_LOG = 500           # commits of HEAD a rebased or squashed branch is looked for in
@@ -280,7 +282,7 @@ def select(project: Path, grep: str = "", limit: int = LIMIT) -> list[str]:
            f"- freshness: {freshness(project, ctx, cid)}; {ups} update(s) of the main branches since the audit"
            + (f"; links changed in {', '.join(moved)} — the invariants may be stale: a light audit (`/jdi-audit --context`)"
               if moved else "")]
-    failed = home(project) / FAIL_LOG
+    failed = workdir.state_path(home(project), FAIL_NAME)
     if failed.is_file():
         out.append(f"- context not updated by the git hook: {failed.read_text(encoding='utf-8').strip()[:200]}")
     if ctx.get("about"):
@@ -613,7 +615,7 @@ def hooks(project: Path, on: bool = True) -> list[str]:
     line = ('r="$(CDPATH= cd "$(git rev-parse --git-common-dir)/.." && pwd)"; if command -v python3 >/dev/null && '
             f'[ -f {s} ]; then python3 {s} audit-event "$(git rev-parse --show-toplevel)" --hook --via "$(basename "$0")" '
             '--commit "$(git rev-parse HEAD)" --branch "$(git symbolic-ref -q --short HEAD)" >/dev/null 2>&1 & else '
-            f'mkdir -p "$r/.jdi/tmp" && echo "no python3 or JDI framework" > "$r/{FAIL_LOG}"; fi  # {MARK}')
+            f'mkdir -p "$r/.jdi/state" && echo "no python3 or JDI framework" > "$r/{FAIL_LOG}"; fi  # {MARK}')
     body = f"#!/bin/sh\n# {MARK}: the system context of the audit workspace (systems.py link-audit)\n{line}\n"
     inside = d.is_relative_to(common)
     out = []
@@ -643,6 +645,5 @@ def hooks(project: Path, on: bool = True) -> list[str]:
 
 def fail(project: Path, reason: str) -> None:
     """The hook's failure — one line for `select`; the commit is never blocked."""
-    p = home(project) / FAIL_LOG
-    p.parent.mkdir(parents=True, exist_ok=True)
+    p = workdir.state_path(home(project), FAIL_NAME, write=True)
     p.write_text(f"{_git(project, 'rev-parse', '--short', 'HEAD')}: {reason}\n", encoding="utf-8")

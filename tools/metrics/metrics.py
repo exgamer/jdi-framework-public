@@ -18,6 +18,7 @@ the share passed. Old Russian values (outcome «оборвано», «нет») 
 """
 import argparse
 import json
+import os
 import statistics
 import sys
 from datetime import datetime, timezone
@@ -36,7 +37,19 @@ TEXT = {"kind", "time", "group", "key", "outcome", "role", "stage", "model", "ve
 MODEL = ("tps", "prompt_tps", "ttft_ms", "mem_mb")  # local model speed (`tools/models/metrics.py`): median — the "model" line
 
 
+def _clean(path: Path, row: dict) -> dict:
+    """A row for a journal at `path` without machine paths: every text through `workdir.journal_row` — the root (the
+    journal's folder's parent) → `.`, temp and home folders; one way for `append` and `rewrite_lines`."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+    from workdir import journal_row  # noqa: PLC0415
+    up = Path(os.path.abspath(path)).parents  # the given form, not resolved: `journal_text` adds the resolved one
+    return journal_row(up[1] if len(up) > 1 else path.parent, row)
+
+
 def append(path: Path, row: dict):
+    """One row into a metrics journal (`maintain/metrics.jsonl` is committed; `.jdi/metrics.jsonl` — the same way),
+    without machine paths (`_clean`)."""
+    row = _clean(path, row)
     row = {**row, "time": row.get("time") or datetime.now(timezone.utc).isoformat(timespec="seconds")}
     row = {"time": row.pop("time"), **row}
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,7 +149,7 @@ def summary(rows: list[dict], threshold: float) -> list[str]:
 def rewrite_lines(path: Path, keep=None, change=None) -> int:
     """The journal rewritten line by line, atomically (a temp file, then a rename): a parsed row — dropped when `keep(row)`
     is false, replaced when `change(row)` returns a row; anything else (an unparsable or blank line) — kept as it was.
-    Returns the count of changed rows."""
+    Returns the count of changed rows. A replaced row — without machine paths, as `append` writes it (`_clean`)."""
     out, n = [], 0
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
@@ -150,7 +163,7 @@ def rewrite_lines(path: Path, keep=None, change=None) -> int:
             n += 1
             continue
         new = change(row) if change else None
-        out.append(json.dumps(new, ensure_ascii=False) if new is not None else line)
+        out.append(json.dumps(_clean(path, new), ensure_ascii=False) if new is not None else line)
         n += new is not None
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text("".join(x + "\n" for x in out), encoding="utf-8")

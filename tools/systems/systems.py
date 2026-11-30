@@ -516,7 +516,8 @@ def main(argv=None) -> int:
             if a.hook:
                 try:
                     cx.record(project, commit=a.commit, branch=a.branch, via=a.via)
-                    (cx.home(project) / cx.FAIL_LOG).unlink(missing_ok=True)
+                    for path in cx.workdir.state_paths(cx.home(project), cx.FAIL_NAME):
+                        path.unlink(missing_ok=True)
                 except Exception as e:  # noqa: BLE001 — a hook never blocks the commit; the reason goes to `show`
                     cx.fail(project, f"{type(e).__name__}: {e}")
                 return 0

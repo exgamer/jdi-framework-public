@@ -23,11 +23,17 @@ Where — the «Now» line from `plan.md`, `state.md` or `bug.md` (format — `N
 «Session restart»); off-format — said so. Red base — the last run of the task's `checks.jsonl`
 (`tools/selfcheck/selfcheck.py`): failures in the base, new ones in the last run.
 Russian forms of the parsed tokens are still accepted (`tools/lang/terms.py`).
+
+`finish_now(task_dir, note)` — the writer of the final «Now» form, used by `resume.py done`: a finished task (`result.md`
+exists) gets the first «Now» line of `plan.md`, `state.md` or `bug.md` rewritten to `<label as in the file> done — <note>`
+(the project's language label stays); no `result.md`, no «Now» line or the line already final «done» — nothing is written.
 """
 from __future__ import annotations
 import argparse
 import json
+import os
 import re
+import shutil
 import sys
 import time
 from datetime import datetime
@@ -37,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "resume"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 import resume  # noqa: E402 — resume puts tools/modules (workdir) on the path
 from terms import en, forms, rx, starts  # noqa: E402
-from workdir import work_path  # noqa: E402
+from workdir import journal_row, journal_text, work_path  # noqa: E402
 
 PHASE, STEP = rx("now.phase"), rx("now.step")
 NOW_RE = re.compile(rf"{rx('now.label')}: ({PHASE} [0-8]|(?i:{STEP}) [\w-]+), {rx('now.next')} — (\S.*)")
@@ -65,6 +71,8 @@ FRAMEWORK_PROPOSAL = re.compile(r"^(?:framework\b|фреймворк\b)", re.IGN
 # the status written at the end of the «Proposal» cell: «… — **F proposed** (2026-11-13)» (core/rules-evolution.md)
 LOG_STATUS_MARK = re.compile(
     rf"\*\*\s*(?:{'|'.join(re.escape(f) for k in ('rlog.framework_proposed', 'rlog.framework', 'rlog.project', 'rlog.leave') for f in forms(k))})(?:\s*[—–:,-][^*]*)?\s*\*\*")  # «**L — a separate task**» too
+CHECK_FIELD_MAX = 300  # a check row's reason fields are cut to this — after the machine paths are replaced
+CHECK_CUT_FIELDS = ("reason", "affected_why")
 BRIEF_MAX = 8
 STATUS_MAX = 20
 BACKLOG_TOP = 5  # backlog rows in the status summary
@@ -93,6 +101,37 @@ def now_line(text: str):
             if f:
                 return (place(f.group(1)) if f.group(1) else "done"), f.group(2)
             return "broken"
+    return None
+
+
+def finish_now(task_dir: Path, note: str) -> Path | None:
+    """Rewrite the first «Now» line of the finished task to `<label> done — <note>`; the file written, None — nothing to do."""
+    if not (task_dir / "result.md").is_file():
+        return None
+    for name in STATE_FILES:
+        path = task_dir / name
+        if not path.is_file():
+            continue
+        raw = path.read_bytes().decode("utf-8", errors="surrogateescape")
+        if not now_line(raw):
+            continue
+        lines = raw.splitlines(keepends=True)
+        i = next(n for n, line in enumerate(lines) if NOW_LINE.match(line))
+        final = NOW_FINAL.fullmatch(lines[i].strip())
+        if final and not final.group(1):
+            return None
+        body = lines[i].rstrip("\r\n")
+        eol = lines[i][len(body):]
+        text = " ".join(note.split()) or "done"
+        lines[i] = f"{NOW_LINE.match(body).group(0)} done — {text}{eol}"
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        try:
+            tmp.write_bytes("".join(lines).encode("utf-8", errors="surrogateescape"))
+            shutil.copymode(path, tmp)
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return path
     return None
 
 
@@ -173,7 +212,10 @@ LOG_HEADER = ("| # | Type | Where | What happened | Rule / decision (link) | Wha
 def append_log_row(path: Path, cells: list[str], once: str | None = None) -> str | None:
     """Append a row `| L<n> | <cells> |` to the log table of `rules-log.md` (core/rules-evolution.md, entry format) right
     after its last row — text after the table (the review line) stays below; no file — the header first. `once` — a mark
-    already in the file: nothing is written. Returns the new row id or None."""
+    already in the file: nothing is written. Returns the new row id or None. The log is committed: every cell goes through
+    `workdir.journal_text` (the project root of `<project>/docs/tasks/<key>/rules-log.md` → `.`, temp and home folders)."""
+    up = Path(os.path.abspath(path)).parents
+    cells = [journal_text(up[3] if len(up) > 3 else path.parent, c) for c in cells]
     text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
     if once and once in text:
         return None
@@ -242,10 +284,20 @@ def check_path(task_dir: Path) -> Path:
     return task_dir / CHECKS
 
 
+def check_row(task_dir: Path, row: dict) -> dict:
+    """The row as `append_check` writes it — the check journal is committed: every text through `workdir.journal_row` (the
+    project root of `<project>/docs/tasks/<key>` → `.`, temp and home folders), the reason fields cut to `CHECK_FIELD_MAX`
+    after the replacement — callers do not cut; a caller comparing with a written row compares with this form."""
+    up = Path(os.path.abspath(task_dir)).parents  # the given form, not resolved: `journal_text` adds the resolved one
+    return journal_row(up[2] if len(up) > 2 else task_dir, row, dict.fromkeys(CHECK_CUT_FIELDS, CHECK_FIELD_MAX))
+
+
 def append_check(task_dir: Path, row: dict) -> bool:
-    """One row into the task's own check journal (`check_path`); False — not written (no folder, a write error)."""
+    """One row (`check_row`) into the task's own check journal (`check_path`); False — not written (no folder, a write
+    error)."""
     if not task_dir.is_dir():
         return False
+    row = check_row(task_dir, row)
     try:
         with check_path(task_dir).open("a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")

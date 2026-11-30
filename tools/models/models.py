@@ -736,11 +736,12 @@ def record_attempt(project: Path, task: str, role: str, ok: bool | str, reason: 
     except Exception:  # noqa: BLE001 — modules or config unparsable: the attempt is still written, model unknown
         model = model or None
     row = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": ATTEMPT, "role": role, "id": tid,
-           "model": model, "outcome": ok if ok == ENV else "pass" if ok else "fail", "reason": reason[:300], "by": by}
+           "model": model, "outcome": ok if ok == ENV else "pass" if ok else "fail", "reason": reason, "by": by}
     if same:
         row["same"] = same
         last = next((r for r in reversed(journal_rows(project, task)) if r.get("mode") == ATTEMPT), None)
-        if last and all(last.get(k) == row[k] for k in ("role", "id", "outcome", "reason", "same")):
+        written = checks().check_row(folder, row)  # paths replaced and the reason cut — as the journal holds it
+        if last and all(last.get(k) == written[k] for k in ("role", "id", "outcome", "reason", "same")):
             return
     checks().append_check(folder, row)
 

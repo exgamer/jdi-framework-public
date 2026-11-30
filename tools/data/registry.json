@@ -153,6 +153,13 @@
       ],
       "fields": "table: ID, System, Direction (out | in | publish | consume | data), Contract, Purpose, Source, Date"
     },
+    "legacy-diff.md": {
+      "where": "docs/tasks/<key>/ (refactor and migrate tasks)",
+      "owner": [
+        "tools/legacy/legacy_diff.py"
+      ],
+      "fields": "table: ID (LD<n>), Where, Was, Now, Why, Test, Policy (fix | as legacy)"
+    },
     "system/context.json": {
       "where": "an audit workspace",
       "owner": [
@@ -168,7 +175,7 @@
       "fields": "component, branch, commit, time, seq, at, kind (hook | task), task, calls, routes, closed [finding keys], merged, dropped [lanes]"
     },
     "system-context.log": {
-      "where": ".jdi/tmp/",
+      "where": ".jdi/state/",
       "owner": [
         "tools/systems/context.py"
       ],

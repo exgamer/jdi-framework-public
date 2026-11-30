@@ -14,15 +14,16 @@ from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-for name in ("guard", "resume", "usage", "install", "models"):
+for name in ("guard", "resume", "usage", "install", "models", "machine"):
     sys.path.insert(0, str(DF / "tools" / name))
 from guard import decide_items, edit_subjects, fail_open, patch_paths, request_items  # noqa: E402
 from install import role_sources, selected  # noqa: E402
 from models import Models  # noqa: E402
-from stage import event_state, stage_state  # noqa: E402
+from stage import event_state, stage_alive, stage_state  # noqa: E402
 from result import answer_problem, cut_problem  # noqa: E402
-from resume import context as resume_context, load, project_dir, signal_restart, warning  # noqa: E402
+from resume import context as resume_context, load, project_dir, signal_restart, split_running, warning  # noqa: E402
 from session import restart_stop  # noqa: E402
+import machine  # noqa: E402
 
 HOOK_FILE = Path(".codex/hooks.json")
 ENTRY = Path(".jdi/framework/modules/codex/hooks.py")
@@ -194,6 +195,15 @@ def pre_tool(data, project):
                               restart_hint="start a new Codex thread and run the same JDI skill with its task key.")
         if reason:
             return hook_output(event, permissionDecision="deny", permissionDecisionReason=reason)
+        try:
+            deny, note = machine.agent_room(project)
+        except Exception as exc:  # noqa: BLE001 — a failed room check must not block the launch
+            fail_open(project, type(exc).__name__)
+            deny, note = None, None
+        if deny:
+            return hook_output(event, permissionDecision="deny", permissionDecisionReason=deny)
+    else:
+        note = None
     request = {"tool": name}
     cwd = Path(inputs.get("workdir") or data.get("cwd") or project)
     if name in ("Bash", "exec_command"):
@@ -206,8 +216,9 @@ def pre_tool(data, project):
     if decision and decision[0] == "deny":
         return hook_output(event, permissionDecision="deny", permissionDecisionReason=decision[1])
     if decision:
-        return hook_output(event, additionalContext="JDI requires explicit user confirmation before this action. " + decision[1])
-    return {}
+        text = "JDI requires explicit user confirmation before this action. " + decision[1]
+        return hook_output(event, additionalContext=f"{text}\n{note}" if note else text)
+    return hook_output(event, additionalContext=note) if note else {}
 
 
 def hook_event(data):
@@ -247,7 +258,8 @@ def hook_event(data):
         entries = load(project)
         parts = [startup_overview(project)]
         if entries:
-            parts.append(resume_context(entries))
+            go, running = split_running(project, entries, data.get("session_id"))
+            parts.append(resume_context(go, running))
         context = "\n\n".join(part for part in parts if part)
         out = hook_output(event, additionalContext=context) if context else {}
         alert = warning(project)
@@ -275,6 +287,9 @@ def main():
             print("{}")
     elif args.action == "state":
         state = stage_state(args.project.resolve())
+        if args.session:
+            print(json.dumps({**state, "session_alive": stage_alive(args.project.resolve(), args.session)}))
+            return 0
         print(json.dumps(state) if state else "no wrapped Codex session")
         return 0 if state else 1
     elif args.action == "context":

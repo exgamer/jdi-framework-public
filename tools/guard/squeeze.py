@@ -27,7 +27,9 @@ matches are content, linter findings (`file:line: …`) are counted per rule, no
 changed: `hook` returns only the text, `--exit` only adds the line «exit: N».
 Output the runtime already cut (`squeeze(..., cut_at=N)`: the runtime module knows its limit, Claude Code — `hooks.py
 posttool`) — the summary and the log start with the line «cut by the runtime at N characters»: counts are of the head only,
-a failure may be in the lost tail, the result — from a run with output to a file and its exit code.
+a failure may be in the lost tail, the result — from a run with output to a file and its exit code. Where nothing is
+squeezed (gate off, short output, content, a bad task key) the text stays as it is under the line «cut by the runtime at N
+characters: the text below is only the head» (`runtime_cut_content`): `squeeze` with `cut_at` never returns None.
 Exit: 0; 2 — bad arguments.
 """
 from __future__ import annotations
@@ -281,11 +283,27 @@ def card_limit(project: Path, agent: str | None) -> tuple[str, int] | None:
     return ("all", LINES) if s == "on" or mm.compact(card) else ("logs", WIDE)
 
 
+def runtime_cut_content(chars: int) -> str:
+    """The line on content (a file read, a diff) the runtime cut before the hook saw it: the text below is the head only."""
+    return (f"[cut by the runtime at {chars} characters: the text below is only the head — read the rest by address: "
+            f"`sed -n`/`head -c` on the file, or output to a file]")
+
+
 def squeeze(project: Path, agent: str | None, command: str, text: str, exit_code=None, task: str | None = None,
             cut_at: int | None = None) -> str | None:
     """The summary when the card gate is on and the output is long (the full log written), else None.
     Library entry for runtime hooks (Claude Code `PostToolUse`); `cut_at` — the runtime cut the output at this many
-    characters before the hook: the summary and the log say so on their first line."""
+    characters before the hook: the summary and the log say so on their first line. With `cut_at` never None: where
+    nothing is squeezed (gate off, short output, content, a bad task key) — the line `runtime_cut_content` and the
+    original text."""
+    out = _squeeze(project, agent, command, text, exit_code, task, cut_at)
+    if out is None and cut_at and isinstance(text, str) and isinstance(command, str):
+        return f"{runtime_cut_content(cut_at)}\n{text}"
+    return out
+
+
+def _squeeze(project: Path, agent: str | None, command: str, text: str, exit_code, task: str | None,
+             cut_at: int | None) -> str | None:
     if not isinstance(text, str) or not isinstance(command, str):
         return None
     gate = card_limit(project, agent)

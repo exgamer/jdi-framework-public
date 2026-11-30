@@ -28,6 +28,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "machine"))
+import containers  # noqa: E402 — the run label: one source with the cleanup
+
 SKIP = {"vendor", "node_modules", ".git"}
 VERSION = re.compile(r"^(?:toolchain\s+go|go\s+)(\d+\.\d+)(?:\.\d+)?\s*$", re.M)
 PROFILE_LINE = re.compile(r"^(.+:\d+\.\d+,\d+\.\d+) (\d+) (\d+)$")
@@ -74,7 +77,7 @@ def cpus() -> str:
 
 def docker(image: str, mounts: dict[Path, str], workdir: str, cmd: list[str], env: dict,
            extra: tuple = ()) -> subprocess.CompletedProcess:
-    args = ["docker", "run", "--rm", "--init", "--cpus", cpus(), *extra, "-w", workdir]
+    args = ["docker", "run", "--rm", *containers.run_labels("go-coverage"), "--init", "--cpus", cpus(), *extra, "-w", workdir]
     if sys.platform.startswith("linux"):
         args += ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
     for k, v in env.items():

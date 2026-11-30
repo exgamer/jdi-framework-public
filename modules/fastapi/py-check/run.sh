@@ -29,6 +29,7 @@ PG_IMAGE=postgres:18-alpine
 NETWORK=df-py-check
 PG=df-py-check-pg
 VOLUME=df-py-check
+LABEL=(--label jdi.run=py-check)  # the framework's run mark: `tools/machine/containers.py clean` removes the leftovers by it
 [ -n "${DF_FASTAPI_PROJECT:-}" ] && VOLUME="$VOLUME-$(basename "$DF_FASTAPI_PROJECT")"
 CPUS="${DF_CPUS:-$(python3 -c 'import os; print(max(1, (os.cpu_count() or 4) // 4))')}"
 UNIT=
@@ -57,7 +58,7 @@ UV_SYNC='uv sync --frozen --offline --quiet 2>/dev/null || uv sync --frozen --qu
 run_in() {  # run_in <platform> <volume> <network> <command>
     local platform="$1" volume="$2" network="$3" cmd="$4" image
     image="$(stand_image "$platform")" || return 2
-    copy_example | docker run --rm -i ${platform:+--platform "$platform"} --cpus "$CPUS" --network "$network" \
+    copy_example | docker run --rm -i "${LABEL[@]}" ${platform:+--platform "$platform"} --cpus "$CPUS" --network "$network" \
         -v "$volume:/work" -e TEST_DATABASE_URL="${TEST_DATABASE_URL:-}" "$image" \
         sh -c "$ENV && $SYNC && $UV_SYNC && $cmd"
 }
@@ -90,11 +91,13 @@ run_in "$PLATFORM" "$VOL" none 'uv run --frozen --no-sync pytest -p no:cacheprov
 
 if [ -z "$UNIT" ]; then
     echo "== pytest: integration (Postgres $PG_IMAGE, container $PG)"
-    if ! docker inspect -f '{{.State.Running}}' "$PG" 2>/dev/null | grep -q true; then
-        docker rm -f "$PG" >/dev/null 2>&1 || true
-        docker run -d --name "$PG" --network "$NETWORK" -e POSTGRES_PASSWORD=postgres "$PG_IMAGE" >/dev/null \
-            || { echo "Postgres container: start failed (image $PG_IMAGE — network on the first run)" >&2; exit 2; }
-    fi
+    # the container lives for this run only: removed on any exit (success, failure, INT, TERM)
+    trap 'docker rm -f "$PG" >/dev/null 2>&1 || true' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    docker rm -f "$PG" >/dev/null 2>&1 || true
+    docker run -d --name "$PG" "${LABEL[@]}" --network "$NETWORK" -e POSTGRES_PASSWORD=postgres "$PG_IMAGE" >/dev/null \
+        || { echo "Postgres container: start failed (image $PG_IMAGE — network on the first run)" >&2; exit 2; }
     for _ in $(seq 1 60); do
         docker exec "$PG" pg_isready -U postgres -q 2>/dev/null && break
         sleep 1

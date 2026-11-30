@@ -25,7 +25,7 @@
                                  selfcheck.py gated_roles) — check gate: the role does not finish while the selfcheck.py run on
                                  its files is red or older than its last edits, or the developer edited outside its plan.md row
   hooks.py stop                — for Stop (the main session ended its turn): a fresh restart mark of the project
-                                 (`.jdi/tmp/restart-ready.json`, under 10 min: `resume.py ready`, `parallel.py restart-request`)
+                                 (`.jdi/state/restart-ready.json`, under 10 min: `resume.py ready`, `parallel.py restart-request`)
                                  and the session runs under `run.py` (env JDI_RUN_SIGNAL) — the signal with the line to type,
                                  the marks removed (also the stage's agent stop): `run.py` types `/clear` and the line; else silent
   hooks.py statusline          — for statusLine: the red one-line chat warning in the project's language (installed unless
@@ -396,13 +396,8 @@ def agent_room(data, project: Path):
         return None, None
     sys.path.insert(0, str(DF / "tools" / "machine"))
     import machine  # noqa: PLC0415 — only a role launch pays for it
-    code, lines = machine.before_heavy(project, "agent", wait=False)
-    text = "; ".join(lines)
-    if code == 2:
-        return ("deny", text), None
-    if any(x.startswith("machine busy:") for x in lines):
-        return None, f"{text} — do not start more agents in parallel until it drops"
-    return None, None
+    deny, note = machine.agent_room(project)
+    return (("deny", deny) if deny else None), note
 
 
 def cmd_pretool(_):

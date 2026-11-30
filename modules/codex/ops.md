@@ -5,13 +5,13 @@ A command name such as `/jdi-fix` in the workflow refers to its skill.
 
 | operation | in Codex | fallback |
 |---|---|---|
-| role in a separate context | If delegation is available and authorized, start a fresh agent with the installed `jdi-*` profile. Pass the role brief and its file scope. Use the `jdi-qa-cases` or `jdi-qa-tests` profile for the corresponding QA phase. | Pass the shared role file to an available fresh agent. If delegation is unavailable, run the role by its skill and record that in the report. |
+| role in a separate context | The PreToolUse hook for `Agent`/`Task`/`spawn_agent` runs the resource check (`tools/machine/machine.py agent`) after the restart check: low disk denies the launch, a load note is added. If delegation is available and authorized, start a fresh agent with the installed `jdi-*` profile. Pass the role brief and its file scope. Use the `jdi-qa-cases` or `jdi-qa-tests` profile for the corresponding QA phase. | Pass the shared role file to an available fresh agent. If delegation is unavailable, run the role by its skill and record that in the report. |
 | parallel and in background | Start separate agents for independent plan rows. Collect results by the runtime's agent notification or wait operation. | Run roles in the plan's dependency order. |
 | resume an agent with its context | Send a follow-up to the existing agent ID when the runtime supports it. | Start a fresh agent from task artifacts. |
 | agent cut off | Codex reports a failed or interrupted agent. Check the answer with `result.py`. | Treat a result missing mandatory parts as incomplete. |
 | role on a model from the config | Native JDI model cards with an ID of the form `codex:<model>` set the model on the generated role profile. Run an install update after changing assignments. | Record the actual model when known. |
 | session in another folder (`/jdi-parallel`) | Slot `runtime.launch` opens a wrapped Codex session with the stage prompt. Use `--continue` for the last saved thread in the folder. | Start the stage manually with the prompt. |
-| session state in a folder (`/jdi-parallel`) | Slot `runtime.session-state` reports whether the wrapper is alive and whether its current turn is active. | Use the stage records and the coordinator's manual status. |
+| session state in a folder (`/jdi-parallel`) | Slot `runtime.session-state` reports whether the wrapper is alive and whether its current turn is active; `hooks.py state <folder> --session <id>` adds `session_alive` (a lease in `.jdi/state/` held by that session, refreshed within 60 min; no leases — unknown). | Use the stage records and the coordinator's manual status. |
 | the calling session (`/jdi-parallel`) | Slot `runtime.session-self` reports the current Codex thread ID. | Stop a monitor for a finished session manually. |
 | message to another session | None — native agent messages stay in the current session. | Use the decisions file and `parallel.py wait` and `status`. |
 | question to the user | Present the questions, options and recommendation in the conversation. | Same. |

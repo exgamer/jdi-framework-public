@@ -75,6 +75,7 @@ from jdi_logs import task_feedback  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "metrics"))
 from roles import role_key  # noqa: E402
 from terms import en, forms  # noqa: E402 — tools/lang is on the path
+from workdir import journal_text  # noqa: E402 — tools/modules is on the path: the one way into a committed journal
 sys.path.insert(0, str(DF / "tools" / "plan"))
 from plan import delta_open  # noqa: E402 — one reader of delta.md (tools/plan/plan.py)
 
@@ -316,7 +317,8 @@ def broken_task(project: Path, key: str, rows: list[dict], with_doc: bool = Fals
                         f"({', '.join(left[:3])}) — the architect's delta run did not close them (planning.md#delta)"))
         probs = doc_problems(project) if with_doc and (d / "result.md").stat().st_mtime >= DOC_SINCE_TS else []
         if probs:
-            out.append(("project-doc", f"{len(probs)} AGENTS.md finding(s) after the task — doc.py check <project>: {probs[0][:120]}"))
+            out.append(("project-doc", f"{len(probs)} AGENTS.md finding(s) after the task — doc.py check <project>: "
+                        f"{journal_text(project, probs[0], 120)}"))  # paths replaced, then cut: no head of a path
     skip = AUDIT_SKIP if audit_workspace(project) else ()
     return [("broken", i, t) for i, t in out if i not in skip]
 
@@ -339,11 +341,11 @@ def broken_project(project: Path) -> list[tuple[str, str, str, str]]:
         lines = [x for x in log.read_text(encoding="utf-8", errors="replace").splitlines() if "fail-open" in x and x[:10] >= since]
         now = selftest(project) if lines else []
         if now:
-            out.append(("guard-fail-open", f"stops not checked now: {now[-1][:160]} ({len(lines)} line(s) in .jdi/guard.log "
+            out.append(("guard-fail-open", f"stops not checked now: {journal_text(project, now[-1], 160)} ({len(lines)} line(s) in .jdi/guard.log "
                         f"in {WEEK} days)", "project"))
         elif lines:
             notes.append(("note", "guard-fail-open", f"{len(lines)} line(s) «stops not checked» in .jdi/guard.log in {WEEK} "
-                          f"days, the stops check now; the last: {lines[-1][-120:]}", "project"))
+                          f"days, the stops check now; the last: {journal_text(project, lines[-1])[-120:]}", "project"))
     rows = metrics(project)
     recorded = {r.get("key") for r in rows if r.get("kind") == "task"}
     first = min((str(r["time"]) for r in rows if r.get("time")), default=None)
@@ -423,7 +425,8 @@ def line(s: dict, task_mode: bool) -> str:
 def write(project: Path, key: str, sig: list[dict]) -> list[str]:
     """`--write`: the task's `result.md` section «Signals» replaced by the lines (none — the section removed); a `broken`
     signal of the task (except NO_ROW) — a `rules-log.md` row of type `framework` (`journal.append_log_row`), once per
-    fingerprint. Returns the new row ids."""
+    fingerprint. Returns the new row ids. Both files are committed: the signal lines — without machine paths
+    (`workdir.journal_text`), the log cells — by `journal.append_log_row`."""
     d = project / "docs" / "tasks" / key
     res = d / "result.md"
     if res.is_file():
@@ -431,7 +434,7 @@ def write(project: Path, key: str, sig: list[dict]) -> list[str]:
         heads = "|".join(re.escape(f) for f in forms("result.signals"))
         body = re.sub(rf"(?ims)^(?:{heads})[ \t]*\n.*?(?=^## |\Z)", "", text).rstrip("\n")
         if sig:
-            body += f"\n\n{en('result.signals')}\n\n" + "\n".join(f"- {line(s, True)}" for s in sig)
+            body += f"\n\n{en('result.signals')}\n\n" + "\n".join(f"- {journal_text(project, line(s, True))}" for s in sig)
         if body + "\n" != text:
             res.write_text(body + "\n", encoding="utf-8")
     added = []

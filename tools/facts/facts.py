@@ -31,7 +31,7 @@ no network. check does not look for unmarked facts — that is scan.
 verdict — before a `critic` or `review` step after `factcheck`: the last «Verdict:» line of `factcheck.md` is VERIFIED
 (NOT VERIFIED — exit 1: the first verdict — fix the facts, then `factcheck` on the changed lines; a later one — the fix
 was not re-checked), and no result line citing `S<n>` changed after `factcheck.md` was written. The first verdict call
-after `factcheck.md` changes records hashes of the cited lines (`.jdi/tmp/facts-<key>.json`, with the hash of
+after `factcheck.md` changes records hashes of the cited lines (`.jdi/state/facts-<key>.json`, with the hash of
 `factcheck.md`); a later call with the same `factcheck.md` — a cited line new, changed or removed since — exit 1:
 `factcheck` again on those lines. No `factcheck.md` — 0.
 
@@ -56,7 +56,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 from terms import forms, rx  # noqa: E402
-from workdir import work_path  # noqa: E402
+from workdir import state_path  # noqa: E402
 
 SERVICE = {"spec.md", "brief.md", "requirements.md", "answers.md", "factcheck.md", "critique.md", "review.md", "state.md",
            "rules-log.md", "usage.md", "sources.md", "checks.md"}
@@ -316,7 +316,7 @@ def cited(task: Path, project: Path) -> dict[str, str]:
 
 def changed_since(task: Path, project: Path, key: str, fc: Path) -> list[str]:
     """Cited lines changed since the factcheck.md version seen first; a new factcheck.md — record, nothing found."""
-    store, now = work_path(project, f"tmp/facts-{key}.json"), cited(task, project)
+    store, now = state_path(project, f"facts-{key}.json"), cited(task, project)
     mark = digest(fc.read_text(encoding="utf-8", errors="replace"))
     try:
         seen = json.loads(store.read_text(encoding="utf-8"))
@@ -324,7 +324,7 @@ def changed_since(task: Path, project: Path, key: str, fc: Path) -> list[str]:
         seen = None
     if not isinstance(seen, dict) or seen.get("factcheck") != mark or not isinstance(seen.get("lines"), list):
         try:
-            store.parent.mkdir(parents=True, exist_ok=True)
+            store = state_path(project, f"facts-{key}.json", write=True)
             store.write_text(json.dumps({"factcheck": mark, "lines": sorted(now)}) + "\n", encoding="utf-8")
         except OSError:
             pass
