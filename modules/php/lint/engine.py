@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PHP engine for `tools/lint/lint.py php` (slot `lint.engine` of module `php`): the framework's phpstan in the project's
-PHP container (`phpstan.py`, `php_container.py`) with layer, domain and shared rules (`php_rules.py`), then the profiles'
+PHP container (`phpstan.py`, `php_container.py`; tools cache — `<project>/.jdi/state/php-tools`, work — `<project>/.jdi/tmp/php-lint/<tag>`, both through the project mount) with layer, domain and shared rules (`php_rules.py`), then the profiles'
 checks on the host (`check` of a profile: e.g. the framework profile's routes check) and line rules
 (`tools/lint/greps.py`, rows — `lint/greps.json` of the chain).
 
@@ -26,7 +26,7 @@ import php_rules  # noqa: E402
 import php_silence as SILENCE  # noqa: E402,N812  — silence profile for diffs (tools/lint/diff_silence.py)
 sys.path.insert(0, str(HERE.parents[2] / "tools" / "lang"))
 from terms import en, rx  # noqa: E402
-from phpstan import PHP_TOOLS, PHP_TOOLS_COMPOSER, code_root, container_path, docker, own_phpstan, php_namespace, phpstan_report, phpstan_run, psr4_of  # noqa: E402,F401
+from phpstan import PHP_TOOLS, PHP_TOOLS_COMPOSER, TOOLS_REL, WORK_REL, code_root, container_path, docker, own_phpstan, php_namespace, phpstan_report, phpstan_run, psr4_of, tools_and_work  # noqa: E402,F401
 
 STACK = "php"  # stack name in the module's lint.engine slot
 SUB = True  # subproject (--sub): silencing in the diff — only its files
@@ -72,27 +72,27 @@ def run_php(project: Path, sub: str, container: str, base, no_install=False, pro
     sub, root, dom_dir, domains, src_ok, src_skipped = layout(project, sub)
     cpath = container_path(container, project)
     tag = hashlib.sha1(str(project).encode()).hexdigest()[:8]
-    work = f"{PHP_TOOLS}/{project.name}-{tag}"
+    tools, work = tools_and_work(project, cpath, tag)  # mounted project — its own .jdi folders; stand copy — shared PHP_TOOLS
     # The phpat rules class is needed already when phpstan builds its DI container — it is in the tools' autoload, not the project's
     ns = f"DevFrameworkLint\\P{tag}"
-    have = docker(container, f"cat {PHP_TOOLS}/composer.json 2>/dev/null").stdout
-    if docker(container, f"test -x {PHP_TOOLS}/vendor/bin/phpstan").returncode or have != PHP_TOOLS_COMPOSER:
+    have = docker(container, f"cat {tools}/composer.json 2>/dev/null").stdout
+    if docker(container, f"test -x {tools}/vendor/bin/phpstan").returncode or have != PHP_TOOLS_COMPOSER:
         if no_install:
-            print(f"framework tools are not installed in {container}:{PHP_TOOLS} and --no-install is set — did not run", flush=True)
+            print(f"framework tools are not installed in {container}:{tools} and --no-install is set — did not run", flush=True)
             return 2
-        print(f"installing framework tools into {container}:{PHP_TOOLS} (not into the project)", flush=True)
-        docker(container, f"mkdir -p {PHP_TOOLS} && cat > {PHP_TOOLS}/composer.json", PHP_TOOLS_COMPOSER)
-        r = docker(container, f"cd {PHP_TOOLS} && rm -f composer.lock && COMPOSER_NO_INTERACTION=1 composer update --no-progress -q")
+        print(f"installing framework tools into {container}:{tools} (the project's .jdi/state, not the project code)", flush=True)
+        docker(container, f"mkdir -p {tools} && cat > {tools}/composer.json", PHP_TOOLS_COMPOSER)
+        r = docker(container, f"cd {tools} && rm -f composer.lock && COMPOSER_NO_INTERACTION=1 composer update --no-progress -q")
         if r.returncode:
             sys.stderr.write(r.stdout + r.stderr)
             return 2
     docker(container, f"mkdir -p {work}/cache")
-    docker(container, f"mkdir -p {PHP_TOOLS}/rules/P{tag}")
+    docker(container, f"mkdir -p {tools}/rules/P{tag}")
     arch = php_rules.render_arch(ns, root, domains, php_rules.domain_modules(dom_dir, src_ok, profile), profile)
-    docker(container, f"rm -f {PHP_TOOLS}/rules/P{tag}/*.php && cat > {PHP_TOOLS}/rules/P{tag}/LayersArchitecture.php", arch)
+    docker(container, f"rm -f {tools}/rules/P{tag}/*.php && cat > {tools}/rules/P{tag}/LayersArchitecture.php", arch)
     # own rules and the structure metric candidates (lint.py only — a project's own phpstan fails on any error)
     for name, code in {**php_rules.render_own_rules(ns, profile), **php_rules.render_metric_rules(ns)}.items():
-        docker(container, f"cat > {PHP_TOOLS}/rules/P{tag}/{name}.php", code)
+        docker(container, f"cat > {tools}/rules/P{tag}/{name}.php", code)
     docker(container, f"cat > {work}/rules.neon", php_rules.render_neon(ns + "\\LayersArchitecture", profile, metrics=True, project=project))
     files = []
     if base:
@@ -107,7 +107,7 @@ def run_php(project: Path, sub: str, container: str, base, no_install=False, pro
             return 0
     includes = php_rules.includes(profile)  # profile phpstan extensions (deprecated SDK API)
     level0 = not own_phpstan(project)  # nothing else checks unknown classes and methods
-    neon, cmd = phpstan_run(cpath, sub, work, files, includes=includes, level0=level0)
+    neon, cmd = phpstan_run(cpath, sub, work, files, tools=tools, includes=includes, level0=level0)
     docker(container, f"cat > {work}/phpstan.neon", neon)  # via stdin — the file list length is unlimited
     shared = "".join(f" ({sub}/Domains/{s} — shared module, not a domain)" for s in domains if s in php_rules.SHARED)
     print(f"domains (rules 'a domain does not know others'): {', '.join(d for d in domains if d not in php_rules.SHARED) or 'no ' + sub + '/Domains'}{shared}", flush=True)

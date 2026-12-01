@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The framework's phpstan in the project's PHP container — shared PHP for the `lint.py php` engine (the engine belongs
-to a framework module, slot `lint.engine`): tools in the container (`/tmp/df-lint`, not in the project), project path in
+to a framework module, slot `lint.engine`): tools in the project's `.jdi/state/php-tools` through the container mount (`/tmp/df-lint` — only inside the php-tools image; nothing new in the container's `/tmp`), project path in
 the container, project psr-4, phpstan config and command, output parsing. The project container — `php_container.py` next to it.
 
 Framework tools (phpstan, phpat, phpstan-disallowed-calls, phpstan-deprecation-rules — no Laravel dependencies) are installed into the container
-at `/tmp/df-lint`, not into the project; code autoload — the project's `vendor/autoload.php`; phpstan level checks are
+at `<project>/.jdi/state/php-tools` (framework state, not project code); code autoload — the project's `vendor/autoload.php`; phpstan level checks are
 not enabled (`customRulesetUsed`) — framework rules only, the project's own phpstan errors are not mixed in; a project
 without its own phpstan (`own_phpstan`) — level 0 too (unknown class or method, wrong argument count): nothing else checks it.
 """
@@ -19,7 +19,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "lint"))
 import lint  # noqa: E402  — core dispatcher: parallelism
 
-PHP_TOOLS = "/tmp/df-lint"
+PHP_TOOLS = "/tmp/df-lint"  # inside the throwaway php-tools image (`docker run --rm`), not a user container
+TOOLS_REL = ".jdi/state/php-tools"  # project container: tools cache, relative to the project (mounted)
+WORK_REL = ".jdi/tmp/php-lint"  # project container: per-run work folders, relative to the project
 PHP_TOOLS_COMPOSER = """{
     "require": {
         "phpstan/phpstan": "^2.1",
@@ -65,6 +67,25 @@ def container_path(container: str, host: Path) -> str:
             return m["Destination"].rstrip("/") + ("/" + str(host.relative_to(src)) if host != src else "")
     not_run(f"project {host} is not mounted into container {container} — mount it (`lint.py php <project> --setup` picks the container) or run the "
             "project's checks by hand")
+
+
+def is_stand_copy(project: Path) -> bool:
+    """The project is a stand copy (selfcheck.py `DF_STAND_DIRS`): a fresh throwaway dir in the container — tools and work
+    stay in the shared `PHP_TOOLS` (reused between runs, not copied with the project)."""
+    import json
+    try:
+        stand = json.loads(os.environ.get("DF_STAND_DIRS") or "{}")
+    except ValueError:
+        return False
+    return any(Path(h).resolve() == project.resolve() for h in stand)
+
+
+def tools_and_work(project: Path, cpath: str, tag: str) -> tuple[str, str]:
+    """Tools dir and work dir in the container: a real mounted project (Q12 (a)) — its own `.jdi/state/php-tools` and
+    `.jdi/tmp/php-lint/<tag>`; a stand copy — the shared `PHP_TOOLS` and `PHP_TOOLS/<name>-<tag>`."""
+    if is_stand_copy(project):
+        return PHP_TOOLS, f"{PHP_TOOLS}/{project.name}-{tag}"
+    return f"{cpath}/{TOOLS_REL}", f"{cpath}/{WORK_REL}/{tag}"
 
 
 def stand_composer(project: Path) -> str | None:
@@ -140,6 +161,10 @@ parameters:
 {"    level: 0" if level0 else "    customRulesetUsed: true"}
     # the project's `@phpstan-ignore` for its level checks is unmatched here (no level) — not a framework rule finding
     reportUnmatchedIgnoredErrors: false
+    # `--sub .` analyses the project root: not the framework's own folder (tools cache, generated rules) in it
+    excludePaths:
+        analyse:
+            - {cpath}/.jdi (?)
     paths:
 {paths}{boot}    tmpDir: {work}/cache
     parallel:

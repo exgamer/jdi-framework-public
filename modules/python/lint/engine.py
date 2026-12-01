@@ -2,7 +2,7 @@
 """Python engine for `tools/lint/lint.py python <project> [--base REV]` (slot `lint.engine` of module `python`): only `uv`
 on the host; every tool runs at a pinned version (`RUFF_VERSION`, `MYPY_VERSION` — the one place of the pins; the `format`
 slot of `module.json` repeats the ruff pin, the proof checks they match). Parts, in order:
-- ruff (`uvx ruff@<pin>`) with the framework's config (`render`: written to `~/.cache/jdi-lint/<project>/ruff.toml`, the
+- ruff (`uvx ruff@<pin>`) with the framework's config (`render`: written to `lint.cache_dir(<project>)/ruff.toml`, the
   project's ruff config is not read): rules `RUFF` (a ruff code or prefix → tag; `candidate` — a line «candidate — verify»
   that does not fail the run: structure metrics, noisy signs) and banned APIs `BANNED` (`TID251`, the tag — by the API);
 - a file that does not parse — a finding «does not parse» (the file is not analysed, the other files are);
@@ -35,7 +35,6 @@ same form and returning the number of findings; `layers(project, offline, untrus
 from __future__ import annotations
 
 import fnmatch
-import hashlib
 import json
 import os
 import re
@@ -231,12 +230,6 @@ def render(project: Path, profile=None) -> str:
     return "# ruff.toml\n" + render_ruff(project, profile) + "\n# mypy.ini\n" + render_mypy(project, profile)
 
 
-def cache_dir(project: Path) -> Path:
-    d = lint.CACHE / (project.name + "-" + hashlib.sha1(str(project).encode()).hexdigest()[:8])
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
 def skipped(rel: str, exclude: list[str]) -> bool:
     parts = rel.split("/")
     return bool(SKIP & set(parts[:-1])) or rel.startswith("docs/tasks/") or any(fnmatch.fnmatch(rel, g) for g in exclude)
@@ -253,7 +246,7 @@ def uv_env(project: Path) -> dict:
     cache: nothing is written into the project."""
     env = dict(os.environ, NO_COLOR="1")
     if not (project / ".venv").is_dir():
-        env["UV_PROJECT_ENVIRONMENT"] = str(cache_dir(project) / "venv")
+        env["UV_PROJECT_ENVIRONMENT"] = str(lint.cache_dir(project) / "venv")
     return env
 
 
@@ -318,7 +311,7 @@ def run_ruff(project: Path, files: list[str], profile, offline: bool) -> tuple[i
     if not shutil.which("uvx"):
         return 0, 0, "not run — uv is not installed"
     ruff, banned, *_ = merged(profile)
-    cfg = cache_dir(project) / "ruff.toml"
+    cfg = lint.cache_dir(project) / "ruff.toml"
     cfg.write_text(render_ruff(project, profile), encoding="utf-8")
     uvx = ["uvx", *(["--offline"] if offline else []), f"ruff@{RUFF_VERSION}"]
     found = cand = 0
@@ -380,12 +373,13 @@ def run_mypy(project: Path, files: list[str], every: list[str], profile, offline
         return 0, "not run — uv is not installed"
     if not (project / "uv.lock").is_file():
         return 0, "not run — no uv.lock: mypy runs in the project environment (`uv lock`)"
-    cfg = cache_dir(project) / "mypy.ini"
+    cache = lint.cache_dir(project)
+    cfg = cache / "mypy.ini"
     cfg.write_text(render_mypy(project, profile, every), encoding="utf-8")
     targets = sorted({f.split("/", 1)[0] for f in every})
     keep = ["--no-sync"] if (project / ".venv").is_dir() else []  # the project's environment as is: nothing written into it
     cmd = ["uv", "run", "--frozen", *keep, *(["--offline"] if offline else []), "--with",
-           f"mypy=={MYPY_VERSION}", "mypy", "--config-file", str(cfg), "--cache-dir", str(cache_dir(project) / "mypy"),
+           f"mypy=={MYPY_VERSION}", "mypy", "--config-file", str(cfg), "--cache-dir", str(cache / "mypy"),
            "--no-pretty", "--show-error-codes", *targets]
     r = call(cmd, project, uv_env(project))
     if isinstance(r, str):

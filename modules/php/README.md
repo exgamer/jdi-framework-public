@@ -10,7 +10,7 @@ Language and Composer rules for any PHP project, with or without a framework. Fr
 | `style.md` | file header, constructor, code form in PHP |
 | `security.md` | vulnerability signs in PHP code (measure — core) |
 | `review-checks.md` | mechanical review checks and what to look for beyond the diff |
-| `lint/` | PHP analyzer engine (`tools/lint/lint.py php`, slot `lint.engine`: `lint/engine.py`): phpstan in the project container `lint/phpstan.py`, PHP container choice `lint/php_container.py`, shared rules `lint/php_rules.py` (layers and domains, transactions, repository, workflow, empty catch, debug output, structure metrics), line rules `lint/greps.json`, rule table `lint/RULES.md`; framework and SDK modules over `php` — profiles (their `lint.engine`) |
+| `lint/` | PHP analyzer engine (`tools/lint/lint.py php`, slot `lint.engine`: `lint/engine.py`): phpstan in the project container `lint/phpstan.py`, PHP container choice `lint/php_container.py` (a container that mounts the project, memory in the machine registry; otherwise the shared `php` service of `jdi/` — never a foreign container the project is not mounted in), shared rules `lint/php_rules.py` (layers and domains, transactions, repository, workflow, empty catch, debug output, structure metrics), line rules `lint/greps.json`, rule table `lint/RULES.md`; framework and SDK modules over `php` — profiles (their `lint.engine`) |
 | `map.py` | part of the project map (slot `map.build`, schema — `tools/map/README.md`): classes, public methods, extends/implements, `use` — without a container; a file not read — "not parsed", not a failure of the part |
 | `review-tags.md` | review finding tags whose mechanism is in PHP itself, with level; shared catalog — `approaches/process/review-tags.md` |
 

@@ -1,0 +1,7 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "jdi-compose": {"code": "modules/software/run_env.py", "match": "<docker folder>/jdi/docker-compose.yml, compose project jdi (containers jdi-<id>, volumes jdi_<name> with labels jdi.run and jdi.shared), JDI_HOME/compose.lock", "place": "docker-jdi", "kind": "docker", "cleanup": "idle", "how": "created.idle_services stops an idle service (tools/machine/created.py); a volume only by `modules/software/run_env.py prune <volume>` (one exact name, a shared one after the user's yes)"},
+  "run-space": {"code": "modules/software/run_env.py", "match": "database jdi_<task>_<run>_test in the postgres service, folder /jdi/work/<task>-<run> in the volume jdi_php", "place": "docker-jdi", "kind": "docker", "cleanup": "run-end", "how": "`modules/software/run_env.py drop --id <record>` — the handler of the record in the created list (created.end_run, created.idle for a dead run)"}
+ }
+}

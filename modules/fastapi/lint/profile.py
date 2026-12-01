@@ -6,7 +6,7 @@ python-jose), calls allowed in argument defaults `IMMUTABLE_CALLS` (`Depends`, `
 rest), mypy plugin `pydantic.mypy`, generated Alembic revisions out of the run (`EXCLUDE`); `check` — the layer contracts
 of `structure.md#layers` by import-linter (`uvx --from import-linter==<pin> lint-imports`, static import graph: the
 project environment is not needed). The config is rendered by the framework from the fixed layout (`render_contracts`,
-written to `~/.cache/jdi-lint/<project>/importlinter.ini`; the project's own import-linter config is not read):
+written to `lint.cache_dir(<project>)/importlinter.ini`; the project's own import-linter config is not read):
 - package — `[tool.hatch.build.targets.wheel].packages` (`src/<pkg>`), else `[project].name` normalized (TOML — `tools/deps/pylock.py`),
   else the one package folder under `src/`; gen takes it by `profile.py package <dir>`;
 - no `src/<pkg>/domains/` — «layout not recognized», contracts not run (another layout is not flagged wholesale);
@@ -196,10 +196,8 @@ def contracts(project: Path, offline: bool = False, untrusted: bool = False) -> 
     if pkg[0] in RESERVED or pkg[0] in getattr(sys, "stdlib_module_names", ()):
         return None, f"package `{pkg[0]}` shadows a module of Python or import-linter — not run"
     import lint  # the core dispatcher: the cache folder outside the project
-    import hashlib
     import tempfile
-    cache = lint.CACHE / (project.name + "-" + hashlib.sha1(str(project).encode()).hexdigest()[:8])
-    cache.mkdir(parents=True, exist_ok=True)
+    cache = lint.cache_dir(project)
     (cache / "importlinter.ini").write_text(cfg, encoding="utf-8")
     # the import path — a folder holding only a link to the package: nothing else of `src/` (a `sitecustomize.py`, a
     # `json.py`) is importable, no user site, no cwd on the path — the project's code never runs

@@ -5,7 +5,8 @@ python (its `py-check/run.sh`) and test coverage (`coverage.py` here).
 - `version(dir)` — the project's Python minor: `.python-version` (first line), else the lower bound of
   `requires-python` in `pyproject.toml`; None — not stated;
 - `image(py, platform)` — `python:<py>-slim` with uv of the pinned version (`UV_VERSION`), built once per Python
-  version and platform, tag `df-py-check:<py>-uv<uv>[-<platform>]`;
+  version and platform, tag `jdi_py-check:<py>-uv<uv>[-<platform>]` (the earlier `df-py-check:*` — `containers.py
+  clean --legacy`);
 - `ILLEGAL` — the exit of a native image whose compiled wheels stop with «Illegal instruction» (an old Docker VM
   without the CPU features the wheels need, e.g. `cryptography` on Apple silicon): the caller repeats under
   `AMD64` emulation; `DF_PY_PLATFORM` — the platform from the start (unset — the host's).
@@ -48,7 +49,7 @@ def platform() -> str:
 
 
 def tag(py: str, plat: str = "") -> str:
-    return f"df-py-check:{py}-uv{UV_VERSION}" + (f"-{plat.replace('/', '-')}" if plat else "")
+    return f"jdi_py-check:{py}-uv{UV_VERSION}" + (f"-{plat.replace('/', '-')}" if plat else "")
 
 
 def image(py: str, plat: str = "") -> tuple[str, subprocess.CompletedProcess | None]:

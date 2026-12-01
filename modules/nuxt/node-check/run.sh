@@ -12,21 +12,26 @@
 #   DF_CPUS — CPUs of the container and vitest workers (default — a quarter of host cores); the checks run under nice
 #   PORT    — host port of --serve (default 3000)
 #   DF_NUXT_PROJECT — another Nuxt project folder instead of the example (A/B copies, maintain/tools/ab/ab.py); its own
-#             volume df-nuxt-check-<folder name>, removed by `ab.py cleanup`
+#             volume jdi_nuxt-check-<folder name>, removed by `ab.py cleanup`
 #
-# The example is copied into the docker volume df-nuxt-check (sources replaced on every run; node_modules, the pnpm
-# store and pnpm itself stay there). Network — only for installing; the checks run with --network none.
-# Nothing is written to the repository except pnpm-lock.yaml by --lock.
+# The example is copied into the docker volume jdi_nuxt-check (labels jdi.run and jdi.shared — `modules/software/run_env.py
+# volume`; sources replaced on every run; node_modules, the pnpm store and pnpm itself stay there; removed only by
+# `run_env.py prune <volume>`). Network — only for installing; the checks run with --network none. Every container is
+# `--rm`. Nothing is written to the repository except pnpm-lock.yaml by --lock.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 EXAMPLE="${DF_NUXT_PROJECT:-$HERE/../examples/tariff}"
+RUN_ENV="$HERE/../../software/run_env.py"  # the volumes of the shared kind
 IMAGE=node:24.22.3-slim
 PNPM_VERSION=12.19.0
-VOLUME=df-nuxt-check
+VOLUME=jdi_nuxt-check
 LABEL=(--label jdi.run=node-check)  # the framework's run mark: `tools/machine/containers.py clean` removes the leftovers by it
 CPUS="${DF_CPUS:-$(python3 -c 'import os; print(max(1, (os.cpu_count() or 4) // 4))')}"
-[ -n "${DF_NUXT_PROJECT:-}" ] && VOLUME="$VOLUME-$(basename "$DF_NUXT_PROJECT")"
+slug() {  # a folder name in a volume name: [a-z0-9_-], up to 20 characters
+    printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_-' '-' | cut -c1-20
+}
+[ -n "${DF_NUXT_PROJECT:-}" ] && VOLUME="$VOLUME-$(slug "$(basename "$DF_NUXT_PROJECT")")"
 MODE=check
 BUILD=
 case "${1:-}" in
@@ -39,6 +44,7 @@ case "${1:-}" in
 esac
 
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || { echo "docker is not available" >&2; exit 2; }
+python3 "$RUN_ENV" volume "${VOLUME#jdi_}" >/dev/null || exit 2
 
 ENV_PATH='export PATH=/work/tools/node_modules/.bin:$PATH CI=1 NO_COLOR=1 NUXT_TELEMETRY_DISABLED=1'
 PNPM_TOOL="test -x /work/tools/node_modules/.bin/pnpm || npm install --silent --prefix /work/tools pnpm@$PNPM_VERSION"

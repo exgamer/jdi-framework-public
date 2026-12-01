@@ -80,7 +80,7 @@ NATIVE_BASH = {
                     "git branch -D *"],
     "git-merge-rebase": ["git cherry-pick *"],
     "db-schema": ["dropdb *", "pg_restore *"],
-    "db-volume": ["docker compose down -v*", "docker volume rm *", "docker volume prune*"],
+    "db-volume": ["docker compose down -v*", "docker volume rm *"],
 }
 # reading secret files with the built-in read tool only (core/principles.md, «Secrets stay out of context»)
 READ_DENY = ["*.env", "*.env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*id_rsa*", "*id_ed25519*", "*.netrc", "*.pgpass",

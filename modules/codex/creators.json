@@ -1,0 +1,6 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "codex-lease": {"code": "modules/codex/stage.py", "match": ".jdi/state/codex-session-<pid>.lock and .json (old ones in .jdi/tmp — read only)", "place": "project-state", "kind": "state", "cleanup": "run-end", "how": "stage.lease removes its own .json and .lock in finally (also on SIGTERM); stage.trim_leases (called by stage_alive) removes those of dead wrappers, .jdi/state only"}
+ }
+}

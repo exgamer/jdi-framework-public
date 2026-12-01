@@ -119,7 +119,9 @@ Moving from the old installation (skills and agents in `~/.claude`): `rm ~/.clau
 
 ## 2. PHP container
 
-The container name is per developer, not hardcoded. For a project it is taken in order: `--container`, `PHP_CONTAINER`, the one remembered for the project, the only running container with php that has the project mounted; otherwise asked in the terminal and remembered. For a PHP reference example (`php-check/run.sh` of modules `laravel` and SDK modules) — the same, but without mounting. Remembered — `modules/php/lint/.php-containers.json`, local, not in git; to change — `PHP_CONTAINER` or delete the line from the file. Details — `tools/lint/README.md`.
+Shared services of runs (PHP, PostgreSQL, Node tools) live in one compose project `jdi/` inside your Docker folder; the framework creates nothing else there and never touches your own compose projects, containers, images and volumes. The folder is asked once in the terminal and remembered in the machine registry; not in a terminal — the line `docker folder not chosen — python3 {DF}/modules/software/run_env.py docker-dir <folder>` (exit 2). A service idle for 24 hours (`machine.service_idle_h`) is stopped; caches live in volumes `jdi_*`.
+
+For a project the PHP container is taken in order: `--container`, `PHP_CONTAINER`, the registry row of the project, the only container with the project mounted, the `jdi/` php service. For a PHP reference example (`php-check/run.sh` of modules `laravel` and SDK modules) — explicit, `PHP_CONTAINER`, then the `jdi/` php service; a foreign container is not picked. The choice is remembered in the machine registry (`machine.json`, local, not in git); to change — `PHP_CONTAINER` or `tools/data/jdi_machine.py show`. The old `.php-containers.json` is read once into the registry. Details — `tools/lint/README.md`.
 
 **Project not mounted in the container** (e.g. outside the folder the container sees): gates run on a copy — `modules/laravel/php-check/run.sh [--stand <dir>] --project <dir>` copies the project into the container with the stand's vendor (stack slot `verify.stand`; `selfcheck.py --container` does it itself and warns "checked on a copy with the stand's vendor"). Exit 3 — the stand's vendor does not fit the project's `composer.json` ("gates not run" with the missing packages/versions). Variables: `DF_CONTAINER` (read after `PHP_CONTAINER`), `DF_STAND_DIRS` (extra stand folders).
 
@@ -147,7 +149,7 @@ In the IDE: **Settings → Tools → MCP Server → Enable MCP Server**, then co
 JDI keeps a local registry of installed projects in `projects.json`. Its directory is
 `~/Library/Application Support/JDI` on macOS, `${XDG_STATE_HOME:-~/.local/state}/jdi`
 on Linux and WSL, and `%LOCALAPPDATA%\JDI` for native Windows Python. Set `JDI_HOME`
-to use another directory. Install, update and removal refresh
+to use another directory. The same directory holds `machine.json` — the machine registry (Docker folder, infrastructure notes, services, tools, what runs created) shared by all projects; on the first `--update` the old `~/.config/jdi` files (`machine.json`, `infra.md`, `sources.json`) are moved into it, one line `machine registry: …`; `JDI_CONFIG_DIR` is only the source of that move for one release. Install, update and removal refresh
 the registry automatically. The browser installer uses the same registry.
 
 ```sh
@@ -175,7 +177,7 @@ are separate.
 ```bash
 cd ~/AIProjects/jdi-framework && git pull && ./install.sh --update <project folder>
 ```
-The copy changes only this way; edited in place — stop (`--force` overwrites the edits). Module packs of the project come from the source saved in `.jdi/settings.json` (`packs`): a git URL — its current version, a folder — as it is now. After updating — restart the runtime (Claude Code, opencode).
+The copy changes only this way; edited in place — stop (`--force` overwrites the edits). Module packs of the project come from the source saved in `.jdi/settings.json` (`packs`): a git URL — its current version, a folder — as it is now. After updating — restart the runtime (Claude Code, opencode). Old files of earlier versions in the project (`checks-*.log`, `pack-*-context.md` in task folders, `.jdi/logs/`) are listed after the copy: in a terminal — removal only on your «yes»; otherwise one line with `tools/install/legacy.py clean <project> --yes`; files in git stay. Setting `machine.lint_cache_gb` (5) limits the lint cache `~/.cache/jdi-lint`.
 
 ## Removal
 

@@ -20,6 +20,9 @@ in the project's language not to paste personal data, secrets and corporate info
   resume.py done <command> <task> [--note TEXT]        — remove the mark; the task is finished (`docs/tasks/<task>/result.md`
       exists) — also rewrites its «Now» line (`plan.md`, `state.md` or `bug.md`) to «Now: done — TEXT» (default — today's
       UTC date) via `journal.finish_now`; no `result.md` or no «Now» line — only the mark is removed
+      Also removes the records of what the task made (`tools/machine/created.py end-task`: exact task key and project,
+      other tasks' records stay; one line «created: removed N of task <key>»). `set` prints one more line — the machine
+      registry (services, docker folder) when it has something
   resume.py list                                       — unfinished commands of the project; a mark running in another live
       session (slot `runtime.session-state`, `session_alive`) — with the tail «running in session <id> — do not continue»;
       the hook names such marks apart and does not offer them (unknown state — the mark stays continuable)
@@ -261,6 +264,29 @@ def split_running(project: Path, entries: list, caller: str | None) -> tuple[lis
     return go, busy
 
 
+def machine_note() -> str | None:
+    """One line of the machine registry (services, docker folder) — one read of `machine.json`, no docker, no network;
+    any failure — no line."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
+        import jdi_machine
+        return jdi_machine.summary()
+    except Exception:  # noqa: BLE001 — a mark must not fail on the registry
+        return None
+
+
+def end_task_created(project: Path, task: str) -> None:
+    """Remove the records the task made (`created.end_task`: exact task key and real project path); fail-open."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "machine"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
+        import created
+        for ln in created.end_task(project, task):
+            print(ln)
+    except Exception as e:  # noqa: BLE001 — the end of a task must not fail on cleanup
+        print(f"created: not cleaned ({type(e).__name__})", file=sys.stderr)
+
+
 def cmd_set(args):
     project = target(args)
     args.task = same_task(project, args.task)
@@ -274,6 +300,9 @@ def cmd_set(args):
     entries.append(entry)
     save(project, entries)
     print(f"mark: {line(entry)}")
+    note = machine_note()
+    if note:
+        print(note)
 
 
 def cmd_done(args):
@@ -283,6 +312,7 @@ def cmd_done(args):
     left = [e for e in entries if (e["command"], e["task"]) != (args.command, args.task)]
     save(project, left)
     print("mark removed" if len(left) < len(entries) else "no mark")
+    end_task_created(project, args.task)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
     import journal as j  # lazy: journal imports resume at the top
     key = j.mark_key(args.task)

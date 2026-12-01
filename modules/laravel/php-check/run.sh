@@ -4,19 +4,20 @@
 #
 #   run.sh [--install]                     — example laravel: modules/laravel/examples/tariff (Laravel app without SDK);
 #                                            the stand set is the example's own files (composer.json, phpstan.neon, phpunit.xml,
-#                                            tests/TestCase.php), work dir /tmp/df-php-check-laravel, Packagist only,
+#                                            tests/TestCase.php), work dir /jdi/cache/php-check-laravel, Packagist only,
 #                                            no token needed; plus pint --test
 #   run.sh --stand <dir> [--install]       — example of a module built on laravel: its stand dir with stand.sh
 #                                            (example, work dir, subproject, routes profile, copying, composer auth —
 #                                            functions stand_copy and stand_auth); that module's run.sh calls it this way;
 #                                            CSFIX_PATHS in stand.sh (the module's verify.commands has csfix) — also
-#                                            php-cs-fixer @PSR12 --dry-run (tool in /tmp/df-csfix, Packagist, no token)
+#                                            php-cs-fixer @PSR12 --dry-run (tool in /jdi/cache/csfix, Packagist, no token)
 #   run.sh [--stand <dir>] --project <dir> — a project not mounted into the container (tools/selfcheck/selfcheck.py, slot
 #                                            verify.stand): its sources (no vendor, .git, node_modules, storage, docs/tasks,
-#                                            .jdi) into /tmp/df-php-project/<name>-<hash> in the container, vendor — a copy
-#                                            of the stand's installed vendor (copied again when the stand's changes),
-#                                            autoload — by the project's composer.json; runs nothing, prints
-#                                            «stand dir: <dir>». Exit 3 — the stand's vendor does not fit the project's
+#                                            .jdi) into a work folder /jdi/work/<task>-<run> of the container (a space of
+#                                            modules/software/run_env.py: a `created` record, removed when the calling
+#                                            process ends or by `run_env.py drop`), vendor — a copy of the stand's
+#                                            installed vendor, autoload — by the project's composer.json; runs nothing,
+#                                            prints «stand dir: <dir>». A project of `untrusted_code` — exit 2. Exit 3 — the stand's vendor does not fit the project's
 #                                            composer.json (compat.py: a package missing or its version outside the constraint).
 #                                            No composer.json in the project (an app fragment shaped like an SDK module example) —
 #                                            the stand set (STAND_SET: composer.json, phpunit.xml, phpstan.neon,
@@ -25,8 +26,10 @@
 #                                            CSFIX_PATHS set — the copy gets vendor/bin/php-cs-fixer: a wrapper over /tmp/df-csfix
 #
 # Variables:
-#   PHP_CONTAINER  — name of a running container with PHP >= 8.3 and composer; unset — the remembered stand container,
-#                    asked once and remembered (php_container.py of module php, per developer)
+#   PHP_CONTAINER  — name of a running container with PHP >= 8.3 and composer and the folder /jdi (volume jdi_php); unset —
+#                    the service `php` of the shared compose project `jdi/` (php_container.py of module php)
+#   DF_STAND_WAIT  — seconds a run waits for another run of the same stand (default 1800); the stand's folder is used by
+#                    one run at a time (timeout + flock -x /jdi/locks/<stand>.lock in the container; busybox flock has no -w)
 #   TEST_DATABASE_URL — laravel: a separate empty Postgres DB for integration tests (address — from inside the container);
 #                    unset — integration tests are skipped with a reason
 #   TESTS_ONLY=1 / PHPSTAN_ONLY=1 — only phpunit / only phpstan, routes and greps
@@ -36,7 +39,8 @@
 #   The stand's own variables (package repository token) — in its stand.sh.
 #
 # --install — reinstall vendor. Without the flag vendor is installed only if missing or composer.json changed.
-# The token is not written to stand files or the repository. vendor lives in the container work dir and is reused between runs.
+# The token is not written to stand files or the repository. vendor lives in the stand's cache folder of the volume jdi_php
+# (/jdi/cache/<stand>) and is reused between runs; nothing is written to the container's /tmp.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -64,17 +68,22 @@ docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true \
 
 OWNER="$(docker exec "$CONTAINER" id -u):$(docker exec "$CONTAINER" id -g)"
 
+# Caches of the stands, their locks and the work folders of --project live in the volume jdi_php of the service `php`
+# (/jdi), not in the container's /tmp
+docker exec -u root "$CONTAINER" sh -c "mkdir -p /jdi/cache /jdi/work /jdi/locks && chown $OWNER /jdi/cache /jdi/work /jdi/locks" 2>/dev/null \
+    || { echo "Container $CONTAINER has no writable /jdi — the stand runs in the service php of jdi/ (python3 modules/software/run_env.py docker-dir <folder>), or PHP_CONTAINER=<its container>" >&2; exit 2; }
+
 # Example laravel is a whole app: everything is copied except vendor and caches (not in git: the example's .gitignore)
 ETALON=laravel
-WORKDIR=/tmp/df-php-check-laravel
+WORKDIR=/jdi/cache/php-check-laravel
 EXAMPLES="$HERE/../examples/tariff"
 SUB=app
 ROOT_NS='App'
 ROUTES_PROFILE=(--profile laravel)
 CSFIX_PATHS=
-CSFIX=/tmp/df-csfix/vendor/bin/php-cs-fixer  # the stand's php-cs-fixer: outside vendor, Packagist, no token
-csfix_tool() {
-    dexec "test -x $CSFIX || (mkdir -p /tmp/df-csfix && cd /tmp/df-csfix && COMPOSER_NO_INTERACTION=1 composer require -q --no-progress friendsofphp/php-cs-fixer:^3)"
+CSFIX=/jdi/cache/csfix/vendor/bin/php-cs-fixer  # the stands' php-cs-fixer: outside vendor, Packagist, no token
+csfix_tool() {  # one install at a time: the folder is shared by all stands
+    dexec "test -x $CSFIX || timeout 600 flock -x /jdi/locks/csfix.lock sh -c 'test -x $CSFIX || (mkdir -p /jdi/cache/csfix && cd /jdi/cache/csfix && COMPOSER_NO_INTERACTION=1 composer require -q --no-progress friendsofphp/php-cs-fixer:^3)'"
 }
 STAND_SET="composer.json phpunit.xml phpstan.neon tests/TestCase.php"  # --project without composer.json — the stand's
 stand_copy() {
@@ -89,6 +98,32 @@ if [ -n "$STAND" ]; then
     . "$STAND/stand.sh"
 fi
 
+# One run at a time per stand: the stand's folder in /jdi/cache is rewritten by every run. The lock is held in the container
+# by a process that waits for its stdin (a fifo, its write end is fd 8 of this script): the run ends — the lock is released,
+# also when the script is killed.
+STAND_WAIT="${DF_STAND_WAIT:-1800}"
+LOCKDIR="$(mktemp -d "${TMPDIR:-/tmp}/jdi-stand-lock.XXXXXX")"
+PW_RECORD=
+stand_exit() {  # a failed --project run leaves no work folder; the lock is released
+    local code=$?
+    if [ "$code" != 0 ] && [ -n "$PW_RECORD" ]; then
+        python3 "$HERE/../../software/run_env.py" drop --id "$PW_RECORD" >/dev/null || true
+    fi
+    exec 8>&-
+    rm -rf "$LOCKDIR"
+}
+trap stand_exit EXIT
+mkfifo "$LOCKDIR/in"
+docker exec -i "$CONTAINER" sh -c "exec 9>/jdi/locks/$ETALON.lock; timeout $STAND_WAIT flock -x 9 && echo locked && read _" \
+    < "$LOCKDIR/in" > "$LOCKDIR/out" 2>&1 &
+LOCK_PID=$!
+exec 8> "$LOCKDIR/in"
+until grep -q '^locked' "$LOCKDIR/out" 2>/dev/null; do
+    kill -0 "$LOCK_PID" 2>/dev/null \
+        || { echo "stand $ETALON is used by another run for $STAND_WAIT s (DF_STAND_WAIT), or the lock failed: $(tail -n 2 "$LOCKDIR/out")" >&2; exit 2; }
+    sleep 0.2
+done
+
 if [ -n "$PROJECT" ]; then
     dexec "test -f $WORKDIR/vendor/composer/installed.json && test -f $WORKDIR/.composer.sum" \
         || { echo "stand vendor ($ETALON) is not installed in $CONTAINER:$WORKDIR — run the stand once: ${STAND:-$HERE}/run.sh" >&2; exit 2; }
@@ -99,8 +134,30 @@ if [ -n "$PROJECT" ]; then
         WHY="$(printf '%s' "$INSTALLED" | python3 "$HERE/compat.py" "$PROJECT/composer.json")" \
             || { echo "stand vendor ($ETALON, $CONTAINER:$WORKDIR) does not fit $PROJECT/composer.json: $WHY" >&2; exit 3; }
     fi
-    PW="/tmp/df-php-project/$(basename "$PROJECT")-$(python3 -c 'import hashlib, sys; print(hashlib.sha1(sys.argv[1].encode()).hexdigest()[:8])' "$PROJECT")"
-    dexec "mkdir -p $PW && cd $PW && find . -mindepth 1 -maxdepth 1 ! -name vendor ! -name .stand.sum -exec rm -rf {} +"
+    # The work folder /jdi/work/<task>-<run> is a space of run_env.py: its record (`created`, run-end) is written before the
+    # folder; the owner is the process that called this script (selfcheck.py), so the folder stays while that run works
+    # and goes with it (`created.idle`), or at once by `run_env.py drop --id <record>`. A project of `untrusted_code`
+    # gets none (its code does not run on this machine).
+    SPACE="$(python3 -c '
+import json, os, sys
+root, project, owner = sys.argv[1:4]
+for p in ("modules/software", "tools/guard"):
+    sys.path.insert(0, os.path.join(root, p))
+import run_env
+from untrusted import refused
+why = refused(project)
+if why:
+    print(why, file=sys.stderr)
+    sys.exit(2)
+try:
+    out = run_env.make_space("workdir", "php", project=project, pid=int(owner))
+except (run_env.Refuse, OSError) as e:
+    print(f"work folder not created: {e}", file=sys.stderr)
+    sys.exit(2)
+print(json.dumps(out))
+' "$HERE/../../.." "$PROJECT" "$PPID")" || exit 2
+    PW="$(printf '%s' "$SPACE" | python3 -c 'import json, sys; print(json.load(sys.stdin)["dir"])')"
+    PW_RECORD="$(printf '%s' "$SPACE" | python3 -c 'import json, sys; print(json.load(sys.stdin)["record"])')"
     (cd "$PROJECT" && COPYFILE_DISABLE=1 tar --exclude=./vendor --exclude=./.git --exclude=./node_modules --exclude=./storage \
         --exclude=./docs/tasks --exclude=./.jdi -cf - .) | docker exec -i "$CONTAINER" sh -c "cd $PW && tar -xf - 2>/dev/null"
     if [ -z "$OWN_COMPOSER" ]; then  # the project's own files win; only the missing ones come from the stand
@@ -128,6 +185,7 @@ if [ -n "$PROJECT" ]; then
         exit 2
     fi
     echo "stand dir: $PW"
+    PW_RECORD=  # the folder stays: the caller works in it
     exit 0
 fi
 

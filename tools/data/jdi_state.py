@@ -2,8 +2,22 @@
 
 import os
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+
+
+def is_temp(path) -> bool:
+    """True — `path` lies under the system temp folder after `resolve()`: `tempfile.gettempdir()` and, off Windows,
+    `/tmp`. Compared by path parts, not by string prefix. A root equal to `/`, to the home folder or holding it does not
+    count (`TMPDIR=~` must not make every project temporary)."""
+    home = Path.home().resolve()
+    target = Path(path).expanduser().resolve()
+    roots = {Path(tempfile.gettempdir()).resolve()}
+    if sys.platform != "win32":
+        roots.add(Path("/tmp").resolve())
+    return any(target.is_relative_to(root) for root in roots
+               if root.parent != root and not home.is_relative_to(root))
 
 
 def state_dir():

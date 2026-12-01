@@ -1,0 +1,7 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "php-stand-lock": {"code": "modules/laravel/php-check/run.sh", "match": "jdi-stand-lock.XXXXXX (the fifo and the output of the lock holder; the lock itself is /jdi/locks/<stand>.lock in the container)", "place": "system-tmp", "kind": "one-off", "cleanup": "run-end", "how": "the EXIT trap of run.sh closes the fifo (the lock is released) and removes the folder"},
+  "php-stand-cache": {"code": "modules/laravel/php-check/run.sh", "match": "/jdi/cache/php-check-laravel, /jdi/cache/<work dir of a stand module's stand.sh>, /jdi/cache/csfix, /jdi/locks in the volume jdi_php of the service php: the stands' sources, vendor and php-cs-fixer", "place": "docker-jdi", "kind": "cache", "cleanup": "command", "how": "`python3 modules/software/run_env.py prune php` — the volume jdi_php (rebuilt on the next run); A/B copies — `maintain/tools/ab/ab.py cleanup`"}
+ }
+}

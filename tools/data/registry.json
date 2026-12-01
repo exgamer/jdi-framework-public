@@ -4,7 +4,37 @@
     "tools/modules/workdir.py": "the .jdi/ path registry: the old paths (LEGACY) and the local files list for .gitignore (LOCAL)",
     "tools/lang/terms.py": "the glossary: where a term is used"
   },
+  "creators_about": "Creators of `tools/`: code that creates a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row: code (file), match (the place or name it makes), place (project-tmp|project-state|machine-home|machine-cache|system-tmp|docker-jdi), kind (one-off|state|cache|download|docker), cleanup (run-end|task-end|idle|size|command) and how (the function or command that cleans). Modules keep theirs in modules/<m>/creators.json, the workshop in maintain/workshop/creators.json. maintain/tools/check/creators.py checks it.",
+  "creators": {
+    "backlog-lock": {"code": "tools/backlog/backlog.py", "match": ".jdi/tmp/backlog.lock", "place": "project-tmp", "kind": "state", "cleanup": "idle", "how": "machine.py trims .jdi/tmp past tmp_days and tmp_gb"},
+    "squeeze-logs": {"code": "tools/guard/squeeze.py", "match": ".jdi/tmp/logs/<n>.log, .jdi/tmp/tasks/<key>/logs/<n>.log", "place": "project-tmp", "kind": "one-off", "cleanup": "size", "how": "squeeze.write_log keeps the last KEEP_LOGS (20) <n>.log of its folder; the rest — machine.py tmp_trim of .jdi/tmp"},
+    "lint-cache": {"code": "tools/lint/lint.py", "match": "~/.cache/jdi-lint", "place": "machine-cache", "kind": "cache", "cleanup": "size", "how": "lint.trim_cache from machine.before_heavy: tmp-* past 24 h, the rest past tmp_days, then the oldest to machine.lint_cache_gb; tmp-<name>-<hash8> of a temp project — atexit of the creating process (run-end)"},
+    "lock-dir": {"code": "tools/machine/lock.py", "match": "~/.cache/jdi (DF_LOCK_DIR)", "place": "machine-cache", "kind": "state", "cleanup": "idle", "how": "lock.trim_stale from machine.before_heavy: a free selfcheck-<hex10>.lock past tmp_days is unlinked under its own flock; machine-cache.json is small"},
+    "map-cache": {"code": "tools/map/map.py", "match": "~/.cache/jdi", "place": "machine-cache", "kind": "cache", "cleanup": "command", "how": "rm -rf ~/.cache/jdi/map* (rebuilt on use)"},
+    "progress": {"code": "tools/progress/progress.py", "match": "~/.cache/jdi/progress", "place": "machine-cache", "kind": "state", "cleanup": "command", "how": "durations of past runs; rm -rf ~/.cache/jdi/progress (the estimate starts over)"},
+    "resume-launch": {"code": "tools/resume/launch.py", "match": ".jdi/tmp/launch.sh", "place": "project-tmp", "kind": "one-off", "cleanup": "idle", "how": "machine.py trims .jdi/tmp past tmp_days and tmp_gb"},
+    "terminal-run": {"code": "tools/resume/terminal.py", "match": "~/.cache/jdi/run", "place": "machine-cache", "kind": "one-off", "cleanup": "run-end", "how": "terminal.py unlinks its signal and run files at the end of the run"},
+    "sdk-cache": {"code": "tools/sdk/sdk.py", "match": "~/.cache/jdi/sdk", "place": "machine-cache", "kind": "cache", "cleanup": "command", "how": "rm -rf ~/.cache/jdi/sdk (rebuilt on use)"},
+    "selfcheck-temp": {"code": "tools/selfcheck/selfcheck.py", "match": "mkdtemp(prefix=…)", "place": "project-tmp", "kind": "one-off", "cleanup": "run-end", "how": "the run removes its own folder at the end (selfcheck.py temp helper)"},
+    "systems-fail-log": {"code": "tools/systems/context.py", "match": ".jdi/state/", "place": "project-state", "kind": "state", "cleanup": "command", "how": "rm the one-line failure note (a hook's message) after reading it"},
+    "systems-lock": {"code": "tools/systems/systems.py", "match": ".jdi/tmp/systems.lock", "place": "project-tmp", "kind": "state", "cleanup": "idle", "how": "machine.py trims .jdi/tmp past tmp_days and tmp_gb"}
+  },
   "files": {
+    "machine.json": {
+      "where": "JDI_HOME (JDI local state directory)",
+      "owner": ["tools/data/jdi_machine.py"],
+      "fields": "version, docker_dir, infra (source path), services {kind, version, owner, source, container, connect, project, consent, checked, last_used}, tools {ok, version, path, checked}, created [{id, kind, what, service, owner, cleanup, drop, created, size}]"
+    },
+    "infra.md": {
+      "where": "JDI_HOME (JDI local state directory)",
+      "owner": ["tools/data/jdi_machine.py"],
+      "fields": "the infrastructure summary of this machine, sections: Environments, CI/CD, Registries, Databases, Brokers, Network and access, Deploy standards, Monitoring, Constraints"
+    },
+    "sources.json": {
+      "where": "JDI_HOME (JDI local state directory)",
+      "owner": ["tools/data/jdi_machine.py"],
+      "fields": "{<source path>: {<file>: sha256}} — the infrastructure sources already summarized"
+    },
     "systems.json": {
       "where": "JDI local state directory",
       "owner": ["tools/systems/local_map.py"],
@@ -89,7 +119,7 @@
       "owner": [
         "tools/modules/settings.py"
       ],
-      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, machine {disk_stop_gb, disk_warn_gb, load_wait_x, load_warn_x, memory_wait, mem_wait_pct, wait_min, cache_gb, tmp_gb, tmp_days, narrow_min} (defaults — tools/machine/machine.py), warn_line, ui_app {start, cwd, url, ready, timeout, stand}, untrusted_code [path], task_artifacts (local | committed; the user's choice)",
+      "fields": "language, autonomy, packs, context_pack, self_code, selfcheck {budget, part_timeout, integration_full_over, integration_p, integration_timeout}, machine {disk_stop_gb, disk_warn_gb, load_wait_x, load_warn_x, memory_wait, mem_wait_pct, wait_min, cache_gb, tmp_gb, tmp_days, narrow_min, service_idle_h, lint_cache_gb} (defaults — tools/machine/machine.py), warn_line, ui_app {start, cwd, url, ready, timeout, stand}, untrusted_code [path], task_artifacts (local | committed; the user's choice)",
       "same_in_copies": true,
       "writers": [
         "tools/install/wizard.py",
@@ -194,27 +224,6 @@
         "tools/systems/systems.py"
       ],
       "fields": "{<source path>: {<file>: sha256}}"
-    },
-    "infra.md": {
-      "where": "JDI_CONFIG_DIR (~/.config/jdi/)",
-      "owner": [
-        "tools/systems/systems.py"
-      ],
-      "fields": "sections: Environments, CI/CD, Registries, Databases, Brokers, Network and access, Deploy standards, Monitoring, Constraints"
-    },
-    "sources.json": {
-      "where": "JDI_CONFIG_DIR (~/.config/jdi/)",
-      "owner": [
-        "tools/systems/systems.py"
-      ],
-      "fields": "{<source path>: {<file>: sha256}}"
-    },
-    "machine.json": {
-      "where": "JDI_CONFIG_DIR (~/.config/jdi/)",
-      "owner": [
-        "tools/systems/systems.py"
-      ],
-      "fields": "{infra: <source path>}"
     }
   }
 }

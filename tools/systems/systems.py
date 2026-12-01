@@ -47,8 +47,9 @@ project doc, committed; columns `COLUMNS`, one row per link: `System` — the ot
 broker, a database); `Direction` — `out` we call it, `in` it calls us, `publish` we send events it reads, `consume` we
 read its events, `data` shared tables, cache or files; `Contract` — what the link relies on (method and path, event or
 queue, table) — names only: no hosts, addresses, credentials or personal data (`add`, `set` refuse `HOSTISH`); `Source` — `file:<path>`, `folder:<path>`,
-`user`, `map`, `design:<task key>`, `audit:<run>`. Machine files — in `JDI_CONFIG_DIR` (default `~/.config/jdi`): `machine.json`
-(`infra` — the source path), `infra.md` (the summary), `sources.json` (hashes of summarized sources); a project's source
+`user`, `map`, `design:<task key>`, `audit:<run>`. Machine files — in the JDI local state folder (`JDI_HOME`), owned by `tools/data/jdi_machine.py`: `machine.json`
+(`infra` — the source path), `infra.md` (the summary), `sources.json` (hashes of summarized sources); moved once from
+`JDI_CONFIG_DIR` on the first run (the old files stay one release). A project's source
 hashes — `.jdi/systems-sources.json` (not in git: paths of one machine).
 Exit: 0 — done; 1 — no such row, no map, no summary, a summary not of the form; 2 — usage.
 """
@@ -89,8 +90,14 @@ def path_of(project: Path) -> Path:
     return project / "docs" / "systems.md"
 
 
-def config_dir() -> Path:
-    return Path(os.environ.get("JDI_CONFIG_DIR") or Path.home() / ".config" / "jdi")
+def machine():
+    """`tools/data/jdi_machine.py` — the owner of the machine registry, `infra.md` and `sources.json`."""
+    sys.path.insert(0, str(DF / "tools" / "data"))
+    import jdi_machine  # noqa: PLC0415
+    line = jdi_machine.migrate()  # the first run moves the old files; later calls return None at once
+    if line:
+        print(line, file=sys.stderr)
+    return jdi_machine
 
 
 def _json(p: Path) -> dict:
@@ -332,10 +339,10 @@ def seen(state: Path, src: Path, only=()) -> int:
 
 
 def infra_source() -> Path:
-    v = _json(config_dir() / "machine.json").get("infra")
+    v = machine().infra_source()
     if not v:
         raise LookupError("no infrastructure source on this machine — systems.py infra-set <folder|file>")
-    return Path(v).expanduser()
+    return v
 
 
 STUB = re.compile(r"^- <[^<>\n]* [^<>\n]*>\s*$", re.M)  # a template line «- <words>», not an autolink «- <https://…>»
@@ -560,14 +567,12 @@ def main(argv=None) -> int:
             src = Path(a.source).expanduser().resolve()
             if not src.exists():
                 raise LookupError(f"no {src}")
-            data = _json(config_dir() / "machine.json")
-            data["infra"] = str(src)
-            _write(config_dir() / "machine.json", json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+            machine().set_infra_source(src)
             print(f"infrastructure source: {src} (this machine) — next: infra-scan")
         elif a.cmd == "infra-scan":
-            print("\n".join(scan(config_dir() / "sources.json", infra_source())))
+            print("\n".join(scan(machine().infra_sources_path(), infra_source())))
         elif a.cmd == "infra-seen":
-            print(f"{seen(config_dir() / 'sources.json', infra_source())} file(s) kept as summarized")
+            print(f"{seen(machine().infra_sources_path(), infra_source())} file(s) kept as summarized")
         elif a.cmd == "infra-write":
             text = Path(a.file).read_text(encoding="utf-8")
             bad = infra_check(text)
@@ -577,11 +582,11 @@ def main(argv=None) -> int:
             if a.check:
                 print(f"infra summary of the form: {len(text.strip().splitlines())} lines")
                 return 0
-            _write(config_dir() / "infra.md", text.strip() + "\n")
-            print(f"infra summary: {len(text.strip().splitlines())} lines → {config_dir() / 'infra.md'} — next: infra-seen")
+            _write(machine().infra_path(), text.strip() + "\n")
+            print(f"infra summary: {len(text.strip().splitlines())} lines → {machine().infra_path()} — next: infra-seen")
         elif a.cmd == "infra-show":
             f = org_infra(project) if a.project else None
-            f = f or (config_dir() / "infra.md")
+            f = f or machine().infra_path()
             if not f.is_file():
                 print("no infrastructure summary (slot org.infra, systems.py infra-set) — roles go without it")
                 return 1

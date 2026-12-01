@@ -4,7 +4,7 @@
 
   squeeze.py text --command CMD [--log FILE] [--lines N] [--exit CODE]
                     — stdin: the full output; stdout: the output unchanged (≤ N lines) or the summary; the full output
-                      is written to FILE (default: `.jdi/logs/<n>.log` of the current directory)
+                      is written to FILE (default: `.jdi/tmp/logs/<n>.log` of the current directory)
   squeeze.py hook --project P [--agent A] [--task K]
                     — for runtime plugins: stdin {"command", "output", "exit"}; stdout {"output": <summary>} or {} —
                       leave the output as it is (card gate off, short output, any own error)
@@ -18,7 +18,10 @@ history, query results, JSON, grep matches) — never; unrecognized output over 
 named and the log path; else unchanged.
 Log: `.jdi/tmp/tasks/<key>/logs/<n>.log` (`workdir.task_tmp`: never committed; a key with other than letters, digits,
 `_`, `.`, `-` — no log, the output unchanged) — key from `--task`, else the only unfinished task mark of
-`tools/resume/resume.py` whose `docs/tasks/<key>/` exists; else `.jdi/logs/<n>.log`.
+`tools/resume/resume.py` whose `docs/tasks/<key>/` exists; else `.jdi/tmp/logs/<n>.log`. A framework log folder keeps
+the last KEEP_LOGS `<n>.log` (the oldest by number go; regular files of that name only; a symlinked folder on the way —
+the log is written, nothing removed); a new log never overwrites one (the next number); the `--log FILE` folder is never
+cleaned. The rest of `.jdi/tmp` — `tools/machine/machine.py` `tmp_trim`.
 Summary by kind (command, then content): go test, phpunit/pest, pytest — counts, each failed test with its file:line
 lines; linters — count per rule and the first findings; grep — count per file and the first matches; build and other —
 head, tail. Error lines (error, fail, panic, exception, traceback, fatal) are kept, repeats collapsed «(×N)», with the
@@ -37,6 +40,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -49,6 +53,9 @@ HUGE = 1000  # a large window: unrecognized output longer than this — head and
 HEAD, TAIL = 200, 50  # lines kept around the cut
 FIRST = 20  # findings, matches, head and tail lines in a summary
 KEPT = 30  # failed-test and error lines in a summary (with the findings): the summary does not grow with the output
+KEEP_LOGS = 20  # `<n>.log` a framework log folder keeps
+LOG_NAME = re.compile(r"[0-9]+\.log")
+NO_TASK_LOGS = Path(".jdi") / "tmp" / "logs"  # logs without a task, project-relative
 ERROR = re.compile(r"(?i)\b(?:error|errors|fail|failed|failure|failures|panic|exception|traceback|fatal)\b|^--- FAIL")
 FILE_LINE = re.compile(r"[\w./@-]+\.\w{1,5}:\d+")
 GO_TEST = re.compile(r"\bgo\s+test\b|\bgotestsum\b")
@@ -236,11 +243,38 @@ def summary(command: str, text: str, log: str, exit_code=None, limit: int = LINE
     return "\n".join(out)
 
 
-def write_log(folder: Path, text: str) -> Path:
+def _no_link(folder: Path) -> bool:
+    """The folder and every folder above it inside `.jdi` — not a symlink (a symlinked one may lead to the user's files)."""
+    parts = folder.parts
+    if ".jdi" not in parts:
+        return not folder.is_symlink()
+    top = len(parts) - parts[::-1].index(".jdi")
+    return not any(Path(*parts[:i]).is_symlink() for i in range(top, len(parts) + 1))
+
+
+def write_log(folder: Path, text: str, keep: int = KEEP_LOGS) -> Path:
+    """A framework log folder (`.jdi/tmp/logs`, `.jdi/tmp/tasks/<key>/logs`): `<max+1>.log`, created exclusively (taken —
+    the next number); then the oldest `<n>.log` over `keep` go — regular files of that exact name, not through a symlink."""
     folder.mkdir(parents=True, exist_ok=True)
-    nums = [int(p.stem) for p in folder.glob("*.log") if p.stem.isdigit()]
-    path = folder / f"{max(nums, default=0) + 1}.log"
-    path.write_text(text, encoding="utf-8")
+    nums = [int(p.stem) for p in folder.glob("*.log") if LOG_NAME.fullmatch(p.name)]
+    n = max(nums, default=0) + 1
+    while True:
+        path = folder / f"{n}.log"
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(text)
+            break
+        except FileExistsError:
+            n += 1
+    if _no_link(folder):
+        with os.scandir(folder) as it:
+            old = sorted((int(e.name[:-4]), e.path) for e in it
+                         if LOG_NAME.fullmatch(e.name) and e.is_file(follow_symlinks=False))
+        for _, p in old[:max(len(old) - keep, 0)]:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
     return path
 
 
@@ -323,7 +357,7 @@ def _squeeze(project: Path, agent: str | None, command: str, text: str, exit_cod
             action = "cut"
     key = task or task_key(project)
     try:
-        folder = _load("df_workdir", "tools/modules/workdir.py").task_tmp(project, key) / "logs" if key else project / ".jdi" / "logs"
+        folder = _load("df_workdir", "tools/modules/workdir.py").task_tmp(project, key) / "logs" if key else project / NO_TASK_LOGS
     except ValueError:  # a key that would lead the log out of `.jdi/tmp/tasks/` — no log, the output as it is
         return None
     note = runtime_cut(cut_at) if cut_at else None
@@ -363,7 +397,7 @@ def main() -> int:
         sys.stdout.write(text)
         return 0
     log = Path(a.log) if a.log else None
-    log = write_log(Path(".jdi") / "logs", text) if log is None else log
+    log = write_log(NO_TASK_LOGS, text) if log is None else log
     if a.log:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text(text, encoding="utf-8")

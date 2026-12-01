@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -219,6 +220,53 @@ def _try(f) -> bool:
         return False
 
 
+def _same(f, path: Path) -> bool:
+    """The open file is the one the path names now (same device and inode, the path itself, not a link); gone — not."""
+    try:
+        return os.path.samestat(os.fstat(f.fileno()), os.lstat(path))
+    except OSError:
+        return False
+
+
+def _open_lock(path: Path):
+    """The lock file at `path` for append, created if missing, never through a link (`O_NOFOLLOW`): a link — OSError
+    (ELOOP). Never truncated: another run may hold it."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o666)
+    return os.fdopen(fd, "a+")
+
+
+REOPEN_TRIES = 3  # re-opens of a lock path in one attempt whose file is not the path's (unlinked under us); then — a wait
+
+
+STALE = re.compile(r"^selfcheck-[0-9a-f]{10}\.lock$")  # a copy's run lock; not the machine slots `selfcheck-machine-<i>.lock`
+
+
+def trim_stale(days: float, now: float | None = None) -> list[str]:
+    """Unlink free copy lock files (`STALE` names, regular files) of `lock_dir()` untouched for `days`: only under
+    `LOCK_EX|LOCK_NB` on the file itself and with its inode still the path's, so a run waiting on it re-opens the path
+    (`wait_lock`). Returns the removed names; no `fcntl` — nothing."""
+    d = lock_dir()
+    if fcntl is None or not d.is_dir():
+        return []
+    cutoff = (time.time() if now is None else now) - days * 86400
+    gone = []
+    for p in sorted(d.glob("selfcheck-*.lock")):
+        if not STALE.match(p.name):
+            continue
+        try:
+            st = os.lstat(p)  # a link, not a regular file or another user's file — never touched
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mtime >= cutoff:
+                continue
+            # read-only, no link followed: a lock another run holds is never truncated
+            with os.fdopen(os.open(p, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+                if _try(f) and _same(f, p) and os.fstat(f.fileno()).st_mtime < cutoff:
+                    p.unlink()
+                    gone.append(p.name)
+        except OSError:
+            continue
+    return gone
+
+
 def _claim(f, line: str):
     f.seek(0)
     f.truncate()
@@ -305,23 +353,50 @@ def heavy(tag: str, *, exclusive: bool = False, task: str | None = None, copy: P
 
 def wait_lock(paths: list[Path], waiting: str, timeout_what: str, line: str):
     """The first free of the lock files with `line` as its owner (a project's run lock); all busy — print `waiting`
-    and wait, over the wait limit — the «not run» line and exit 2. No `fcntl` — the first file, unlocked."""
+    and wait, over the wait limit — the «not run» line and exit 2. No `fcntl` — the first file, unlocked. A lock path that
+    is a link (or cannot be opened) — the «not run» line naming it and exit 2 at once, never a wait."""
     for p in paths:
         p.parent.mkdir(parents=True, exist_ok=True)
-    files = [open(p, "a+") for p in paths]  # noqa: SIM115 — never truncate a lock another run holds
+    files = []
+
+    def opened(p: Path):
+        try:
+            return _open_lock(p)
+        except OSError as e:
+            for f in files:
+                f.close()
+            print(f"{en('selfcheck.not-run')}: {timeout_what} — lock file {p} is not a regular file of its own "
+                  f"({e.strerror}; a link is never followed); remove it, then repeat", flush=True)
+            sys.exit(2)
+
+    for p in paths:
+        files.append(opened(p))
     if fcntl is None:
         print(f"lock skipped: {sys.platform}", flush=True)
         for f in files[1:]:
             f.close()
         return files[0]
     own = parse_owner(line)["limit"] or 0
-    got = next((f for f in files if _try(f)), None)
+
+    def take():
+        """The first lock file taken whose path still names the opened file (a trim may have unlinked it while we waited)."""
+        for i, p in enumerate(paths):
+            for _ in range(REOPEN_TRIES):  # bounded: a path that keeps naming another file — the next attempt, after POLL
+                if not _try(files[i]):
+                    break
+                if _same(files[i], p):
+                    return files[i]
+                files[i].close()
+                files[i] = opened(p)  # the new file at the path; a link there now — refused
+        return None
+
+    got = take()
     if got is None:
         print(waiting, flush=True)
         start = time.monotonic()
         while got is None:
             time.sleep(POLL)
-            got = next((f for f in files if _try(f)), None)
+            got = take()
             wait = _wait_limit(None, own, paths)
             if got is None and time.monotonic() > start + wait:
                 print(f"{en('selfcheck.not-run')}: {timeout_what} over {wait} s (DF_LOCK_TIMEOUT; default 2 × the part "

@@ -241,10 +241,10 @@ fi
 [ $update = 0 ] || exit 0
 
 # Machine requirements (tools/install/doctor.py) — the wizard's «Requirements» step; the PHP project's container is
-# per developer: found by the project mount or asked, remembered per developer (tools/lint/lint.py php --setup)
+# per developer: found by the project mount, else the jdi/ php service; remembered in the machine registry (tools/lint/lint.py php --setup)
 if [ -f "$PROJECT/composer.json" ] && command -v docker >/dev/null 2>&1; then
   python3 "$DF_SRC/tools/lint/lint.py" php "$PROJECT" --setup || true
-  echo "        framework tools (phpstan, phpat, disallowed-calls) — lint.py installs them on first run: into the container, /tmp/df-lint, not the project"
+  echo "        framework tools (phpstan, phpat, disallowed-calls) — lint.py installs them on first run: into <project>/.jdi/state/php-tools through the container mount, not the project code"
 fi
 
 echo

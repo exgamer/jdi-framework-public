@@ -1,0 +1,10 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "gomod-cache": {"code": "modules/go/coverage.py", "match": "$XDG_CACHE_HOME or ~/.cache: jdi/gomod (module cache of the container)", "place": "machine-cache", "kind": "cache", "cleanup": "command", "how": "rm -rf ~/.cache/jdi/gomod (rebuilt on use)"},
+  "gocheck-binary": {"code": "modules/go/lint/engine.py", "match": "~/.cache/jdi-lint/gocheck-<hash>", "place": "machine-cache", "kind": "cache", "cleanup": "size", "how": "lint.trim_cache from machine.before_heavy (rebuilt on use)"},
+  "gocheck-src": {"code": "modules/go/lint/engine.py", "match": "~/.cache/jdi-lint/gocheck-src-* (sources of the build)", "place": "machine-cache", "kind": "one-off", "cleanup": "run-end", "how": "shutil.rmtree in finally of the build"},
+  "gomap-binary": {"code": "modules/go/map.py", "match": "~/.cache/jdi/gomap-<hash>", "place": "machine-cache", "kind": "cache", "cleanup": "command", "how": "rm -f ~/.cache/jdi/gomap-* (rebuilt on use)"},
+  "gomap-src": {"code": "modules/go/map.py", "match": "~/.cache/jdi/gomap-src-* (sources of the build)", "place": "machine-cache", "kind": "one-off", "cleanup": "run-end", "how": "shutil.rmtree in finally of the build"}
+ }
+}

@@ -4,6 +4,10 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
+import signal
+import stat
+import threading
 import time
 from tempfile import NamedTemporaryFile
 from contextlib import contextmanager
@@ -22,22 +26,98 @@ def write_state(path, state):
     Path(temp.name).replace(target)
 
 
+def _open_locked(path):
+    """Open the lease lock and take it; the path must still name the locked file (a trimmer may have removed it
+    between the open and the lock): else open again."""
+    while True:
+        lock = path.open("w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            same = os.path.samestat(os.fstat(lock.fileno()), os.lstat(path))
+        except FileNotFoundError:
+            same = False
+        if same:
+            return lock
+        lock.close()
+
+
+def _raise_exit(*_):
+    raise SystemExit(143)
+
+
 @contextmanager
 def lease(project):
     path = project / LEASES / f"codex-session-{os.getpid()}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     previous = os.environ.get(LEASE_ENV)
-    with path.open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    old_term = None
+    if threading.current_thread() is threading.main_thread():
+        # SIGTERM ends the wrapper through `finally`: the lease does not outlive it
+        old_term = signal.signal(signal.SIGTERM, _raise_exit)
+    lock = _open_locked(path)
+    try:
         write_state(path, {"busy": True})
         os.environ[LEASE_ENV] = str(path)
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(LEASE_ENV, None)
+        else:
+            os.environ[LEASE_ENV] = previous
+        path.with_suffix(".json").unlink(missing_ok=True)  # under our own lock: json first, then the lock file
+        path.unlink(missing_ok=True)
+        lock.close()
+        if old_term is not None:
+            signal.signal(signal.SIGTERM, old_term)
+
+
+def _own_file(path):
+    """lstat of a regular file (not a link) of the current user, else None."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    return st if stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() else None
+
+
+def trim_leases(project):
+    """Remove leases of dead wrappers from `<project>/.jdi/state/` only (not `.jdi/tmp/`): a lock nobody holds
+    (taken here under `LOCK_EX|LOCK_NB`, same file as the path) with its json, and a json without its lock. Links,
+    other names, other users' files, this process's own lease are left. Returns the removed names."""
+    folder = project / LEASES
+    if folder.is_symlink() or not folder.is_dir():
+        return []
+    own = os.environ.get(LEASE_ENV)
+    own = Path(own).name if own else None
+    removed = []
+    for path in sorted(folder.glob("codex-session-*")):
+        match = re.fullmatch(r"codex-session-[0-9]+\.(lock|json)", path.name)
+        if not match or path.name == own or _own_file(path) is None:
+            continue
+        if match.group(1) == "json":
+            lock_path = path.with_suffix(".lock")
+            if not lock_path.exists() and not lock_path.is_symlink():
+                path.unlink(missing_ok=True)
+                removed.append(path.name)
+            continue
         try:
-            yield
-        finally:
-            if previous is None:
-                os.environ.pop(LEASE_ENV, None)
-            else:
-                os.environ[LEASE_ENV] = previous
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except OSError:
+            continue
+        with os.fdopen(fd) as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                continue
+            after = _own_file(path)
+            if after is None or not os.path.samestat(os.fstat(lock.fileno()), after):
+                continue
+            target = path.with_suffix(".json")
+            if _own_file(target) is not None:
+                target.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+            removed.append(path.name)
+    return removed
 
 
 def event_state(project, session, busy):
@@ -66,7 +146,9 @@ def held(path):
 
 def stage_alive(project, session):
     """Does Codex session `session` run now: a lease held under flock, its JSON names the session and is at most
-    FRESH_MIN old, and it is not this process's own lease. No leases at all — None (unknown)."""
+    FRESH_MIN old, and it is not this process's own lease. Leases of dead wrappers are removed first
+    (`trim_leases`). No leases at all — None (unknown)."""
+    trim_leases(project)
     paths = lease_files(project)
     if not paths:
         return None

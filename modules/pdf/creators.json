@@ -1,0 +1,6 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "pdf-profile": {"code": "modules/pdf/pdf.py", "match": "jdi-pdf-* (browser profile), jdi-pdf-layout-*", "place": "system-tmp", "kind": "one-off", "cleanup": "run-end", "how": "shutil.rmtree of the folder in finally"}
+ }
+}

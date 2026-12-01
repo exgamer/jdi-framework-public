@@ -127,11 +127,28 @@ Applies to any DB, incl. local and shared development containers. Commands visib
 
 Before asking, show: what exactly runs (SQL/command), on which DB (host, DB name, environment), how many rows it affects (`SELECT count(*)` with the same condition), whether it can be rolled back and whether there is a copy.
 
-Allowed without asking: reads (`SELECT`, `EXPLAIN` without `ANALYZE` on modifying queries) — a live DB: the needed columns and a `LIMIT`, `SELECT *` without `LIMIT` asks (#live-data); tests that write only to their own test DB and roll back themselves (test transaction); deleting own test records by ID; schema and tests on own disposable container (started by the agent in this run, random port, removed afterwards; connect to its port, `approaches/process/testing.md`, «Rules»). Tests that recreate the schema (`RefreshDatabase`, `migrate:fresh` in setup) or run on the shared development DB — only with permission.
+Allowed without asking: reads (`SELECT`, `EXPLAIN` without `ANALYZE` on modifying queries) — a live DB: the needed columns and a `LIMIT`, `SELECT *` without `LIMIT` asks (#live-data); tests that write only to their own test DB and roll back themselves (test transaction); deleting own test records by ID; schema and tests on own disposable container (started by the agent in this run, random port, removed afterwards; connect to its port, `approaches/process/testing.md`, «Rules»); a run's own space (a database or cache prefix named with the task and run keys, created and removed by the run) in the framework's own run service, never in a service of the user — there only the project's tools run (slot `patterns` (`code-testing`), `#run-environment`). Removal that cannot be undone — `#irreversible-delete`. Tests that recreate the schema (`RefreshDatabase`, `migrate:fresh` in setup) or run on the shared development DB — only with permission.
 
 `/jdi` auto mode does not cancel it: the needed permission — in the question list at the start; one arising along the way — stop there.
 
 Writing such code (migration, bulk processing) — approval before code instead (`approaches/process/planning.md`, «Approval before code»).
+
+## <a id="own-place"></a>Own place and cleanup
+
+Whatever the framework creates (a file, a folder, a record, a running resource, a space inside a shared service) goes only to a place of its own and has a named cleanup.
+- Before creating: a row in the creators list (`registry.json`, `creators`; a module's own `creators.json`) — the place, the kind, when it is removed (end of the run, end of the task, idle, size, on command) and how. A creator without a row fails the check.
+- A record of what was created is written before the creation, so a killed run leaves a trace to clean by.
+- Cleanup takes only what the record or the row names — exact names, not a prefix or a broad filter. What is not the framework's — never touched, even if it looks unused.
+- Removal that cannot be undone — `#irreversible-delete`.
+
+## <a id="irreversible-delete"></a>Irreversible delete — list first
+
+Applies to any removal by an agent, the orchestrator or a framework command that cannot be undone: volumes, databases, files, containers. A DB command — also «Database actions».
+- Before it, the exact list of what will go, with the owner of each item: a dry-run, or `ls`/`inspect` over the same selection with the same filters. Not «by name pattern» without the list.
+- What a command selects — by the installed version of the tool (`<tool> version`, the command's help), not from memory: the same command may select different things in different versions.
+- Then the user's «yes»; the question says the removed data is not restored.
+- A framework command that removes on the user's command (a legacy cleanup, a cache purge) prints this list, one line per resource, before removing.
+- A broad cleanup command (`prune` and alike) is not used by code or advised in a text: exact names only.
 
 ## Runs against environments
 

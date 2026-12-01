@@ -54,3 +54,23 @@ assert(err == nil); assert(repo.Get(7).Status == Closed); assert(repo.Get(7).Clo
 
 - Build test data with factories or builders that set valid defaults; the test sets only the fields it is about: `aTariff().withPrice(0).build()`.
 - No large shared fixture file that many tests depend on: one test's edit breaks others, and the reader does not see which values matter.
+
+## <a id="run-environment"></a>Environment for runs
+
+Services and spaces for tests and checks of any stack; a stack does not override it. Stage rules in `approaches/process/testing.md`, «Infrastructure for the run».
+
+- One long-lived container per kind of service (and major version: `postgres18`) in the shared compose `jdi/` of the Docker folder; the runs use it, a new service container per run is not created. First the live one: a service of the machine registry, then `docker ps` by the `jdi` labels; start only when none.
+- Tools (linters, analyzers, builds) — a one-off `docker run --rm` with the label `jdi.run` (or `exec` in the long-lived service: the PHP stand); the images are not removed. A named volume sits at every path the image declares as `VOLUME`; a run's own container has anonymous volumes removed with it (`rm -v`, `down -v`).
+- Each run gets a space named with the task and run keys; the record of it is written before the space is created.
+
+| Kind | Run's space | Cleanup |
+|---|---|---|
+| PostgreSQL | database `jdi_<task>_<run>_test` (task — up to 40 characters, run — 6 hex) | `DROP DATABASE … WITH (FORCE)` by the exact name |
+| PHP and other tools | folder `/jdi/work/<task>-<run>` in the service | remove that folder |
+| Redis | prefix `jdi:<task>:<run>:` (or a database number) | delete the keys of that prefix |
+| RabbitMQ, NATS | vhost / account `jdi_<task>_<run>` | remove that vhost / account by the exact name |
+| Kafka | `jdi/` only (isolation by name prefix is not enough) | stop with the service |
+
+- **A service of the user** (outside `jdi/`) is never written to, removed or stopped: only the project's tools run in it by `exec` in the mounted project, writing only in the project folder. A broker of the user suits for a run's space (RabbitMQ, NATS: hard isolation) with one «yes» per service, kept in its registry row; without the «yes» — not used. Only the run's own space is removed there, by its exact name.
+- Action on a space, a volume or a stop — only for a service whose registry row is `owner: jdi` and whose container, checked at that moment, carries the compose label `jdi` and `jdi.run`; the check and the action go to the same container id. Otherwise — refuse, no call.
+- Cache volumes are cleaned on command, one volume by its exact name with the list first (`#irreversible-delete`). No `prune` — in code and in advice. Old resources of a previous name scheme — `docker volume rm '<name>'` for each, after the list; what `prune` selects depends on the Docker version.

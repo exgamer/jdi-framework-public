@@ -11,7 +11,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from jdi_state import locked, state_dir
+from jdi_state import is_temp, locked, state_dir
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
 from journal import framework_log_rows  # noqa: E402
 
@@ -45,6 +45,11 @@ def read_events(handle):
 
 
 def append(stream, rows, unique=False):
+    """Rows of a project under the system temp folder (`jdi_state.is_temp`) are not written to a journal outside it
+    (a proof or a fixture must not fill the user's journal) and are not counted; the journal itself in a temp folder
+    (`JDI_HOME` of a proof) takes them."""
+    if rows and not is_temp(state_dir()):
+        rows = [row for row in rows if not (row.get("project") and is_temp(row["project"]))]
     if not rows:
         return 0
     path = log_path(stream)

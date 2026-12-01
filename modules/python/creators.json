@@ -1,0 +1,7 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "uv-cache": {"code": "modules/python/coverage.py", "match": "$XDG_CACHE_HOME or ~/.cache: jdi/uv (package cache)", "place": "machine-cache", "kind": "cache", "cleanup": "command", "how": "rm -rf ~/.cache/jdi/uv (rebuilt on use)"},
+  "cov-host-target": {"code": "modules/python/coverage.py", "match": "mkdtemp inside jdi-cov-host-* (--host-deps install targets)", "place": "system-tmp", "kind": "one-off", "cleanup": "run-end", "how": "removed with the enclosing TemporaryDirectory at the end of the with"}
+ }
+}

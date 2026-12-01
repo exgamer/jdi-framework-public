@@ -70,7 +70,7 @@ A system audit (`/jdi-audit`) knows the whole system: components, links with the
 
 ## Company infrastructure <a id="infra"></a>
 
-Environments, CI/CD, registries, databases, brokers, networks, deploy standards, monitoring — the same for every project of the company. The user names a folder (or a file) with its description once per machine: `systems.py infra-set <path>` — the path stays on this machine (`JDI_CONFIG_DIR`), never in a project. The summary roles read:
+Environments, CI/CD, registries, databases, brokers, networks, deploy standards, monitoring — the same for every project of the company. The user names a folder (or a file) with its description once per machine: `systems.py infra-set <path>` — the path stays on this machine in the JDI local state folder (`JDI_HOME`, the machine registry `tools/data/jdi_machine.py`; the old `JDI_CONFIG_DIR` files move there on the first run and stay one release), never in a project. The summary roles read:
 1. `systems.py infra-scan` — files new or changed since the last summary; read them (a large folder — in parts).
 2. Write the summary — sections `##` in this order: Environments, CI/CD, Registries, Databases, Brokers, Network and access, Deploy standards, Monitoring, Constraints; a section with nothing — «none»; one fact per line; no secrets, tokens, passwords; at most the line limit of `systems.py` (`INFRA_LINES`).
 3. `systems.py infra-write <file>` (checks the form, refuses otherwise), then `systems.py infra-seen`. Changed files later — `infra-scan` shows them: the summary again on those.

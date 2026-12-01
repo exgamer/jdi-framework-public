@@ -87,9 +87,16 @@
       "reason": "Reading whole rows (`SELECT *` without `LIMIT`) brings people's data into the model context — only the needed non-personal columns and a LIMIT, or «yes» if this is the agent's own test container (core/principles.md, «live-data»)."
     },
     {
+      "id": "docker-prune",
+      "tool": "Bash",
+      "command": "^(?:docker|podman)(?:\\s+(?:--(?:context|host|config|log-level)|-[cHl])\\s+\\S+|\\s+--[\\w-]+=\\S+)*\\s+(?:compose\\s+)?(?:volume|system|container|image|network)\\s+prune\\b|^docker-compose\\b.*\\s(?:volume|system|container|image|network)\\s+prune\\b",
+      "decision": "deny",
+      "reason": "Wide Docker cleanup (`volume|system|container|image|network prune`) removes everything unused on the machine, including the user's volumes with data, and what `prune` selects depends on the Docker version — clean up only by the `jdi.run` label and the exact names from the creators list; for anything else give the user the exact command (core/principles.md#irreversible-delete)."
+    },
+    {
       "id": "db-volume",
       "tool": "Bash",
-      "command": "^docker(?:\\s+(?:--(?:context|host|config|log-level)|-[cHl])\\s+\\S+|\\s+--[\\w-]+=\\S+)*\\s+(compose\\b.*\\sdown\\b.*\\s(-v|--volumes)\\b|volume\\s+(rm|prune)\\b|system\\s+prune\\b.*--volumes)|^docker-compose\\b.*\\sdown\\b.*\\s(-v|--volumes)\\b",
+      "command": "^docker(?:\\s+(?:--(?:context|host|config|log-level)|-[cHl])\\s+\\S+|\\s+--[\\w-]+=\\S+)*\\s+(compose\\b.*\\sdown\\b.*\\s(-v|--volumes)\\b|volume\\s+rm\\b)|^docker-compose\\b.*\\sdown\\b.*\\s(-v|--volumes)\\b",
       "decision": "ask",
       "reason": "Removing container volumes — DB data will be lost (core/principles.md, «Database actions»): only on the user's «yes»."
     },

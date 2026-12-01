@@ -6,8 +6,9 @@ Dispatcher: the stack engine and module profiles come from the `lint.engine` slo
 the first module with the slot gives the engine, the next ones are profiles the engine loads by name (`load`). The
 profile — by the project's modules (`manifest.lint_profile`: a module example folder — its owner module's chain; else the
 nearest `.jdi/modules.json`, else detection): PHP — `laravel`, a package-set profile over it; Go — `gosdk-*`; none — the engine only. The engine
-builds the analyzer config for the project and writes it outside the project — to `~/.cache/jdi-lint/<project>/`; the
-project's own configs (`.golangci.yml`, `phpstan.neon`) are neither read nor changed. Rules are the same as in the module
+builds the analyzer config for the project and writes it outside the project — to `~/.cache/jdi-lint/<name>-<hash8>/`
+(`cache_dir`; a project under the system temp folder — `tmp-<name>-<hash8>`, removed when the run ends; `trim_cache` keeps
+the cache within its size and age limits); the project's own configs (`.golangci.yml`, `phpstan.neon`) are neither read nor changed. Rules are the same as in the module
 example: the example config is built by the same engine (`--render` and the comparison — `maintain/tools/check/lint-rules.py`),
 so the proof on the example proves the template too.
 
@@ -31,12 +32,18 @@ After a run that reached the end — the remainder of the chain's rules from the
 
 from __future__ import annotations
 import argparse
+import atexit
+import contextlib
 import functools
+import hashlib
 import importlib.util
 import os
 import re
+import shutil
+import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.modules.setdefault("lint", sys.modules[__name__])  # engines do `import lint` — the same module, not a second copy
@@ -47,8 +54,109 @@ from manifest import chain, lint_engines, lint_profile, manifests  # noqa: E402
 from terms import en  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "guard"))
 from untrusted import refused as untrusted  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
+import jdi_state  # noqa: E402
 
 CACHE = Path.home() / ".cache" / "jdi-lint"
+# Names `trim_cache` removes — the rows of the creators list, in this order; other names (`.trimmed`, a user's files)
+# are neither removed nor counted in the size. (pattern, kind: «temp» — older than TEMP_AGE_S, «cache» — older than
+# `days` then the oldest down to the limit, the object type it must have)
+TRIM_NAMES = ((re.compile(r"^gocheck-src-"), "temp", "dir"), (re.compile(r"^gocheck-[0-9a-f]{10}$"), "cache", "file"),
+              (re.compile(r"^tmp-.+-[0-9a-f]{8}$"), "temp", "dir"), (re.compile(r"^.+-[0-9a-f]{8}$"), "cache", "dir"))
+TEMP_AGE_S = 24 * 3600
+FRESH_S = 3600  # touched within the last hour — in use, never removed
+GB = 1024 ** 3
+
+
+def cache_dir(project: Path) -> Path:
+    """The project's folder in the cache — the one formula `<name>-<hash8>`; a project under the system temp folder
+    (`jdi_state.is_temp`) — `tmp-<name>-<hash8>`, removed at exit by the process that created it (a process that found it
+    ready never removes it). Every call touches its `mtime`: `trim_cache` keeps a folder touched within the last hour."""
+    project = Path(project).expanduser().resolve()
+    temp = jdi_state.is_temp(project)
+    name = f"{'tmp-' if temp else ''}{project.name}-{hashlib.sha1(str(project).encode()).hexdigest()[:8]}"
+    path = CACHE / name
+    CACHE.mkdir(parents=True, exist_ok=True)
+    try:
+        path.mkdir()
+        if temp:
+            atexit.register(_drop_own, path)
+    except FileExistsError:
+        pass
+    os.utime(path)
+    return path
+
+
+def _drop_own(path: Path) -> None:
+    """At exit: the exact folder this process created; a link in its place — the link alone, its target untouched."""
+    try:
+        if stat.S_ISLNK(os.lstat(path).st_mode):
+            os.unlink(path)
+        else:
+            shutil.rmtree(path, ignore_errors=True)
+    except OSError:
+        pass
+
+
+def _size(path: str) -> int:
+    """Bytes by `lstat`, links not followed."""
+    total = os.lstat(path).st_size
+    for root, dirs, files in os.walk(path, followlinks=False):
+        for n in dirs + files:
+            with contextlib.suppress(OSError):
+                total += os.lstat(os.path.join(root, n)).st_size
+    return total
+
+
+def trim_cache(limit_gb: float, days: float, now: float | None = None) -> list[str]:
+    """Trim the cache: only direct children named by `TRIM_NAMES`, no link followed (a child link — the link itself is
+    removed). «temp» names older than TEMP_AGE_S, «cache» names older than `days`, then the oldest «cache» names until
+    the named children fit `limit_gb`; touched within FRESH_S — kept. Returns `["jdi-lint: removed N (X MB)"]`, `[]` when nothing
+    was removed, or one line why the cache was not trimmed (`CACHE` is a link or not a folder)."""
+    now = time.time() if now is None else now
+    try:
+        top = os.lstat(CACHE)
+    except FileNotFoundError:
+        return []
+    if not stat.S_ISDIR(top.st_mode):
+        return [f"jdi-lint: not trimmed — {CACHE} is a link or not a folder"]
+    found = []  # (mtime, size, path, kind)
+    with os.scandir(CACHE) as it:
+        for e in it:
+            row = next(((kind, want) for rx, kind, want in TRIM_NAMES if rx.match(e.name)), None)
+            if row is None:
+                continue
+            try:
+                st = e.stat(follow_symlinks=False)
+                link = stat.S_ISLNK(st.st_mode)
+                if not link and not (stat.S_ISDIR if row[1] == "dir" else stat.S_ISREG)(st.st_mode):
+                    continue
+                found.append((st.st_mtime, st.st_size if link else _size(e.path), e.path, row[0]))
+            except OSError:
+                continue
+    total, gone, freed = sum(f[1] for f in found), 0, 0
+    old = sorted(f for f in found if f[0] < now - FRESH_S)
+    for mtime, size, path, kind in old:
+        expired = mtime < now - (TEMP_AGE_S if kind == "temp" else days * 86400)
+        if (expired or (kind == "cache" and total > limit_gb * GB)) and _remove(path, now):
+            total, gone, freed = total - size, gone + 1, freed + size
+    return [f"jdi-lint: removed {gone} ({freed / 1024 ** 2:.0f} MB)"] if gone else []
+
+
+def _remove(path: str, now: float) -> bool:
+    """Remove one cache child if it is still not fresh: a link — `unlink`, its target untouched; a folder — `rmtree`
+    (links inside not followed); a file — `unlink`."""
+    try:
+        st = os.lstat(path)
+        if st.st_mtime >= now - FRESH_S:
+            return False
+        if stat.S_ISDIR(st.st_mode):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            os.unlink(path)
+    except OSError:
+        return False
+    return not os.path.lexists(path)
 
 # Agents used `git add -N` so new files get checked: they are counted anyway (git ls-files --others)
 NEW_FILES_NOTE = "new task files (not in git): {} — included, no `git add` needed"

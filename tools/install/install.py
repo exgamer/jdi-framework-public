@@ -31,6 +31,8 @@ Foreign paths (not in VERSION and not a symlink into the clone) are skipped with
 `.jdi/.gitignore` — local state only (resume mark, session step counter, metrics, model addresses, local settings, map, orchestrator and task temp files, logs,
 intro mark, module-local files — `workdir.LOCAL`);
 the project `.gitignore` is never written. Not ignored copy in a git project — a two-line note.
+`--update` — old files of earlier versions (`tools/install/legacy.py`): a summary line; in a terminal the list and the
+question, otherwise the `legacy.py clean … --yes` command for the user's «yes»; nothing removed without it.
 A project linked to an audit's system context (`systems.py link-audit`) — its git hooks set again after a sync, removed
 by `remove` (`tools/systems/context.py` `hooks`).
 Exit code: 0; 1 — local edits without --force, foreign `.jdi/framework`, module missing or chain broken.
@@ -496,7 +498,31 @@ def sync_copy(project: Path, update: bool, force: bool) -> int:
     for line in golangci_drift(project, mods):
         print(line)
     migrate_doc(project)
+    if update:
+        legacy_files(project)
     return 0
+
+
+def legacy_files(project: Path):
+    """Old files of earlier versions (`legacy.py`): the summary line; in a terminal — the list and the question, else the
+    command for the user's «yes» (`core/principles.md#irreversible-delete`). A failure never breaks the update."""
+    sys.path.insert(0, str(SRC / "tools" / "install"))
+    import legacy  # noqa: PLC0415
+    try:
+        found = legacy.find(project)
+    except legacy.GitError as e:
+        print(f"note    old files of earlier versions not checked — {e}")
+        return
+    except OSError as e:
+        print(f"note    old files of earlier versions not checked ({type(e).__name__})")
+        return
+    if not found[0]:
+        return
+    print(f"note    {legacy.describe(found)}")
+    if legacy.interactive():
+        legacy.clean(project, yes=False)
+    else:
+        print(f"        removed files are not restored — only on the user's «yes»: {legacy.command(project)}")
 
 
 def golangci_drift(project: Path, mods: list[str]) -> list[str]:

@@ -4,6 +4,8 @@
   look.py <project> [--url URL] [--path /a --path /b] [--widths 375,768,1280] [--scenario steps.json]
           [--task KEY] [--out DIR] [--no-start] [--timeout S] [--dark]
   look.py <project> --task KEY --last   — the task's last run: when, exit, counts, taken on the current content or not
+  look.py need   — Chromium for Playwright is here: exit 0; else 1 and one line with the reason. The `chromium` row of the
+                   machine registry (`tools/data/jdi_machine.py`, section «tools») is checked first, the probe writes it.
 
 The app: `--url`, else `url` of `.jdi/settings.json` `ui_app`, else of slot `ui.app` (the project modules' command, stdout —
 one JSON line `{"start", "cwd", "url", "ready", "timeout"}`, or `{"reason"}` when it cannot tell; settings override it
@@ -77,6 +79,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 from urllib.parse import unquote, urljoin, urlsplit
 
 DF = Path(__file__).resolve().parents[2]
@@ -861,7 +864,60 @@ def run_folder(root: Path, task: str | None) -> Path:
     return out
 
 
+def need() -> int:
+    """`look.py need` — is Chromium for Playwright here: 0 — the machine registry's `chromium` row (section «tools») is ok and
+    its file exists, or the probe found `chromium.executable_path` (the row is written); 1 — not, one line with the reason
+    (`ModuleNotFoundError: …` without Playwright, `no Chromium (playwright install chromium)` without the browser)."""
+    sys.path.insert(0, str(DF / "tools" / "data"))
+    try:
+        import jdi_machine  # noqa: PLC0415 — the machine registry
+    except ImportError:
+        jdi_machine = None
+    row = None
+    try:
+        row = jdi_machine.tool("chromium") if jdi_machine else None
+    except OSError:
+        pass
+    if row and row.get("ok") and row.get("path") and Path(row["path"]).exists():
+        return 0
+
+    def put(ok: bool, path: Optional[str] = None) -> None:
+        """The probe's verdict into the row (ok or not, a fresh `checked`); a registry that cannot be written does not fail it."""
+        try:
+            from importlib.metadata import version  # noqa: PLC0415
+            try:
+                ver = version("playwright")
+            except Exception:  # noqa: BLE001 — no Playwright package: no version
+                ver = None
+            if jdi_machine:
+                jdi_machine.put_tool("chromium", ok, ver, path)
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415
+    except ImportError:
+        print("ModuleNotFoundError: No module named 'playwright'")
+        put(False)
+        return 1
+    try:
+        with sync_playwright() as pw:
+            path = pw.chromium.executable_path
+    except Exception as e:  # noqa: BLE001 — Playwright raises its own Error
+        print(f"no Chromium ({(str(e).strip().splitlines() or [type(e).__name__])[0][:120]})")
+        put(False)
+        return 1
+    if not path or not Path(path).exists():
+        print("no Chromium (playwright install chromium)")
+        put(False, path or None)
+        return 1
+    put(True, path)
+    return 0
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["need"]:
+        return need()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project")
     ap.add_argument("--url")

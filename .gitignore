@@ -12,7 +12,7 @@ __pycache__/
 tools/sdk-ref/out/
 tmp/
 
-# Developer's PHP containers (modules/php/lint/php_container.py): names differ per developer
+# Old memory of PHP containers (read once into the machine registry, one release; then removed from here)
 modules/php/lint/.php-containers.json
 
 # Local Claude Code settings

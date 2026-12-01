@@ -1,0 +1,6 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "node-check-volumes": {"code": "modules/nuxt/node-check/run.sh", "match": "docker volumes jdi_nuxt-check[-<folder>] (labels jdi.run and jdi.shared, by `modules/software/run_env.py volume`): the example's copy, node_modules, the pnpm store", "place": "docker-jdi", "kind": "cache", "cleanup": "command", "how": "`python3 modules/software/run_env.py prune <volume>` — one exact name (rebuilt on the next run); A/B copies — `maintain/tools/ab/ab.py cleanup`"}
+ }
+}

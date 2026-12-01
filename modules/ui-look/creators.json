@@ -1,0 +1,6 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "look-runs": {"code": "modules/ui-look/look.py", "match": ".jdi/tmp/look/<run>/ (screenshots, look.txt, run.json)", "place": "project-tmp", "kind": "one-off", "cleanup": "idle", "how": "look.py prune keeps the newest 10 runs per key; machine.py trims .jdi/tmp past tmp_days and tmp_gb"}
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "about": "Creators of the module's code: a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row shape — `tools/data/registry.json` (`creators_about`); the check — `maintain/tools/check/creators.py`.",
+ "creators": {
+  "py-check-volumes": {"code": "modules/fastapi/py-check/run.sh", "match": "docker volumes jdi_py-check[-<folder>][-<platform>] (labels jdi.run and jdi.shared, by `modules/software/run_env.py volume`): the example's copy, the environment and the uv cache; the run's database — row run-space of modules/software/creators.json", "place": "docker-jdi", "kind": "cache", "cleanup": "command", "how": "`python3 modules/software/run_env.py prune <volume>` — one exact name (rebuilt on the next run); A/B copies — `maintain/tools/ab/ab.py cleanup`"}
+ }
+}

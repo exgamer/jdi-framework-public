@@ -3,7 +3,7 @@
 framework analyzer gocheck (`gocheck/`, rules without a golangci linter).
 
 The config is built for the project (module from `go.mod`, domains from `internal/domains/*`) and written outside the
-project — to `~/.cache/jdi-lint/<project>/`. Without a profile — rules of the language module `go` (core layers, ctx,
+project — to `lint.cache_dir(<project>)` (`~/.cache/jdi-lint/<name>-<hash8>/`). Without a profile — rules of the language module `go` (core layers, ctx,
 errors, imports, names); a profile (by the project's modules: `gosdk-github`, `gosdk`) — plus SDK module rules: its profile (the SDK module's `lint.engine` slot file,
 `lint.load`) gives config parts (`PARTS`), domain bans (`DOMAIN_DENY`) and gocheck rule sources (`GOCHECK` — built
 together with `gocheck/` into one binary; rules register in gocheck `profiles` and are enabled by the `-sdk` flag).
@@ -344,6 +344,10 @@ def gocheck_binary(sdk=None) -> Path:
     for f in gocheck_sources(sdk):
         digest.update(f.name.encode() + b"\0" + f.read_bytes())
     binary = CACHE / f"gocheck-{digest.hexdigest()[:10]}"
+    try:
+        os.utime(binary)  # in use: `lint.trim_cache` keeps what was touched within the last hour
+    except FileNotFoundError:
+        pass
     if not binary.exists():
         work = gocheck_tree(sdk)
         env = dict(os.environ, GOFLAGS="-mod=mod", GOPROXY="off", GOWORK="off")
@@ -387,8 +391,7 @@ def run_gocheck(project: Path, base, sdk=None) -> int:
 
 
 def run_go(project: Path, base, sdk=None):
-    cfg_dir = CACHE / (project.name + "-" + hashlib.sha1(str(project).encode()).hexdigest()[:8])
-    cfg_dir.mkdir(parents=True, exist_ok=True)
+    cfg_dir = lint.cache_dir(project)
     cfg = cfg_dir / "golangci.yml"
     cfg.write_text(render_go(project, sdk), encoding="utf-8")
     # findings are not truncated (default — 3 identical, 50 per linter): a red baseline and the reviewer see them all
@@ -625,8 +628,7 @@ def layers(a, project: Path) -> tuple[int | None, str]:
     partial = layer_notes(project) + ([] if known else ["no internal/ layers — only the pkg/ rules applied"])
     for note in partial:
         print(note)
-    cfg_dir = CACHE / (project.name + "-" + hashlib.sha1(str(project).encode()).hexdigest()[:8])
-    cfg_dir.mkdir(parents=True, exist_ok=True)
+    cfg_dir = lint.cache_dir(project)
     cfg = cfg_dir / "golangci-layers.yml"
     cfg.write_text(render_go(project, a.profile), encoding="utf-8")
     offline = getattr(a, "no_install", False)

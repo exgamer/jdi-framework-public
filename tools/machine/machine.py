@@ -4,8 +4,9 @@
   machine.py check [--project P] [--kind run|agent] [--no-wait]   — print the lines, exit 0 (go) or 2 (refused)
 
 Also a library: `before_heavy(project, kind)` — what `selfcheck.py`, the other heavy runs and the agent hook call before a heavy step.
-Order: `.jdi/tmp` trim, build cache check, the framework's Docker leftovers (`containers.maybe_clean`, once in ten minutes;
-kind `run`), disk (under `machine.disk_stop_gb` free — refuse, code 2, the line names `containers.py clean` with the
+Order: `.jdi/tmp` trim, the analyzers' cache and stale copy locks trim (`cache_trim`, once in ten minutes, over
+`machine.lint_cache_gb` and `machine.tmp_days`), build cache check, the framework's Docker leftovers and what ended runs left (`containers.maybe_clean`,
+once in ten minutes; kind `run`), disk (under `machine.disk_stop_gb` free — refuse, code 2, the line names `containers.py clean` with the
 reclaimable size), room (load above cores × `machine.load_wait_x`, memory pressure — wait up to `machine.wait_min`, then
 go with a line).
 Kind `agent` (the agent start hook) skips the trim, the caches and Docker; with `wait=False` it only names the reason.
@@ -41,7 +42,8 @@ sys.path.insert(0, str(HERE))
 import lock  # noqa: E402 — the machine queue's owner: the lock and state folder
 
 DEFAULTS = {"disk_stop_gb": 10, "disk_warn_gb": 15, "load_wait_x": 1.0, "load_warn_x": 2, "memory_wait": "warn",
-            "mem_wait_pct": 10, "wait_min": 30, "cache_gb": 30, "tmp_gb": 2, "tmp_days": 14, "narrow_min": 5}
+            "mem_wait_pct": 10, "wait_min": 30, "cache_gb": 30, "tmp_gb": 2, "tmp_days": 14, "narrow_min": 5,
+            "service_idle_h": 24, "lint_cache_gb": 5}
 OLD_KEYS = {"disk_gb": "disk_warn_gb", "load_x": "load_warn_x", "cache_gb": "cache_gb"}  # `parallel_watch` → `machine`
 POLL_S = 30  # the wait loop's step (a proof sets it small)
 LIVE_S = 3600  # a file younger than this is a live run's
@@ -311,6 +313,34 @@ def cache_check(project: Path) -> list[str]:
     return out
 
 
+def cache_trim(project: Path, now: float | None = None) -> list[str]:
+    """The analyzers' cache (`lint.trim_cache`, `machine.lint_cache_gb`) and the stale copy locks (`lock.trim_stale`),
+    at most once in `MEASURE_S` (the mtime of `~/.cache/jdi-lint/.trimmed`). Fail-open: any error — no line.
+    One line `cache: …` or nothing."""
+    try:
+        sys.path.insert(0, str(ROOT / "tools" / "lint"))
+        import lint  # noqa: PLC0415 — heavy import, only here
+        now = time.time() if now is None else now
+        marker = lint.CACHE / ".trimmed"
+        try:
+            if now - marker.stat().st_mtime < MEASURE_S:
+                return []
+        except OSError:
+            pass
+        if not lint.CACHE.is_symlink():
+            lint.CACHE.mkdir(parents=True, exist_ok=True)
+            marker.touch()
+            os.utime(marker, (now, now))
+        t = thresholds(project)
+        parts = lint.trim_cache(float(t["lint_cache_gb"]), float(t["tmp_days"]), now)
+        gone = lock.trim_stale(float(t["tmp_days"]), now)
+        if gone:
+            parts.append(f"locks: removed {len(gone)}")
+        return [f"cache: {'; '.join(parts)}"] if parts else []
+    except Exception:  # noqa: BLE001 — a trim never stops a run
+        return []
+
+
 def _paths(project: Path, paths: list[Path] | None) -> list[Path]:
     return list(paths) if paths else [Path(project), Path(tempfile.gettempdir()), lock.lock_dir()]
 
@@ -324,6 +354,7 @@ def before_heavy(project: Path, kind: str, paths: list[Path] | None = None, wait
     lines = []
     if kind != "agent":
         lines += tmp_trim(project)
+        lines += cache_trim(project)
         lines += cache_check(project)
         lines += containers.maybe_clean(project)
     f = facts(_paths(project, paths))
