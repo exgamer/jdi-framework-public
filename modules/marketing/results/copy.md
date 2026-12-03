@@ -1,6 +1,6 @@
 # Form: copy per brief
 
-File `docs/tasks/<key>/copy.md`: brief and texts. `verify.py` parses the sections and labels below: do not rename.
+File `{TASKS}/<key>/copy.md`: brief and texts. `verify.py` parses the sections and labels below: do not rename.
 
 ```markdown
 # Copy: <task>

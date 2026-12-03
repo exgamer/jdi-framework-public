@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-File — `docs/tasks/<key>/legal-review.md`:
+File — `{TASKS}/<key>/legal-review.md`:
 - the first text line after the title — a quote starting «Not a substitute for a lawyer»; no «OK to sign»;
 - lines «Party:», «Contract type:», «Jurisdiction:» filled;
 - «## Summary» — items with `rating: high | medium | low`;
@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import TERMS, en, forms, is_term, rx  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 POINTS = [k for k in TERMS if k.startswith("legal.point.")]
 LEVELS = ("business.conf.high", "business.conf.medium", "business.conf.low")
@@ -43,8 +45,13 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    rel = f"docs/tasks/{sys.argv[2]}/legal-review.md"
-    path = Path(sys.argv[1]) / rel
+    root = Path(sys.argv[1])
+    try:
+        path = workdir.task_dir(root, sys.argv[2]) / "legal-review.md"
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
+    rel = path.relative_to(root).as_posix()
     if not path.is_file():
         print(f"no {rel} — nothing to check")
         return 2

@@ -44,6 +44,8 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "usage"))
 import usage as U  # noqa: E402 — report format and journal rows of the core
+sys.path.insert(0, str(DF / "tools" / "modules"))
+from workdir import check_key, task_dir  # noqa: E402 — the task folder path
 
 SOURCE = "`modules/opencode/spend.py` from opencode sessions (`opencode export`)"
 SUBAGENT = re.compile(r"\s*\(@[\w.-]+ subagent\)\s*$")
@@ -290,6 +292,11 @@ def main():
     ap.add_argument("--task-kind")
     ap.add_argument("--size")
     a = ap.parse_args()
+    if a.task:
+        try:
+            check_key(a.task)
+        except ValueError as e:  # a key that would lead the write out of the task folders
+            ap.error(str(e))
     project = Path(a.project).expanduser().resolve()
     if a.what == "request":
         print(json.dumps(request(project)))
@@ -340,8 +347,7 @@ def main():
     if not a.write:
         print(out)
         return 0
-    dst = project / "docs" / "tasks" / a.task / "usage.md"
-    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst = task_dir(project, a.task, make=True) / "usage.md"
     dst.write_text(out, encoding="utf-8")
     print(f"written: {dst}")
     U.journal_task(project, a, mine, orchestrators)

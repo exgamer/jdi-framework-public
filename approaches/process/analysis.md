@@ -2,13 +2,13 @@
 
 Turns task text (often business text: "shops want promo codes", "the admin should see only their own") into **requirements** that allow unambiguous design, code and tests.
 
-First step of `/jdi` discovery, before the architect. Output — `docs/tasks/<key>/requirements.md`. The analyst does not ask questions — they go to the shared `/jdi` list (Phase 2).
+First step of `/jdi` discovery, before the architect. Output — `{TASKS}/<key>/requirements.md`. The analyst does not ask questions — they go to the shared `/jdi` list (Phase 2).
 
 ---
 
 ## What it does
 
-1. **Reads the task and context**: task text, links, tracker (an issue read by slot `tracker.issue` — `docs/tasks/<key>/issue.md`; the tracker's objects and fields — slot `tracker.api`; the organization's issue types, links and fields — slot `org.tracker`); similar functionality already in the project; the project glossary, if any.
+1. **Reads the task and context**: task text, links, tracker (an issue read by slot `tracker.issue` — `{TASKS}/<key>/issue.md`; the tracker's objects and fields — slot `tracker.api`; the organization's issue types, links and fields — slot `org.tracker`); similar functionality already in the project; the project glossary, if any.
 2. **Participants and permissions**: who acts (buyer, shop employee, admin, external system, cron) and what each may do; what limits each (own shop, own parking, own data).
 3. **Scenarios**: each participant's main path + alternative and negative ones (no permission, no data, repeat, **concurrently** — two participants/two clicks/repeated callback/several instances, external system unavailable, stale data; slot `patterns` (`concurrency`)) — only cases with their own branch in a rule (`testing.md#only-needed`). A user interface — section **«Screens»**: each screen the task adds or changes, `new` or `changed` (the UI design step reads it, `skills/jdi/SKILL.md`, Phase 1).
 4. **Business rules** — exact, verifiable wording: not "limit per buyer" but "the limit is counted by `customer_id`; does a cancelled order return the usage: yes/no?". Each rule is numbered; tests reference it. A requirement numbered in its source document (`FR-12` of a requirements spec) — cite that number, do not copy its text. A rule that must hold across several entities or services at once (a total, a status pair, a sum computed in two places) — also an **invariant** `I<n>` with where it is enforced: QA writes a case per place it can break.

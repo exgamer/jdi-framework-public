@@ -1,6 +1,6 @@
 # Design result forms
 
-Files of the UI design step and of the assessment of a built product in `docs/tasks/<key>/` (slot `design.results`). `verify.py` reads the marked tables and the mockups, and checks every listed section is present (English or Russian heading) and «Walkthrough», «Components», «Hand-off» are not empty; other sections are free text. Example — `examples/docs/tasks/UI-1/`.
+Files of the UI design step and of the assessment of a built product in `{TASKS}/<key>/` (slot `design.results`). `verify.py` reads the marked tables and the mockups, and checks every listed section is present (English or Russian heading) and «Walkthrough», «Components», «Hand-off» are not empty; other sections are free text. Example — `examples/{TASKS}/UI-1/`.
 
 ## `ux.md` — UX designer
 
@@ -31,7 +31,7 @@ Sections: «Direction» (the project's look extended, or 2–3 directions with a
 
 ## `ux-review.md` — assessment of a built product
 
-`/jdi-ux assess code|live` (`assess.md`) → `docs/tasks/<key>/ux-review.md` (in a system audit — `<id>/design.md` of the run, the same form). Sections, in order:
+`/jdi-ux assess code|live` (`assess.md`) → `{TASKS}/<key>/ux-review.md` (in a system audit — `<id>/design.md` of the run, the same form). Sections, in order:
 
 - «UX» — the summary in plain words: the mode (`Mode: code` or `Mode: live`, `approaches/process/ui-view.md`), the roles and their key jobs, the main problems (up to 5) with what they cost the users; a report quotes it as is.
 - «Context» — the project's priorities (`assess.md#priorities`), the screens in scope, the assumptions.

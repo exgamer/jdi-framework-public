@@ -25,9 +25,10 @@ config, a URL with a password. Personal data — the framework's patterns only (
 phone, 12-digit ИИН, a Luhn-valid card number; skipped: example domains (`example.com`…), the standard test cards
 (4111…, 4242…, 5555…), files under tests/fixtures/testdata only for cards and phones that are known test values.
 A line with `leaks:allow` is skipped (a deliberate value: a public key, a documented test token). Skipped files:
-binaries, lock files, `vendor/`, `node_modules/`, `.git/`, `.jdi/`. Task artifacts `docs/tasks/` (ARTIFACTS) — scanned
+binaries, lock files, `vendor/`, `node_modules/`, `.git/`, `.jdi/` (except the two below). Task artifacts `{TASKS}/` at any depth (and the old layout's, ARTIFACTS) — scanned
 in what is committed or already is (`--staged`, `--history`, the stop before a commit); in `--base` and `--files` — only
-when the project commits them (`.jdi/settings.json` `task_artifacts`: `committed`).
+when the project commits them (`.jdi/settings.json` `task_artifacts`: `committed`). Program folders (`workdir.PARALLEL_REL`,
+decisions of `/jdi-parallel`) — always scanned, whatever `task_artifacts` is.
 Also a library: `scan_texts`, `commit_check` — for runtime hooks (stop before a commit: the index and what the line's
 `git add` stages; a failure — an exception, the hook asks «NOT CHECKED»); `redact` — secret values in a text for people
 masked (`core/principles.md#results-masked`; documents — slot `pdf.render`).
@@ -44,12 +45,15 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import workdir  # noqa: E402 — the one source of the work folder, task and program folder paths
+
 ALLOW = "leaks:allow"
 CANDIDATE = "candidate — verify"  # the same marker as line rules (`tools/lint/greps.py`): not a failure
 TEST_PATH = re.compile(r"(^|/)(tests?|testdata|fixtures?|__tests__)/|_test\.\w+$|Test\.php$|\.(test|spec)\.\w+$|"
                        r"(^|/)test_[^/]+\.py$")  # a test file; the one definition (`tools/selfcheck/selfcheck.py` too)
 SKIP_DIRS = ("vendor/", "node_modules/", ".git/", ".jdi/", "dist/", "build/")
-ARTIFACTS = "docs/tasks/"  # task artifacts, from the project root: skipped only where the project does not commit them
+ARTIFACTS = workdir.LEGACY_TASKS + "/"  # the old layout's task artifacts, from the project root; the new form — `skipped`
 SKIP_FILES = re.compile(r"(?:\.lock|-lock\.json|\.sum|\.min\.js|\.map|\.svg|\.png|\.jpe?g|\.gif|\.ico|\.pdf|\.zip|\.gz|"
                         r"\.woff2?|\.ttf|\.jar|\.so|\.dylib|\.exe)$")
 SECRETS = [
@@ -171,9 +175,18 @@ def redact(text: str) -> tuple[str, int]:
 
 
 def skipped(rel: str, artifacts: bool = True) -> bool:
-    """Not scanned: SKIP_DIRS at any depth, SKIP_FILES; task artifacts too unless `artifacts`."""
-    return rel.startswith(SKIP_DIRS) or any(f"/{d}" in f"/{rel}" for d in SKIP_DIRS) or bool(SKIP_FILES.search(rel)) \
-        or (not artifacts and rel.startswith(ARTIFACTS))
+    """Not scanned: SKIP_DIRS at any depth, SKIP_FILES; task artifacts too unless `artifacts`. Task folders (any depth) and
+    program folders (`workdir.PARALLEL_REL`) are checked before `.jdi/` of SKIP_DIRS: programs — always scanned."""
+    padded = f"/{rel}"
+    if SKIP_FILES.search(rel) or any(f"/{d}" in padded for d in SKIP_DIRS if d != ".jdi/"):
+        return True
+    if f"/{workdir.PARALLEL_REL}/" in padded:
+        return False
+    if f"/{workdir.TASKS_REL}/" in padded:
+        return not artifacts
+    if f"/{workdir.WORK}/" in padded:
+        return True
+    return not artifacts and rel.startswith(ARTIFACTS)
 
 
 def artifacts_committed(project: Path) -> bool:

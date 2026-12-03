@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """System audit phases done by script (`modules/audit/system-audit.md`); the agent phases — `/jdi-audit`.
 
-A run — `<ws>/docs/tasks/system-audit-<YYYY-MM-DD>[-N]/` (a task folder: resume, journal and session tools work on it;
+A run — `<ws>/{TASKS}/system-audit-<YYYY-MM-DD>[-N]/` (a task folder: resume, journal and session tools work on it;
 a second run of the day — the next `-N`); the repositories are the audit's own clones `<ws>/repos/<id>` — nothing is
 written into the user's repositories. Phases are marked in `state.json` (done, or skipped with a reason) — never guessed
 from files.
 
   audit.py pin <ws> [--key KEY] [--allow-local] [--only DIM,DIM] [--lang ru|en] [--ref ID=BRANCH …] [--own-modules ID/NAME,ID/NAME]
+                [--infra PATH|none]
+      — `--infra` — the perimeter's source, the answer of Phase 4: an existing file or folder (this run only, kept in
+        `state.json` `infra`; a missing one — exit 2) or `none` (no data); without it — `systems.py infra-show`: the
+        organization module's summary (`org`), this machine's (`machine`, to confirm), or none; the `brief.md` line
+        `Perimeter:` and the report's scope line follow it
       — `--own-modules` — the user's permission (Phase 4) to read an own module of a repository, per pair `ID/NAME` (a bare
         NAME — exit 2: one «yes» never covers a name in every repository; rows of the clone's
         `.jdi/modules.json` with a `source` not `{DF}/…`): their text slots (`checklist`, `review.checks`, `review.tags`,
@@ -104,7 +109,9 @@ from files.
       — an agent phase done (`--note` — e.g. the dimensions cut by `--only`) or skipped (nothing to do, cut) — PHASES
   audit.py merge <ws> [--key KEY] [--level ID=catalog|TAG …]
       — all findings of the run in one schema: `scan/`, `map/`, `cross/` (`findings.jsonl`; a row without `id` gets it,
-        `tools/findings`) and the finding tables of the components' reports `<id>/review.md`, `<id>/security.md`,
+        `tools/findings`; an agent's row already in the run's `findings.jsonl` — same tag, file, line, `key` and commit —
+        keeps its id; a pinned component without its clone `repos/<id>` — exit 2, nothing written: `pin --key` restores
+        the clones) and the finding tables of the components' reports `<id>/review.md`, `<id>/security.md`,
         `<id>/design.md` (its rows — `dimension: design`), the finding tables of the Phase 7 reports `cross/<group>.md`
         (a header with a tag and description column; file `<id>/<path>`, a column «Invariant» — `invariant`; the other
         tables skipped) and of the coordinator's `decisions.md` (the same form, a column «ADR» — `decision`, in any report)
@@ -147,7 +154,9 @@ from files.
         finding still holds, only this task, no commit or push without «yes»); a task of no one repository («system») —
         a list in `README.md` to agree between the teams first
   audit.py decide <ws> [--key KEY] --task T… (--status false-positive|accepted-risk|wont-fix --until YYYY-MM-DD |
-                  --owner devops|platform|product) --reason TEXT --by WHO
+                  --owner devops|platform|product | --level LEVEL --proof TEXT) --reason TEXT --by WHO
+      — `--level` — a level moved on a proof (Phase 8 test or live step, a line of `qa.md`): the level of the tasks'
+        findings in `findings.jsonl` only, no suppression; the level outside the tag's catalog row or no proof — refused
       — a decision on tasks (the team's answer to the report, `/jdi-audit respond`; the coordinator's «platform» or
         «product» in Phase 10): one exception per finding of the tasks into the workspace's `.jdi/suppressions.json`
         (`findings.py suppress`): a status — suppressed until the date; an owner — open, outside the component's score
@@ -194,7 +203,8 @@ from files.
         its clone (`stale_copy`: `VERSION` `source` against the clone's HEAD) — a WARNING to update first
 KEY — default: `pin` — a new run, the rest — the latest run. `pin --key` of the same run keeps the phase marks while every
 commit stays; a moved commit drops the marks of the later phases. Output — up to LIMIT lines per list; the rest in the files.
-Exit: 0; 1 — a manifest error, a repository not pinned, no run, a bad findings line; 2 — bad arguments (`report` — no PDF).
+Exit: 0; 1 — a manifest error, a repository not pinned, no run, a bad findings line; 2 — bad arguments (`report` — no PDF,
+`merge` — a clone missing).
 """
 from __future__ import annotations
 
@@ -222,6 +232,8 @@ import progress  # noqa: E402  (a line per repository: [N/M], the estimate of th
 sys.path.insert(0, str(DF / "tools" / "guard"))
 from leaks import TEST_PATH as TEST_FILE, redact  # noqa: E402
 from untrusted import mark as trust, settings  # noqa: E402
+sys.path.insert(0, str(DF / "tools" / "systems"))
+import repo_url  # noqa: E402  (the one parser of an address with credentials: stderr of git, the state's `repo`, the same-commit line)
 _spec = importlib.util.spec_from_file_location("deps_origin", DF / "tools" / "deps" / "origin.py")  # by the path: the
 _origin = importlib.util.module_from_spec(_spec)  # name «origin» is taken by a proof next to an importer, deps/ has audit.py
 _spec.loader.exec_module(_origin)
@@ -313,12 +325,12 @@ def drivers(clone: Path, sha: str) -> list[str]:
 
 def run_dir(ws: Path, key: str | None, new: bool = False) -> Path | None:
     if key:
-        return ws / "docs" / "tasks" / key
+        return workdir.task_dir(ws, key)
     if new:
         base, n = f"{mf.RUN_PREFIX}{dt.date.today().isoformat()}", 1
-        while (ws / "docs" / "tasks" / (base if n == 1 else f"{base}-{n}")).exists():
+        while workdir.task_dir(ws, base if n == 1 else f"{base}-{n}").exists():
             n += 1
-        return ws / "docs" / "tasks" / (base if n == 1 else f"{base}-{n}")
+        return workdir.task_dir(ws, base if n == 1 else f"{base}-{n}")
     return mf.latest_run(ws)
 
 
@@ -361,19 +373,19 @@ def pin_one(ws: Path, r: dict) -> dict:
                                                         if ref and (ref / ".git").exists() else []),  # from the server
                  "--", src, str(clone)])
         if c.returncode:
-            return {"error": f"clone failed: {c.stderr.strip()[-200:]}"}
+            return {"error": f"clone failed: {repo_url.scrub(c.stderr).strip()[-200:]}"}
     else:
         git(["remote", "set-url", "origin", src], clone)
     f = git(["fetch", "--quiet", "--prune", "--tags", "--force", "origin"], clone)
     if f.returncode:
-        return {"error": f"fetch failed: {f.stderr.strip()[-200:]}"}
+        return {"error": f"fetch failed: {repo_url.scrub(f.stderr).strip()[-200:]}"}
     sha = resolve(clone, r["ref"])
     if not sha:
         return {"error": f"ref {r['ref']} not found"}
     safe = drivers(clone, sha)
     co = git(["checkout", "--quiet", "--detach", "--force", sha], clone, safe)
     if co.returncode:
-        return {"error": f"checkout failed: {co.stderr.strip()[-200:]}"}
+        return {"error": f"checkout failed: {repo_url.scrub(co.stderr).strip()[-200:]}"}
     exclude = clone / ".git" / "info" / "exclude"
     exclude.parent.mkdir(parents=True, exist_ok=True)
     known = exclude.read_text(encoding="utf-8", errors="replace").split("\n") if exclude.exists() else []
@@ -392,6 +404,75 @@ def pin_one(ws: Path, r: dict) -> dict:
     return out
 
 
+PACK_MODULE_MAX = 200_000  # bytes of a pack's `module.json` read for `detect`
+
+
+def pack_hints(ws: Path, state: dict) -> list[str]:
+    """Lines for `pin` about modules of the connected packs (`settings.json` `packs`, `VERSION` `packs`) the copy lacks:
+    a pack that is a local folder — its `modules/*/module.json` `detect` against each pinned clone (JSON only, no code of
+    the pack runs); a pack that is a git URL — never fetched, one common line when its modules are not in `VERSION`.
+    The pack's source is never printed, only its name. No `VERSION` modules list (a symlinked copy) — no lines."""
+    try:
+        ver = json.loads((ws / ".jdi" / "framework" / "VERSION").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    have = set(ver.get("modules") or []) if isinstance(ver, dict) else set()
+    saved = settings.read(ws).get("packs")
+    if not have or not isinstance(saved, dict):
+        return []
+    lib = mf._lib()
+    spec = importlib.util.spec_from_file_location("jdi_modules_new", mf.DF / "tools" / "modules" / "new.py")
+    new = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(new)
+    name_form = new.NAME  # the framework's module-name form (`tools/modules/new.py`); a pack's name outside it is not printed
+    kept = ver.get("packs") if isinstance(ver.get("packs"), dict) else {}
+    out = []
+    for name, source in sorted(saved.items()):
+        if not isinstance(source, str) or not source:
+            continue
+        if "://" in source or re.match(r"^[\w.-]+@[\w.-]+:", source):
+            mods = kept.get(name, {}).get("modules") if isinstance(kept.get(name), dict) else None
+            if not mods:
+                out.append(f"- pack {name} is saved but its modules are not in the copy — install.sh --update {ws}, then pin again")
+            continue
+        base = Path(source).expanduser()
+        found: dict = {}
+        for folder in sorted((base / "modules").iterdir()) if (base / "modules").is_dir() else []:
+            try:
+                files = [p for p in folder.iterdir() if p.name == "module.json"] if folder.is_dir() else []
+                if not files or files[0].is_symlink() or files[0].stat().st_size > PACK_MODULE_MAX:
+                    continue
+            except OSError:
+                continue
+            m = lib.read(folder)
+            if m.get("name") and name_form.fullmatch(m["name"]) and m["name"] not in have and isinstance(m.get("detect"), list):
+                found[m["name"]] = m
+        for r in pinned(state):
+            for mname, m in found.items():
+                try:
+                    fits = lib.detected(m, ws / r["path"])
+                except (OSError, KeyError, TypeError):
+                    fits = False
+                if fits:
+                    out.append(f"- {r['id']}: module {mname} of pack {name} fits the clone but is not in the copy — "
+                               f"install.sh --update --stack {mname} {ws}, then pin again")
+    return out
+
+
+def same_commit(rows: list[dict]) -> list[str]:
+    """Lines for pinned repositories of different addresses (`repo_url.norm`) on one commit — a branch of one is often a
+    copy of the other (a mirror, a fork): the hint names the ways to give another branch."""
+    out = []
+    for i, a in enumerate(rows):
+        for b in rows[i + 1:]:
+            if a.get("commit") and a["commit"] == b.get("commit") and repo_url.norm(a["repo"]) != repo_url.norm(b["repo"]):
+                refs = ", ".join(dict.fromkeys([a["ref"], b["ref"]]))
+                out.append(f"- {a['id']} and {b['id']} ({refs}) are pinned to one commit {a['commit'][:12]} — different "
+                           f"repositories; check the branch: --ref {a['id']}=<branch> (this run) or manifest.py edit <ws> "
+                           f"--repo {a['id']} ref=<branch> (kept)")
+    return out
+
+
 def dimensions(role: str | None, only: list[str] | None) -> list[str]:
     """A component's dimensions in Phase 6: security, quality, tests, performance; `design` — a client role
     (`manifest.py` CLIENT_ROLES); `contracts` — between services (Phase 7), not a component's; cut by `--only`."""
@@ -401,7 +482,7 @@ def dimensions(role: str | None, only: list[str] | None) -> list[str]:
 
 DESIGN_BRIEF = ("design — the assessment of the built product: the design module's UX role (slot `design.roles`, the "
                 "first) by slot `design.assess`, mode `live` with the Phase 4 «yes» and a running app or the stand (slot "
-                "`ui.look`, `--out docs/tasks/{key}/" + SHOTS + "/{id}/`, a scenario per role and key job), else `code` "
+                "`ui.look`, `--out " + workdir.TASKS_REL + "/{key}/" + SHOTS + "/{id}/`, a scenario per role and key job), else `code` "
                 "and «not visually verified» (`{{DF}}/approaches/process/ui-view.md`); the Phase 4 answers (priorities, "
                 "roles and jobs, accounts) in the brief → `{id}/design.md` in the form `ux-review.md` (slot "
                 "`design.results`): the report's UX/UI appendix shows its «UX», «Scenarios», «Opinion», «Research plan». "
@@ -517,10 +598,24 @@ def decisions_brief(run: Path, state: dict) -> str:
         return "Project decisions: not listed — no check against the project's decisions (ADR)."
     src = json.loads((run / DECISIONS).read_text(encoding="utf-8")).get("sources", []) if (run / DECISIONS).is_file() else []
     return ("Project decisions (ADR, read-only; a copy of the listed paths — only these): "
-            + ", ".join(f"`{x['path']}`" for x in src) + f"; parsed — `docs/tasks/{state['key']}/{DECISIONS}`. A component's "
+            + ", ".join(f"`{x['path']}`" for x in src) + f"; parsed — `{workdir.TASKS_REL}/{state['key']}/{DECISIONS}`. A component's "
             "code against each accepted decision in its scope (stack, a DB schema per module, id types, integration "
             "paths): a mismatch — `decision-violated` with the column «ADR» (the decision id) and the evidence in File and "
             "Line; the code departing from it consistently and newer than it — `decision-outdated`, a question.")
+
+
+def perimeter_brief(infra: dict, lang: str) -> str:
+    """The brief's line of the perimeter (`security.md#front`); no `infra` key — no line."""
+    src = infra.get("source")
+    if src == "none":
+        return "Perimeter: " + TEXT[lang]["no_infra"]
+    if not src:
+        return ""
+    label = {"org": "the organization module's summary", "machine": "this machine's summary",
+             "answer": "the user's answer, this run only"}[src]
+    label += f" ({brief(infra['path'])})" if infra.get("path") else ""
+    return (f"Perimeter: {label}; its facts for network-dependent tags — threats.md «Perimeter» (Phase 5), judged by "
+            "{DF}/approaches/process/security.md#front, both directions; the summary itself is not passed to agents.")
 
 
 def write_brief(ws: Path, run: Path, state: dict) -> None:
@@ -537,6 +632,8 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
              f"The report form (slot `audit.assessment`) — `{slot_file('audit.assessment') or 'no module fills it'}`, on its "
              f"base (slot `report.base`) — `{slot_file('report.base') or 'no module fills it'}`.", "",
              decisions_brief(run, state), ""]
+    if perimeter_brief(state.get("infra") or {}, state.get("lang", "ru")):
+        lines += [perimeter_brief(state["infra"], state.get("lang", "ru")), ""]
     comps = components(ws, state)
     for r in pinned(state):
         clone = ws / r["path"]
@@ -572,6 +669,41 @@ def write_brief(ws: Path, run: Path, state: dict) -> None:
     (run / "brief.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def infra_of(ws: Path, given: str | None, old: dict) -> tuple[dict, str]:
+    """The perimeter's source of the run (`state.json` `infra`) and the line of `pin`: `--infra` of this call → the
+    answer of the earlier pin of the run → `systems.py infra-show` (the organization module's summary, else the machine's:
+    its path is named, the «yes» of Phase 4 — `--infra <that path>`, a source of the run's answer)."""
+    summary = ""
+    if given is not None:
+        infra = {"source": "none", "by": "answer"} if given == "none" else {"source": "answer", "path": str(Path(given).resolve())}
+    elif (old.get("source") == "answer") or (old.get("source") == "none" and old.get("by") == "answer"):
+        infra = old
+    else:
+        infra, why = {"source": "none"}, ""
+        try:
+            r = subprocess.run([sys.executable, str(DF / "tools" / "systems" / "systems.py"), "infra-show", str(ws)],
+                               capture_output=True, text=True, timeout=60, check=False)
+            if r.returncode == 0:
+                import systems  # noqa: PLC0415  (`DF/tools/systems` is in sys.path)
+                org = systems.org_infra(ws)
+                infra = {"source": "org", "path": str(org)} if org else {"source": "machine", "confirm": True}
+                summary = "" if org else brief(str(systems.machine().infra_path()), ws)
+        except Exception as e:  # noqa: BLE001  (a failed import or program — no data, never a failed pin)
+            why = f" ({brief(f'{type(e).__name__}: {e}', ws)})"
+        if why:
+            return infra, "- infrastructure: none — Phase 4: could not read the summary" + why + " (pin --infra <path>|none)"
+    src = infra["source"]
+    if src == "org":
+        return infra, f"- infrastructure: the organization module's summary ({brief(infra['path'], ws)})"
+    if src == "machine":
+        return infra, (f"- infrastructure: this machine's summary ({summary}) — Phase 4: does it describe this system? "
+                       f"yes — pin --infra {summary}; no — pin --infra <path>|none")
+    if src == "answer":
+        return infra, f"- infrastructure: {brief(infra['path'], ws)} (the user's answer, this run only)"
+    return infra, ("- infrastructure: none — Phase 4: a folder or file of this system's infrastructure for this run, or "
+                   "«none» (pin --infra <path>|none)")
+
+
 def cmd_pin(ws: Path, a) -> int:
     errs, warns = mf.check(ws)
     if errs:
@@ -602,6 +734,10 @@ def cmd_pin(ws: Path, a) -> int:
         print(f"--own-modules {brief(','.join(bare))}: not ID/NAME — the permission is per repository, "
               "`--own-modules <repository id>/<module>`; a bare module name would allow it in every repository", file=sys.stderr)
         return 2
+    given = getattr(a, "infra", None)
+    if given not in (None, "none") and not Path(given).exists():
+        print(f"--infra {brief(given)}: no such file or folder", file=sys.stderr)
+        return 2
     run = run_dir(ws, a.key, new=True)
     fresh = not run.exists()
     run.mkdir(parents=True, exist_ok=True)
@@ -625,7 +761,7 @@ def cmd_pin(ws: Path, a) -> int:
     for r in mf.repos(data):
         r = {**r, "ref": refs.get(r["id"], r["ref"])}
         res = pin_one(ws, r)
-        row = {"id": r["id"], "repo": r["repo"], "ref": r["ref"], "path": f"repos/{r['id']}", **res}
+        row = {"id": r["id"], "repo": repo_url.split(r["repo"])[0], "ref": r["ref"], "path": f"repos/{r['id']}", **res}
         state["repos"].append(row)
         if "error" in res:
             bad += 1
@@ -634,6 +770,8 @@ def cmd_pin(ws: Path, a) -> int:
             out.append(f"- {r['id']}: {r['ref']} → {res['commit'][:12]}" + (" (local path — not fetched from the server)"
                        if res["local"] else "") + (f", {res['dirty']} changed files in the clone" if res["dirty"] else "")
                        + (f"; {res['warning']}" if res.get("warning") else ""))
+    out += same_commit(pinned(state))
+    out += pack_hints(ws, state)
     if fresh and bad == len(state["repos"]):  # nothing pinned (a server down): no empty run folder for the next pin
         shutil.rmtree(run, ignore_errors=True)
         print(f"pinned 0 of {bad} — the run folder not created")
@@ -652,6 +790,8 @@ def cmd_pin(ws: Path, a) -> int:
         gone = own_permit(ws, state, own_pairs(a.own_modules)[0])
         out += [f"- --own-modules {x}: no readable own module of this name in this pinned repository — no permission" for x in gone]
     out += pin_decisions(ws, run, state, data, old)
+    state["infra"], line = infra_of(ws, given, old.get("infra") or {})
+    out.append(line)
     write_brief(ws, run, state)
     # clones are not run on this machine until the user's «yes» (`allow`, `coverage --run`): lint.py, selfcheck.py
     # refuse; the user's «yes» of this run (`state.json` `allowed`) stays over a repin
@@ -832,7 +972,7 @@ def scan_tools(ws: Path, state: dict) -> list[dict]:
                 runs[s["tool"]].append(s["name"])
             if s.get("downloads"):
                 downloads[s["tool"]] = s["downloads"]
-        progs = [m.group(1) for c in cmds for m in [re.search(r"\s--\s+(\S+)", c)] if m]
+        progs = [p for c in cmds for p, probe in [mf._lib().command_program(c)] if probe and p]
         js = js_manager(ws / r["path"])  # a JS probe runs only for the clone's own package manager
         for n in [*[x for x in progs if x not in JS_LOCKS or x == js], *[s["tool"] for s in mods], *layer_tools(ws, r)]:
             if r["id"] not in need.setdefault(n, []):
@@ -1843,11 +1983,21 @@ def rows_of(path: Path) -> list[dict]:
     return out
 
 
-def with_id(f: dict, ws: Path, by_id: dict) -> dict:
-    """An agent's row completed: id from the code line of the clone (`<id>/<path>`), commit, source, status."""
+def saved_key(f: dict, commit: str = "") -> tuple:
+    """The match of an agent's row to a saved one — what its id is built from, the line and the commit for the code
+    line: tag, file, line, key, commit (the row's, else `commit`)."""
+    return (f.get("tag"), str(f.get("file", "")), int(f.get("line") or 0), str(f.get("key", "")),
+            str(f.get("commit") or commit))
+
+
+def with_id(f: dict, ws: Path, by_id: dict, saved: dict | None = None) -> dict:
+    """An agent's row completed: id — of the same row already in `findings.jsonl` (`saved`, by `saved_key`), else from
+    the code line of the clone (`<id>/<path>`); commit, source, status."""
     f = dict(f)
     rid, _, rest = str(f.get("file", "")).partition("/")
     repo = by_id.get(rid)
+    if not f.get("id"):
+        f["id"] = (saved or {}).get(saved_key(f, repo["commit"] if repo else ""))
     if not f.get("id"):
         text = code_line(ws / repo["path"], rest, int(f.get("line") or 0)) if repo and rest else ""
         f["id"] = finding_id(f["tag"], f.get("file", ""), text, f.get("key", ""))
@@ -2042,6 +2192,13 @@ def cmd_merge(ws: Path, a) -> int:
     run = run_dir(ws, a.key)
     state = load_state(run)
     by_id = {r["id"]: r for r in pinned(state)}
+    gone = [rid for rid, r in by_id.items() if not (ws / r["path"]).is_dir()]
+    if gone:  # the ids of the agents' rows come from the clones' code lines: no clone — every id changes, decisions lost
+        print(f"{run.name}: no clone of {', '.join(gone)} in {ws / 'repos'} — nothing written. Restore the clones: "
+              f"audit.py pin {ws} --key {run.name}, then merge again", file=sys.stderr)
+        return 2
+    saved = {saved_key(f): f["id"] for f in (rows_of(run / "findings.jsonl") if (run / "findings.jsonl").is_file() else [])
+             if f.get("id") and not f.get("by_program")}  # an agent's own row: a scanner's took it in (`aliases`) — not its id
     sources = [(str(p.relative_to(run)), rows_of(p)) for pattern in SOURCES for p in sorted(run.glob(pattern))]
     unread: list[str] = []
     sources += [(f"{rid}/{name}", [{**f, "dimension": "design"} if name == "design.md" else f
@@ -2064,7 +2221,7 @@ def cmd_merge(ws: Path, a) -> int:
     for name, found in sources:
         n = 0
         for f in found:
-            f = {**with_id(f, ws, by_id), "_src": name, **({"cross": True} if name.startswith("cross/") else {}),
+            f = {**with_id(f, ws, by_id, saved), "_src": name, **({"cross": True} if name.startswith("cross/") else {}),
                  **({"by_program": True} if name in SOURCES[:2] else {})}  # a scanner's or the map's: a program checks it
             note, ask = align_level(f, cat, answers)
             aligned += [note] if note else []
@@ -2120,7 +2277,7 @@ def cmd_merge(ws: Path, a) -> int:
 
 
 def ws_of(run: Path) -> Path:
-    """The workspace of a run folder `<ws>/docs/tasks/<key>`."""
+    """The workspace of a run folder `<ws>/{TASKS}/<key>`."""
     return run.parents[2]
 
 
@@ -2369,8 +2526,8 @@ def build_tasks(rows: list[dict], comps: dict, old: dict, ws: Path | None = None
                       **({"joined": sorted(joined[key])} if key in joined else {}),
                       "acceptance": accept,
                       "evidence": [evidence(f) for f in fs],
-                      "findings": [{k: f[k] for k in ("id", "level", "tag", "file", "line", "what", "fix", "owner") if f.get(k)}
-                                   for f in fs],
+                      "findings": [{k: f[k] for k in ("id", "level", "tag", "file", "line", "what", "fix", "owner",
+                                                      "level_was", "proof", "level_reason") if f.get(k)} for f in fs],
                       "_order": (rank, LEVELS.index(lv), -len(fs), key)})
     tasks.sort(key=lambda t: t.pop("_order"))
     for n, t in enumerate(tasks, 1):
@@ -2459,6 +2616,15 @@ def stack_sections(tasks: list[dict]) -> dict:
     return out
 
 
+def level_note(f: dict, t: dict) -> str:
+    """A finding's level moved by `decide --level` on a proof (`security.md#front`): the level it had, the reason
+    («covered at …») and the proof's name; else nothing."""
+    if not f.get("proof"):
+        return ""
+    reason = f"{f['level_reason']}; " if f.get("level_reason") else ""
+    return t["level_note"].format(was=f.get("level_was") or "?", level=f.get("level", ""), reason=reason, proof=f["proof"])
+
+
 def task_text(t: dict, lang: str = "en", names: dict | None = None) -> list[str]:
     """The task draft in the run's language: the line of fields, the findings, acceptance criteria, evidence."""
     x, zone = task_tx(lang), t.get("zone", "team")
@@ -2471,7 +2637,8 @@ def task_text(t: dict, lang: str = "en", names: dict | None = None) -> list[str]
         lines.append(x["needs"].format(needs=t["needs"]))
     for f in t["findings"]:
         where = f.get("file", "") + (f":{f['line']}" if f.get("line") else "")
-        lines.append(f"- {f['level']} `{where}` — {f.get('what', '')}" + (f" {x['fix']} {f['fix']}" if f.get("fix") else ""))
+        lines.append(f"- {f['level']} `{where}` — {f.get('what', '')}" + level_note(f, TEXT.get(lang, TEXT["en"]))
+                     + (f" {x['fix']} {f['fix']}" if f.get("fix") else ""))
     lines += ["", x["accept"], *[f"- {a}" for a in t.get("acceptance", [])]]
     lines += ["", x["evidence"], *[f"- `{e}`" for e in t.get("evidence", [])]]
     return lines
@@ -2581,7 +2748,7 @@ def ai_prompt(t: dict, repo: dict, lang: str = "en") -> list[str]:
     for f in t["findings"]:
         path = str(f.get("file", "")).removeprefix(f"{t['component']}/")
         lines.append(f"- {f['level']} `{path}" + (f":{f['line']}" if f.get("line") else "") + f"` — {f.get('what', '')}"
-                     + (f" {x['fix']} {f['fix']}" if f.get("fix") else ""))
+                     + level_note(f, TEXT.get(lang, TEXT["en"])) + (f" {x['fix']} {f['fix']}" if f.get("fix") else ""))
     prefix = f"`{t['component']}/"
     lines += ["", x["done"], *[f"- {a.replace(prefix, '`', 1)}" for a in t.get("acceptance", [])], "",
               x["limits"].format(commit=commit)]
@@ -2639,6 +2806,41 @@ def write_ai(run: Path, tasks: list[dict], state: dict, names: dict) -> list[str
     return ["README.md", *written]
 
 
+def decide_level(run: Path, a, ids: list[str]) -> int:
+    """`decide --level LEVEL --proof TEXT`: the level of the tasks' findings moved on a proof recorded in `qa.md`
+    (`security.md#front`); the suppressions are not touched. The first `level_was` stays over a repeated decision."""
+    if (a.status or a.until or a.owner) or not a.level:
+        print("decide: --level goes with --proof only (no --status/--until/--owner) — one decision per call", file=sys.stderr)
+        return 2
+    no = "level unchanged — disputed, not proven: {}; propose a protection test or a live step (Phase 8), record it in qa.md, " \
+         "then decide --level … --proof \"<its name in qa.md>\""
+    if not (a.proof or "").strip():
+        raise LookupError(no.format("no proof"))
+    qa = run / "qa.md"
+    if not qa.is_file() or a.proof.strip().lower() not in qa.read_text(encoding="utf-8").lower():
+        raise LookupError(no.format(f'no "{a.proof.strip()}" in qa.md'))
+    path = run / "findings.jsonl"
+    rows, want, cat = json_rows(path), set(ids), sc.tag_level_sets()
+    for f in rows:
+        if f.get("id") in want and a.level != "[INFO]" and a.level not in cat.get(f.get("tag", ""), []):
+            raise LookupError(no.format(f"{a.level} is not in the catalog row of {f.get('tag', '')}"))
+    was, hit = set(), 0
+    for f in rows:
+        if f.get("id") in want:
+            was.add(str(f.get("level")))
+            f.update({"level_was": f.get("level_was") or f.get("level"), "level": a.level, "proof": a.proof.strip(), "level_by": a.by,
+                      "level_reason": a.reason})
+            hit += 1
+    path.write_text("".join(json.dumps(f, ensure_ascii=False) + "\n" for f in rows), encoding="utf-8")
+    print(f"level: {hit} finding(s) of {', '.join(a.task)} {'/'.join(sorted(was))} → {a.level} (proof: {a.proof.strip()}); "
+          "then audit.py tasks, report")
+    triage_of = load_summary(run).get("triage")
+    stale = sorted(want & set(triage_of)) if isinstance(triage_of, dict) else []
+    if stale:
+        print(f"warning: summary.json triage.{', triage.'.join(stale)} still moves the bucket — remove it (`/jdi-audit` Respond)")
+    return 0
+
+
 def cmd_decide(ws: Path, a) -> int:
     run = run_dir(ws, a.key)
     if not (run / "tasks.json").is_file():
@@ -2648,6 +2850,8 @@ def cmd_decide(ws: Path, a) -> int:
     if unknown:
         raise LookupError(f"decide: no such task — {', '.join(unknown)}")
     ids = [f["id"] for x in a.task for f in tasks[x]["findings"]]
+    if a.level or a.proof is not None:
+        return decide_level(run, a, ids)
     for fid in ids:
         suppress(ws, fid, a.status or "", a.reason, a.by, a.until or "", a.owner or "")
     path = run / "findings.jsonl"  # applied to this run at once: `merge` after `clean` has no clones to key the rows by
@@ -2859,6 +3063,7 @@ TEXT = {
                                         "в компоненте, каждая находка — в tasks.csv и findings.jsonl."},
            "plan_auto": "{n} задач, сначала: {tags}", "inaction": "Цена бездействия", "cost": "Цена",
            "inaction_none": "Не оценена: нет данных о потерях.", "limits": "Охват и ограничения",
+           "no_infra": "Выводы о сетевых рисках — без данных об инфраструктуре: зоны сети, исходящий NAT, хранилища секретов.",
            "snapshot": "Срез на {date} по проверенным коммитам, не гарантия отсутствия других проблем.",
            "method": "Метод: сканеры, карта системы, проверка каждого компонента и связей между сервисами по правилам "
                      "фреймворка; уязвимость подтверждается тестом там, где разрешён запуск кода; критерий «готово» — "
@@ -2880,6 +3085,7 @@ TEXT = {
            "secret_what": "{kind} в {files}", "secret_live": "Сменить ключ: значение осталось в истории git",
            "secret_test": "Проверить, что ключ только тестовый", "secret_kind": "секрет",
            "dep_what": "Уязвимость {adv} в пакете `{pkg}`",
+           "level_note": " — уровень {was} → {level} ({reason}доказательство: {proof})",
            "dep_group": "Пакет `{pkg}`: уязвимостей {n} ({advs})", "and_more": " (и ещё {n} похожих)", "dep_fix": "Обновить до `{ver}`",
            "dep_fix_any": "Обновить зависимость", "dep_dev": " — только dev-зависимость, в сборку не входит",
            "dep_run": " — входит в сборку", "dep_via": "; пришла через {via}", "dep_src": " ({src}{db})",
@@ -3134,6 +3340,7 @@ TEXT = {
                                         "kind in a component, every finding — in tasks.csv and findings.jsonl."},
            "plan_auto": "{n} tasks, first: {tags}", "inaction": "Cost of inaction", "cost": "Cost",
            "inaction_none": "Not assessed: no loss data.", "limits": "Scope and limits",
+           "no_infra": "Network-risk conclusions — without infrastructure data: network zones, egress NAT, secret stores.",
            "snapshot": "A snapshot at {date} of the checked commits, not a guarantee that no other problems exist.",
            "method": "Method: scanners, the system map, a check of each component and of the links between services by "
                      "the framework rules; a vulnerability confirmed by a test where running the code is allowed; «done» "
@@ -3155,6 +3362,7 @@ TEXT = {
            "secret_what": "{kind} in {files}", "secret_live": "Rotate the key: the value stays in the git history",
            "secret_test": "Check that the key is a test one only", "secret_kind": "secret",
            "dep_what": "Vulnerability {adv} in `{pkg}`",
+           "level_note": " — level {was} → {level} ({reason}proof: {proof})",
            "dep_group": "Package `{pkg}`: {n} vulnerabilities ({advs})", "and_more": " (and {n} similar)", "dep_fix": "Update to `{ver}`",
            "dep_fix_any": "Update the dependency", "dep_dev": " — dev only, not shipped", "dep_run": " — shipped",
            "dep_via": "; via {via}", "dep_src": " ({src}{db})", "dep_db": "database of {d}",
@@ -4145,6 +4353,8 @@ def main_blocks(x) -> list:
     b += [h(t["limits"]), note(("" if said else t["snapshot"].format(date=x.date) + " ") + t["method"])]
     if summ.get("limits"):
         b.append(note(str(summ["limits"])))
+    if (x.state.get("infra") or {}).get("source") == "none":
+        b.append(note(t["no_infra"]))
     summary = gap_summary(x.gaps, t)
     b.append(note("\n".join(f"- {s}" for s in summary) + "\n\n" + t["limits_more"].format(
         ref=ref(t["ref_app"].format(l=t["letters"]["evidence"]), "app-evidence"))) if summary else note(t["all_checked"]))
@@ -4380,9 +4590,11 @@ def finding_rows(items: list[dict], x, confirmation: bool, by_tag: bool = False)
         tids = list(dict.fromkeys(task_of[y[0].get("id")] for y in fs if y[0].get("id") in task_of))
         rids = list(dict.fromkeys(r for tid in tids for r in x.risks_of_task.get(tid, [])))
         links = " · ".join([task_ref(x, tid) for tid in tids] + [risk_ref(x, r) for r in rids])
+        moved = "".join(dict.fromkeys(level_note(y[0], t) for y in fs))  # after the cut: the reason is never lost
+        what = (what if lv == "[SECURITY]" else short(what, LIMITS["what"])) + moved
         rows.append({**({"anchor": anchor_id("f-", f["id"])} if f.get("id") else {}), "cells": [
             lv, tag_name(tag, t) + (f"<br>{links}" if links else ""),
-            what if lv == "[SECURITY]" else short(what, LIMITS["what"]), places([y[0] for y in fs], t),
+            what, places([y[0] for y in fs], t),
             short(fix, LIMITS["fix"]) or "—"] + ([confirmation_of([y[0] for y in fs], t)] if confirmation else [])})
     return rows
 
@@ -4714,7 +4926,7 @@ def stack_name(stack: str, t: dict) -> str:
 def previous(ws: Path, run: Path, key: str | None = None) -> Path | None:
     """The previous run with `findings.jsonl`: `key`, else the latest older one."""
     if key:
-        p = ws / "docs" / "tasks" / key
+        p = workdir.task_dir(ws, key)
         return p if (p / "findings.jsonl").is_file() else None
     older = [p for p in mf.runs(ws) if mf.run_order(p) < mf.run_order(run) and (p / "findings.jsonl").is_file()]
     return older[-1] if older else None
@@ -5135,6 +5347,7 @@ def main() -> int:
     parsers[0].add_argument("--only", metavar="DIM,DIM")
     parsers[0].add_argument("--lang", choices=tuple(TEXT))
     parsers[0].add_argument("--own-modules", metavar="ID/NAME,ID/NAME")
+    parsers[0].add_argument("--infra", metavar="PATH|none")
     parsers[1].add_argument("--scanners-network", action="store_true")
     parsers[1].add_argument("--run", nargs="*", metavar="ID")
     parsers[1].add_argument("--host-keys", nargs="*", metavar="ID")
@@ -5148,6 +5361,8 @@ def main() -> int:
     parsers[12].add_argument("--status", choices=STATUSES)
     parsers[12].add_argument("--until", metavar="YYYY-MM-DD")
     parsers[12].add_argument("--owner", choices=OWNERS)
+    parsers[12].add_argument("--level", choices=LEVELS)
+    parsers[12].add_argument("--proof", metavar="TEXT")
     parsers[12].add_argument("--reason", required=True)
     parsers[12].add_argument("--by", required=True)
     parsers[13].add_argument("ids", nargs="+", metavar="ID")

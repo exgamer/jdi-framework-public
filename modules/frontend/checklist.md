@@ -17,7 +17,7 @@ One-line hard rules of any web client (SPA, SSR, micro-frontend), not outside a 
 ## Screens, forms, lists
 
 - <a id="ui-states"></a>**W** Every screen with data has loading, empty (with and without filters), error with retry, no-permission states; a request error is visible to the user, not only in the console (`missing-ui-states`). — `patterns/errors.md#states`
-- <a id="matches-mockup"></a>**W** A screen of the task matches its approved mockup (`docs/tasks/<key>/design/`, when the task has one): states, copy, tokens, components; a deviation — a question, not a choice (`mockup-deviation`). — `patterns/design-system.md#mockup`
+- <a id="matches-mockup"></a>**W** A screen of the task matches its approved mockup (`{TASKS}/<key>/design/`, when the task has one): states, copy, tokens, components; a deviation — a question, not a choice (`mockup-deviation`). — `patterns/design-system.md#mockup`
 - <a id="web-errors"></a>**W** `try/catch` only where the screen keeps working; a fatal error — to the error boundary or global error page; a caught error — to the error tracker, the user — a localized message, not raw server text (`error-not-reported`, `error-swallowed-silently` — core). — `patterns/errors.md#where`
 - <a id="field-errors"></a>**E** Server validation errors are shown at their fields, not only in a toast and not by a redirect; they are reset at the start of a new submit (`validation-errors-not-on-fields`). — `patterns/forms.md#field-errors`
 - <a id="form-reset"></a>**E** An edit form opened for another record reloads it and resets values and errors (`stale-form-state`). — `patterns/forms.md#reset`

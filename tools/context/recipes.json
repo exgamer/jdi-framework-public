@@ -181,7 +181,8 @@
         "skills/jdi-analyst/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
         "approaches/process/legacy-refactor.md": "legacy refactor — full path",
         "core/rules-evolution.md": "rules-log format — the summary, in place",
-        "approaches/process/project-doc.md": "only when the brief asks to replace the project doc markers — the role opens it then"
+        "approaches/process/project-doc.md": "only when the brief asks to replace the project doc markers — the role opens it then",
+        "core/contract.md": "the task folder (#task-folder) the header's {TASKS} points to — read in place"
       }
     },
     "architect": {

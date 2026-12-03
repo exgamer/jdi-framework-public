@@ -1,6 +1,6 @@
 # Form: roadmap
 
-File `docs/tasks/<key>/roadmap.md`. A stage starts and ends no earlier than its dependencies (overlap allowed); `R1 (finish)` — starts only after R1 ends.
+File `{TASKS}/<key>/roadmap.md`. A stage starts and ends no earlier than its dependencies (overlap allowed); `R1 (finish)` — starts only after R1 ends.
 
 ```markdown
 # Roadmap: <product>

@@ -28,10 +28,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "lint"))
 import greps  # noqa: E402  — file scope: tracked and new files, changed files against a base
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "modules"))
+import workdir  # noqa: E402  — the task folder prefixes
 
 FOLDERS = {"locales", "locale", "i18n", "lang", "langs", "translations", "messages"}
 LOCALE = re.compile(r"^[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$")
-SKIP = ("node_modules/", "dist/", "build/", ".nuxt/", ".output/", ".next/", "coverage/", ".jdi/", "docs/tasks/")
+SKIP = ("node_modules/", "dist/", "build/", ".nuxt/", ".output/", ".next/", "coverage/", ".jdi/", *workdir.task_prefixes())
 PLURAL = re.compile(r"_(?:zero|one|two|few|many|other)$")
 LIMIT = 40
 

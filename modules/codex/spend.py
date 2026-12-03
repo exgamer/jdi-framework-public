@@ -146,8 +146,7 @@ def main():
         report.append(f"| {thread} | {role or 'coordinator'} | {', '.join(stats['models']) or '—'} | {usage.total(stats['tokens']):,} |")
     report.extend(("", f"Total measured tokens: **{total:,}**", ""))
     if args.write:
-        dest = project / "docs/tasks" / args.task / "usage.md"
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest = workdir.task_dir(project, args.task, make=True) / "usage.md"
         dest.write_text("\n".join(report), encoding="utf-8")
         print(f"written: {dest}")
         usage.journal_task(project, args, agents, threads, {"usage_scope": "local-transcripts"})

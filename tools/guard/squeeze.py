@@ -18,7 +18,7 @@ history, query results, JSON, grep matches) — never; unrecognized output over 
 named and the log path; else unchanged.
 Log: `.jdi/tmp/tasks/<key>/logs/<n>.log` (`workdir.task_tmp`: never committed; a key with other than letters, digits,
 `_`, `.`, `-` — no log, the output unchanged) — key from `--task`, else the only unfinished task mark of
-`tools/resume/resume.py` whose `docs/tasks/<key>/` exists; else `.jdi/tmp/logs/<n>.log`. A framework log folder keeps
+`tools/resume/resume.py` whose `{TASKS}/<key>/` exists; else `.jdi/tmp/logs/<n>.log`. A framework log folder keeps
 the last KEEP_LOGS `<n>.log` (the oldest by number go; regular files of that name only; a symlinked folder on the way —
 the log is written, nothing removed); a new log never overwrites one (the next number); the `--log FILE` folder is never
 cleaned. The rest of `.jdi/tmp` — `tools/machine/machine.py` `tmp_trim`.
@@ -285,10 +285,18 @@ def _load(name: str, rel: str):
     return mod
 
 
+def _task_exists(wd, project: Path, key: str) -> bool:
+    try:
+        return wd.task_dir(project, key).is_dir()
+    except ValueError:  # a mark with a key that is not a folder name
+        return False
+
+
 def task_key(project: Path) -> str | None:
-    """The only unfinished task mark (`resume.py`) whose `docs/tasks/<key>/` exists."""
+    """The only unfinished task mark (`resume.py`) whose `{TASKS}/<key>/` exists."""
     keys = {e["task"] for e in _load("df_resume", "tools/resume/resume.py").load(project)}
-    keys = [k for k in keys if (project / "docs" / "tasks" / k).is_dir()]
+    wd = _load("df_workdir", "tools/modules/workdir.py")
+    keys = [k for k in keys if _task_exists(wd, project, k)]
     return keys[0] if len(keys) == 1 else None
 
 

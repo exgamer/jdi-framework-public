@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "version": "0.3.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Frontend development",
   "description": "Frontend direction: web client — layers, data and state, forms, lists, routing, design system, accessibility, locales, performance, real time, tests, client-side security",
@@ -15,8 +15,21 @@
     }
   ],
   "recommends": ["design-web"],
+  "signs": [
+    {"file": "package.json", "dependency": "vue"},
+    {"file": "package.json", "dependency": "nuxt"},
+    {"file": "package.json", "dependency": "react"},
+    {"file": "package.json", "dependency": "next"},
+    {"file": "package.json", "dependency": "svelte"},
+    {"file": "package.json", "dependency": "@angular/core"},
+    {"file": "package.json", "dependency": "vite", "with": "index.html"}
+  ],
   "tools": [
     {"name": "node", "check": "node --version", "version": "v(\\d+\\.\\d+)", "min": "18.0", "required": false, "why": "structure advice for a Feature-Sliced Design client — Steiger via npx (modules/frontend/lint/layers.py); layer imports are checked without it", "install": {"macos": "brew install node", "linux": "sudo apt-get install -y nodejs npm", "url": "https://nodejs.org/en/download"}},
+    {"name": "npm", "check": "npm --version", "version": "(\\d+\\.\\d+)", "min": "8.0", "required": false, "why": "dependency audit and outdated check of an npm project (slots deps.audit, deps.outdated), the project's own checks", "install": {"macos": "brew install node", "linux": "sudo apt-get install -y nodejs npm", "url": "https://nodejs.org/en/download"}},
+    {"name": "npx", "check": "npx --version", "version": "(\\d+\\.\\d+)", "min": "8.0", "required": false, "why": "the Vue and Nuxt checks (slot verify.commands) and Steiger", "install": {"macos": "brew install node", "linux": "sudo apt-get install -y nodejs npm", "url": "https://nodejs.org/en/download"}},
+    {"name": "pnpm", "check": "pnpm --version", "version": "(\\d+\\.\\d+)", "min": "8.0", "required": false, "why": "dependency audit and outdated check of a pnpm project (slots deps.audit, deps.outdated)", "install": {"macos": "brew install pnpm", "linux": "npm install -g pnpm", "url": "https://pnpm.io/installation"}},
+    {"name": "yarn", "check": "yarn --version", "version": "(\\d+\\.\\d+)", "min": "1.22", "required": false, "why": "dependency audit and outdated check of a yarn project (slots deps.audit, deps.outdated)", "install": {"macos": "brew install yarn", "linux": "npm install -g yarn", "url": "https://yarnpkg.com/getting-started/install"}},
     {"name": "docker", "check": "docker --version", "required": false, "why": "test coverage in a container in an audit (slot test.coverage.docker, modules/frontend/coverage.py); unused dependencies in an audit (slot scanners, knip — modules/frontend/lint/knip_scan.py)", "ready": {"check": "docker info", "fix": "start Docker (Docker Desktop or the docker service)"}, "install": {"macos": "brew install --cask docker", "url": "https://docs.docker.com/engine/install/"}}
   ],
   "slots": {

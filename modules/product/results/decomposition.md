@@ -1,6 +1,6 @@
 # Form: decomposition
 
-File `docs/tasks/<key>/decomposition.md` — an epic header, then the tasks. Tasks are cut by value (vertically): each gives a user result, or is `tech`, `research`, `refactor` with a reason. Research and refactor — separate tasks. A header section missing or empty → `epic not ready: <sections>`.
+File `{TASKS}/<key>/decomposition.md` — an epic header, then the tasks. Tasks are cut by value (vertically): each gives a user result, or is `tech`, `research`, `refactor` with a reason. Research and refactor — separate tasks. A header section missing or empty → `epic not ready: <sections>`.
 
 ```markdown
 # Decomposition: <area>: <function>

@@ -5,17 +5,17 @@
       "id": "ux-edit",
       "tool": "Edit",
       "agent": "^jdi-ux$",
-      "path": "^(?!docs/tasks/[^/]+/(?:ux\\.md|ux-review\\.md|[^/]+/design\\.md)$|\\.jdi/tmp/|/)",
+      "path": "^(?!\\.jdi/tasks/[^/]+/(?:ux\\.md|ux-review\\.md|[^/]+/design\\.md)$|\\.jdi/tmp/|/)",
       "decision": "deny",
-      "reason": "The UX designer writes only docs/tasks/<key>/ux.md, in mode assess — docs/tasks/<key>/ux-review.md or the audit's docs/tasks/<key>/<id>/design.md (modules/design/results.md), ui.look scenarios — in .jdi/tmp/; temp files — outside the project (approaches/process/subagent.md)."
+      "reason": "The UX designer writes only .jdi/tasks/<key>/ux.md, in mode assess — .jdi/tasks/<key>/ux-review.md or the audit's .jdi/tasks/<key>/<id>/design.md (modules/design/results.md), ui.look scenarios — in .jdi/tmp/; temp files — outside the project (approaches/process/subagent.md)."
     },
     {
       "id": "ui-edit",
       "tool": "Edit",
       "agent": "^jdi-ui$",
-      "path": "^(?!docs/tasks/[^/]+/(?:ui\\.md|design/.+)$|/)",
+      "path": "^(?!\\.jdi/tasks/[^/]+/(?:ui\\.md|design/.+)$|/)",
       "decision": "deny",
-      "reason": "The UI designer writes only docs/tasks/<key>/ui.md and docs/tasks/<key>/design/; temp files — outside the project (approaches/process/subagent.md)."
+      "reason": "The UI designer writes only .jdi/tasks/<key>/ui.md and .jdi/tasks/<key>/design/; temp files — outside the project (approaches/process/subagent.md)."
     }
   ]
 }

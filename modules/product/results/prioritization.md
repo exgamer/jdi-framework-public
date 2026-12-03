@@ -1,6 +1,6 @@
 # Form: prioritization
 
-File `docs/tasks/<key>/prioritization.md`. Priority — MoSCoW (`checklist.md#priority`).
+File `{TASKS}/<key>/prioritization.md`. Priority — MoSCoW (`checklist.md#priority`).
 
 ```markdown
 # Prioritization: <scope>

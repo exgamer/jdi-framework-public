@@ -5,7 +5,7 @@ Two jobs a diff review does not cover: **a threat model before code** (`design` 
 | Who | When | What it does with security |
 |---|---|---|
 | `/jdi-architect` | design | marks the task's sensitive areas in `design.md` |
-| **`/jdi-security design`** | after the architect, if there are sensitive areas | threat model → `docs/tasks/<key>/threats.md`: threats, measures, layer, what to test |
+| **`/jdi-security design`** | after the architect, if there are sensitive areas | threat model → `{TASKS}/<key>/threats.md`: threats, measures, layer, what to test |
 | `/jdi-code` | code | implement the measures from `threats.md`; self-check by the measures below and the `security` slot |
 | `/jdi-qa` | tests | negative cases from `threats.md` |
 | `/jdi-review` | every diff | measures below and the stack's `security` slot + whether the `threats.md` measures are implemented |
@@ -56,7 +56,12 @@ A tag is the essence of a vulnerability; here — tags of any development, the d
 <a id="front"></a>
 ## What stands in front of the service
 
-A finding whose risk depends on who reaches the service over the network — rate limit and brute force, unauthenticated costly work, a route without authentication between services, TLS, security headers, body size and slow clients, IP filtering, API docs — is checked against what is in front: Kubernetes ingress and its annotations, an API gateway, a WAF, a service mesh, a NetworkPolicy, the cloud load balancer. Source — the deploy files of the repository or of the system (Helm, manifests, gateway config) or the user's answer, not a guess. A measure there that covers exactly this risk — **[INFO]** with «covered at <where>» (the risk rests on the environment, the report shows it); nothing found and the deploy not in sight — a question in the shared list, not a finding. Access to others' data, business logic, injections and secrets are not covered by the environment: a WAF does not check whose record it is.
+A finding whose risk depends on who reaches the service over the network — rate limit and brute force, unauthenticated costly work, a route without authentication between services, TLS, security headers, body size and slow clients, IP filtering, API docs — is checked against what is in front and around it: Kubernetes ingress and its annotations, an API gateway, a WAF, a service mesh, a NetworkPolicy, the cloud load balancer, the network zones, the egress NAT. Source — the deploy files of the repository or of the system (Helm, manifests, gateway config), the infrastructure summary (`systems.py infra-show`, [systems.md#infra](systems.md#infra)) or the user's answer, not a guess. Both directions:
+
+- A measure there covers exactly this risk — **[INFO]** with «covered at <where>» (the risk rests on the environment, the report shows it).
+- The environment amplifies the risk — a higher level with «amplified by <where>». Example: a shared egress NAT is in others' allow lists — SSRF through it reaches their closed stands. Another — a flat network. The level stays inside the tag's catalog row. Above it — another tag or a `rules-log.md` row.
+
+Nothing found and neither the deploy nor the summary in sight — a question in the shared list, not a finding; the level does not move. The environment does not lower access to others' data, business logic, injections and secrets: a WAF does not check whose record it is.
 
 <a id="measures"></a>
 ## Measures by topic
@@ -135,7 +140,7 @@ A `/jdi-fix` bug fix within the contract — no `design`, even in a sensitive ar
 
 ## `design` mode — threat model
 
-**Input:** `docs/tasks/<key>/design.md`. Read: this file (tag catalog, "Measures by topic"), slot `security` (the direction's catalog and measures, the stack's "Signs in code" and "Measures by layer"), slot `architecture` (`integrations`), slot `patterns` (`idempotency`, `outbox`), slot `sdk.capabilities` (ready mechanisms: HMAC signature, JWT, rate limit…). Look how the project solved the same in a neighboring module/gateway — measures repeat its form.
+**Input:** `{TASKS}/<key>/design.md`. Read: this file (tag catalog, "Measures by topic"), slot `security` (the direction's catalog and measures, the stack's "Signs in code" and "Measures by layer"), slot `architecture` (`integrations`), slot `patterns` (`idempotency`, `outbox`), slot `sdk.capabilities` (ready mechanisms: HMAC signature, JWT, rate limit…). Look how the project solved the same in a neighboring module/gateway — measures repeat its form.
 
 **Pass over each endpoint / consumer / scenario of the task:**
 
@@ -156,14 +161,14 @@ A `/jdi-fix` bug fix within the contract — no `design`, even in a sensitive ar
 | Secrets and build? | `hardcoded-secret`, `secret-in-shared-cache`, `secret-stored-plaintext`, `secret-in-build-artifact`, `test-auth-backdoor` | "Secrets, cryptography, build"; test bypass — "Authentication and permissions" |
 | Files? | `insecure-file-upload`, `path-traversal` | "Files and archives" |
 | A script, stand or test harness drops or recreates a database, schema or volume? | `destructive-db-op` | "Destructive database operations" |
-| What stands in front of the service (ingress, gateway, WAF, mesh, NetworkPolicy) — [#front](#front)? | the level of the network-dependent tags above | deploy files or a question in «Decisions needed» |
+| What stands in front of the service (ingress, gateway, WAF, mesh, NetworkPolicy) — [#front](#front)? | the level of the network-dependent tags above | deploy files, the infrastructure summary or a question in «Decisions needed» |
 | A public input or a callback with a response deadline: who holds the connection, what reads the body before us? | `missing-server-timeouts` | "Slow clients and request size" |
 | API docs on prod? | `api-docs-exposed` | "API documentation" |
 | A model sees untrusted content, calls tools or retrieves documents? | `prompt-injection`, `llm-excessive-agency`, `llm-output-trusted`, `llm-prompt-data-leak`, `rag-access-unscoped`, `llm-unbounded-consumption` | "LLM and agent features" |
 | A localhost server, terminal output, code or config of other repositories? | `dns-rebinding-host-unchecked`, `local-port-impersonation`, `untrusted-repo-exec`, `terminal-escape-injection` | "Local tools: localhost servers, CLI, desktop shells" |
 | GraphQL, WebSocket/SSE, OAuth/OIDC, BaaS rules? | `graphql-query-unbounded`, `graphql-field-authz-missing`, `realtime-channel-unauthorized`, `websocket-origin-unchecked`, `oauth-flow-weak`, `client-oauth-flow-weak`, `auth-callback-hijackable`, `baas-rules-missing`, `baas-privileged-function-unchecked` | the direction's "Measures by topic": GraphQL, Realtime channels, OAuth and OIDC, BaaS |
 
-**Output — `docs/tasks/<key>/threats.md`:**
+**Output — `{TASKS}/<key>/threats.md`:**
 
 ```markdown
 # Threats and measures — <key>

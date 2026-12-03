@@ -26,7 +26,7 @@
                                          — after a role attempt (`approaches/process/models.md`, «Escalation»): one
                                            line `retry` | `split` | `escalate <model>` | `human` (or `accepted` — the
                                            last attempt passed) and the reason. Attempts — rows `mode: attempt` of
-                                           `docs/tasks/<K>/checks.jsonl` (written by `result.py check`, `selfcheck.py
+                                           `{TASKS}/<K>/checks.jsonl` (written by `result.py check`, `selfcheck.py
                                            gate --accept`; outcome `env` — not counted; no --id, no
                                            plan.md, a state.md — id = K): failures on the current model since its last pass over the card's
                                            `retries` (no card — 1); a red fix run with the content of the previous red
@@ -74,7 +74,7 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
 from manifest import chain, chain_spec, manifests, project_modules, role_names  # noqa: E402
-from workdir import env, work_path  # noqa: E402
+from workdir import TASKS_REL, check_key, env, task_dir, work_path  # noqa: E402
 
 CONFIG = Path(".jdi") / "models.json"
 LOCAL = Path(".jdi") / "models.local.json"
@@ -704,7 +704,7 @@ def journal_rows(project: Path, task: str) -> list[dict]:
     developer's acceptance in the service repository): `tools/journal/journal.py` `check_rows`, by time."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
     from journal import check_rows  # noqa: PLC0415
-    return check_rows(project / "docs" / "tasks" / task)
+    return check_rows(task_dir(project, task))
 
 
 def current_model(m: Models, rows: list[dict], role: str, tid: str | None) -> str | None:
@@ -715,7 +715,7 @@ def current_model(m: Models, rows: list[dict], role: str, tid: str | None) -> st
 
 def task_id(project: Path, task: str, tid: str | None) -> str | None:
     """The attempt's plan task id; none and no plan.md, but state.md (short path, chain without architect) — the key."""
-    folder = project / "docs" / "tasks" / task
+    folder = task_dir(project, task)
     if tid or (folder / "plan.md").is_file() or not (folder / "state.md").is_file():
         return tid
     return task
@@ -723,11 +723,14 @@ def task_id(project: Path, task: str, tid: str | None) -> str | None:
 
 def record_attempt(project: Path, task: str, role: str, ok: bool | str, reason: str, tid: str | None = None,
                    model: str | None = None, by: str = "", same: str | None = None) -> None:
-    """A role attempt → a `mode: attempt` row of `docs/tasks/<task>/checks.jsonl`; no task folder — nothing.
-    `ok` — True / False, or ENV (outcome `env`: not counted by `next`). Never fails the caller: the journal is a record.
-    `same` — a hash of what was checked (answer + artifacts): the last attempt row with the same role, id, outcome,
-    reason and hash is the same check repeated on the same result — no second row."""
-    folder = project / "docs" / "tasks" / task
+    """A role attempt → a `mode: attempt` row of `{TASKS}/<task>/checks.jsonl`; no task folder (or a key no folder can
+    have) — nothing. `ok` — True / False, or ENV (outcome `env`: not counted by `next`). Never fails the caller: the journal
+    is a record. `same` — a hash of what was checked (answer + artifacts): the last attempt row with the same role, id,
+    outcome, reason and hash is the same check repeated on the same result — no second row."""
+    try:
+        folder = task_dir(project, task)
+    except ValueError:
+        return
     if not folder.is_dir():
         return
     tid = task_id(project, task, tid)
@@ -809,7 +812,7 @@ def next_step(project: Path, task: str, role: str, tid: str | None = None) -> tu
         return HUMAN, f"{count}; {on} is the last ladder step"
     row = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": DECISION, "role": role, "id": tid,
            "decision": "escalate", "model": nxt, "from": model, "reason": count}
-    checks().append_check(project / "docs" / "tasks" / task, row)
+    checks().append_check(task_dir(project, task), row)
     return f"escalate {nxt}", count
 
 
@@ -841,7 +844,7 @@ def pick(project: Path, task: str, role: str, tid: str | None, record: bool = Tr
         """The decision row (`mode: next`, `decision: pick`): `next` escalates from it, health compares with it — also
         when the limit is not checked (the row's files do not exist yet: new files; later its size differs)."""
         if record:
-            checks().append_check(project / "docs" / "tasks" / task, {
+            checks().append_check(task_dir(project, task), {
                 "time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": DECISION, "role": role, "id": tid,
                 "decision": "pick", "model": model, "from": own, "reason": reason})
     # a limit that cannot be checked is not «fits»: a file given as text, or no file of the row found anywhere
@@ -955,7 +958,7 @@ def main():
     ap.add_argument("--project", default=".")
     ap.add_argument("--ping", action="store_true")
     ap.add_argument("--probe", action="store_true")
-    ap.add_argument("--task", help="next: task key (docs/tasks/<key>/checks.jsonl)")
+    ap.add_argument("--task", help=f"next: task key ({TASKS_REL}/<key>/checks.jsonl)")
     ap.add_argument("--role", help="next: the role of the attempts")
     ap.add_argument("--id", help="next: plan.md task id")
     ap.add_argument("--tokens", type=int, help="delegate: tokens of the output the role would read")
@@ -978,6 +981,11 @@ def main():
         word, why = delegate(project, a.role, n)
         print(f"{word} — {why}")
         return 0
+    if a.task:
+        try:
+            check_key(a.task)
+        except ValueError as e:
+            ap.error(f"--task: {e}")
     if a.cmd == "pick":
         if not (a.task and a.role):
             ap.error("pick needs --task and --role")

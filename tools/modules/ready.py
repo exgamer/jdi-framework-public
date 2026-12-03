@@ -31,7 +31,8 @@ from manifest import ROOT, chain, manifests, read_manifest, role_names  # noqa: 
 
 TEMPLATES = ROOT / "modules" / "_template"
 README_STUB = "<what is in the module and for whom: slots, roles, checks>"
-ROLE_STUB = "<what the role does: input → artifact in docs/tasks/<key>/>"
+ROLE_MARK = "<what the role does: input → artifact in "  # a stub written by an older new.py ends with another path
+ROLE_STUB = ROLE_MARK + "{TASKS}/<key>/>"
 OVERRIDE_STUB = "<the replacement and the reason>"
 PLACEHOLDER = re.compile(r"<(?!a id=|/|key>|project root>|project>|action>)[^<>\n]+>")
 NO_LINT = re.compile(r"^Lint: none — \S", re.M)
@@ -136,7 +137,7 @@ def roles(m, folder):
     for r in sorted(skills | agents):
         sk, ag = folder / "skills" / r / "SKILL.md", folder / "agents" / f"{r}.md"
         texts = [p.read_text(encoding="utf-8") for p in (sk, ag) if p.is_file()]
-        if any(ROLE_STUB in t for t in texts):
+        if any(ROLE_MARK in t for t in texts):
             out.append((f"role {r}", "stub — what the role does, its steps and artifact"))
         if r in agents and ag.is_file():
             t = ag.read_text(encoding="utf-8")

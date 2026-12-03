@@ -6,11 +6,13 @@ trigger: /jdi-code
 
 # /jdi-code
 
-`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 The stack is a project module. Stack-dependent things come via a **slot**: "slot `checklist`" — the files from row `checklist` of the slot table (`{DF}/core/contract.md`, "How a role takes a slot").
 
 ## Step 1 — Rules
+
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 The slot table comes in the `/jdi` brief; run directly — `python3 {DF}/tools/modules/slots.py --project <project root>`. No `stack` module — the "no stack module" level (`{DF}/core/contract.md`, "No stack module"): code form follows the project, "no reference example" goes into the result. Two stacks — the slot table of the stack of the task's files.
 
@@ -31,11 +33,11 @@ The project rules («Project rules» of `AGENTS.md`) take precedence (except wha
 
 ## Step 2 — Task
 
-Mode `fix` (brief from `/jdi-fix`, `docs/tasks/<key>/bug.md` exists) — work order per `{DF}/approaches/process/bugfix.md`, "Steps", items 2–7: a failing test before the fix, the cause, fixing the cause, corrupted data (proposal only); bug fix boundaries — same file; Steps 1, 3–7 below — as usual, the task is `bug.md` instead of `design.md`/`plan.md`; the "small change" limit from the paragraph below does not apply in mode `fix` — instead the boundaries of `bugfix.md`, "Boundaries".
+Mode `fix` (brief from `/jdi-fix`, `{TASKS}/<key>/bug.md` exists) — work order per `{DF}/approaches/process/bugfix.md`, "Steps", items 2–7: a failing test before the fix, the cause, fixing the cause, corrupted data (proposal only); bug fix boundaries — same file; Steps 1, 3–7 below — as usual, the task is `bug.md` instead of `design.md`/`plan.md`; the "small change" limit from the paragraph below does not apply in mode `fix` — instead the boundaries of `bugfix.md`, "Boundaries".
 
 Brief "fix findings of `review.md` #…" — only the named findings, only in their files; a «not confirmed» [SECURITY] finding — the reproducing test first (`{DF}/approaches/process/security-audit.md#confirm-by-test`, «In a fix»); Steps 1, 3–7 — as usual, for these files. In mode `fix`, `bugfix.md`, "Steps", items 2–4 are not repeated (test and cause are already in `bug.md`); after the change — update "Fix" in `bug.md` (and "Corrupted data" if the finding is about it); the bug test changed — say so in the result.
 
-`docs/tasks/<key>/design.md` and `plan.md` exist — only your plan task (a group `T3+T4` — each of its rows, one result), only in its files (what to read from `design.md` and the rules — the task's "context" column; "Layer contracts" exist — write strictly to them, code of other layers — only interfaces and DTOs, `{DF}/approaches/process/planning.md`); business rules and acceptance criteria — from `requirements.md` (R*, AC*). The `threats: Th…` measures of your task (`threats.md`) are mandatory, like readiness criteria. No `design.md` — only a **small change** is allowed: all signs of the short path (`{DF}/approaches/process/role-chain.md`, "Short path"). Otherwise — stop and propose `/jdi` (or `/jdi-architect`).
+`{TASKS}/<key>/design.md` and `plan.md` exist — only your plan task (a group `T3+T4` — each of its rows, one result), only in its files (what to read from `design.md` and the rules — the task's "context" column; "Layer contracts" exist — write strictly to them, code of other layers — only interfaces and DTOs, `{DF}/approaches/process/planning.md`); business rules and acceptance criteria — from `requirements.md` (R*, AC*). The `threats: Th…` measures of your task (`threats.md`) are mandatory, like readiness criteria. No `design.md` — only a **small change** is allowed: all signs of the short path (`{DF}/approaches/process/role-chain.md`, "Short path"). Otherwise — stop and propose `/jdi` (or `/jdi-architect`).
 
 ## Step 3 — What the SDK already has
 
@@ -65,10 +67,10 @@ Declarations, signatures, samples — per `{DF}/approaches/process/code-navigati
 
 ## Step 6 — Self-check
 
-Go through the **checklists** (core `{DF}/core/checklist.md`, stack — slot `checklist`) for every item your code touches (marks **E**/**W**/**I** — levels of the tag catalog `{DF}/approaches/process/review-tags.md` and tags of slot `review.tags`, the review comes with the same), and `{DF}/approaches/process/self-check.md`. `threats.md` or sensitive areas exist — also `{DF}/approaches/process/security.md`, "Measures by topic", and slot `security` ("Signs in code") for your code. Build, tests, linter, analyzers — one `selfcheck.py` command (`self-check.md`, "Running checks"; no `docs/tasks/` task — key `--task` from the branch name, `/` → `-`; a `/jdi` subagent — with `--files <your files>`, `subagent.md`): new failures in your code are fixed before handing over; in IDE mode — also `lint_files` on your files. In the result — the command and its summary line; not run — say so.
+Go through the **checklists** (core `{DF}/core/checklist.md`, stack — slot `checklist`) for every item your code touches (marks **E**/**W**/**I** — levels of the tag catalog `{DF}/approaches/process/review-tags.md` and tags of slot `review.tags`, the review comes with the same), and `{DF}/approaches/process/self-check.md`. `threats.md` or sensitive areas exist — also `{DF}/approaches/process/security.md`, "Measures by topic", and slot `security` ("Signs in code") for your code. Build, tests, linter, analyzers — one `selfcheck.py` command (`self-check.md`, "Running checks"; no `{TASKS}/` task — key `--task` from the branch name, `/` → `-`; a `/jdi` subagent — with `--files <your files>`, `subagent.md`): new failures in your code are fixed before handing over; in IDE mode — also `lint_files` on your files. In the result — the command and its summary line; not run — say so.
 
 A task that changes a screen and slot `ui.look` filled — after green gates, the visual check of the changed screens: open every screenshot, fix, run again (`ui.look`, «When»); its last line — in the result.
 
 ## Step 7 — Result
 
-What was done (files), what is deferred, which rows were added to `docs/tasks/<key>/rules-log.md` (row format — `{DF}/core/rules-evolution.md`, "Task deviation log"; a subagent returns them to the orchestrator); you do not edit rules yourself. Extracted domain-neutral code needed in several places — what and where to propose to the user, slot `sdk.upstream`; you do not edit the SDK and dependencies yourself (`{DF}/core/style.md`, "Technical mechanics — as a component"). No commit or push until the user explicitly confirms.
+What was done (files), what is deferred, which rows were added to `{TASKS}/<key>/rules-log.md` (row format — `{DF}/core/rules-evolution.md`, "Task deviation log"; a subagent returns them to the orchestrator); you do not edit rules yourself. Extracted domain-neutral code needed in several places — what and where to propose to the user, slot `sdk.upstream`; you do not edit the SDK and dependencies yourself (`{DF}/core/style.md`, "Technical mechanics — as a component"). No commit or push until the user explicitly confirms.

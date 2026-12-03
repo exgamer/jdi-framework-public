@@ -43,7 +43,9 @@ func TestTaskArtifactRef(t *testing.T) {
 		{"ID в скобках в комментарии", "package x\n\n// Проверка лимита (AC2)\nvar a = 1\n"},
 		{"ID с буквой", "package x\n\n// см. T3a, Th2\nvar a = 1\n"},
 		{"раздел design", "package x\n\n// по design §4.2\nvar a = 1\n"},
-		{"путь docs/tasks", "package x\n\nvar a = \"docs/tasks/ABC-1/design.md\"\n"},
+		{"путь папки задач в строке", "package x\n\nvar a = \".jdi/tasks/ABC-1/design.md\"\n"},
+		{"путь папки задач в комментарии", "package x\n\n// см. .jdi/tasks/k/design.md\nvar a = 1\n"},
+		{"путь старой раскладки в комментарии", "package x\n\n// см. docs/tasks/k/design.md\nvar a = 1\n"},
 		{"имя кейса теста", "package x\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {\n\tt.Run(\"T3: пустой список\", func(t *testing.T) {})\n}\n"},
 		{"имя кейса с тире", "package x\n\nvar a = \"RV2 — повтор\"\n"},
 		{"ID в скобках в строке", "package x\n\nvar a = \"лимит превышен (AC2)\"\n"},
@@ -157,15 +159,15 @@ func TestTaskArtifactRefProjectPrefixes(t *testing.T) {
 	project := t.TempDir()
 	design := "# Design\n\n| ID | Вызов |\n|---|---|\n| E6 | бронь |\n| E7 | снятие |\n\n- **K1** решение\n- **K2** решение\n" +
 		"| ORD-13 | кейс |\n| ORD-14 | кейс |\n| X1 | один пункт |\n"
-	tasks := filepath.Join(project, "docs", "tasks", "fuel")
+	tasks := filepath.Join(project, ".jdi", "tasks", "fuel")
 	if err := os.MkdirAll(tasks, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(tasks, "design.md"), []byte(design), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// сервис — вложенный каталог проекта: docs/tasks/ ищется вверх, свой docs/tasks/ сервиса только с логами проверок пропускается
-	logs := filepath.Join(project, "service", "docs", "tasks", "fuel")
+	// сервис — вложенный каталог проекта: .jdi/tasks/ ищется вверх, свой .jdi/tasks/ сервиса только с логами проверок пропускается
+	logs := filepath.Join(project, "service", ".jdi", "tasks", "fuel")
 	if err := os.MkdirAll(logs, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +179,17 @@ func TestTaskArtifactRefProjectPrefixes(t *testing.T) {
 		t.Fatalf("префиксы проекта: ждали E,K,ORD-, получили %s", got)
 	}
 	if p := taskPrefixes(t.TempDir()); len(p) != 0 {
-		t.Fatalf("без docs/tasks: ждали без префиксов, получили %v", p)
+		t.Fatalf("без папки задач: ждали без префиксов, получили %v", p)
+	}
+	old := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(old, "docs", "tasks", "fuel"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "docs", "tasks", "fuel", "design.md"), []byte(design), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p := taskPrefixes(old); len(p) != 0 {
+		t.Fatalf("старая раскладка не читается: ждали без префиксов, получили %v", p)
 	}
 	t.Cleanup(func() { setArtifactPrefixes(artifactPrefixes) })
 	if msgs := checkMode(t, "", "internal/x/x.go", "package x\n\n// повтор E6 после 500\nvar a = 1\n"); len(msgs) != 0 {

@@ -3,7 +3,7 @@ library only — no ruff, pytest or node needed. Python tests — AST; TS/JS tes
 line rules on `playwright.config.*`, files importing Playwright and files under an `e2e/` folder. Rules — `RULES.md` next
 to this file; finding — `file:line: message (tag) 🪪 pw:<id>` (a candidate — `file:line: candidate — verify: …`, does not
 fail), summary `pwcheck: files: N; findings: M`. With `--base` — changed and new files (`tools/lint/greps.py`, `changed`);
-task scripts under `docs/tasks/` — never.
+task scripts in task folders (`workdir.task_prefixes`, new and old layout) — never.
 """
 from __future__ import annotations
 
@@ -11,7 +11,11 @@ import ast
 import io
 import tokenize
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "modules"))
+import workdir  # noqa: E402  — the task folder prefixes
 
 SKIP = {".venv", "venv", "node_modules", ".git", "site-packages", "__pycache__", ".jdi", ".pytest_cache", ".nuxt", ".output",
         "dist", "test-results", "playwright-report"}
@@ -47,8 +51,8 @@ CANDIDATES = {"force-action", "ts-serial"}  # «candidate — verify»: the revi
 
 
 def _task_script(rel: str) -> bool:
-    """A task script (`docs/tasks/<KEY>/…`): not a UI test."""
-    return rel.startswith("docs/tasks/")
+    """A task script (a task folder, new or old layout): not a UI test."""
+    return rel.startswith(workdir.task_prefixes())
 
 
 def _files(project: Path, base) -> list[str]:

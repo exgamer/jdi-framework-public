@@ -9,12 +9,13 @@ catalog remains available for reference checks. Omit it to check templates, shar
 `--module` — also an own module outside `modules/` (`tools/modules/new.py --path`), `--project` — also the own modules of
 the project list (`.jdi/modules.json`, `source` not `{DF}/…`); a name taken by a framework module — a finding.
 
-Checks: manifest fields, contract version, module kind, README.md; slot names — from the contract table, value form —
+Checks: manifest fields, contract version, module kind, README.md; `signs` (direction or stack: form, `with` — a plain
+root file name, `sign_problem`); slot names — from the contract table, value form —
 by slot kind; files and anchors (`<a id="…">`) exist; dependencies exist, no cycle; mandatory slots (stack — checklist
 and structure in the module chain, runtime — runtime.ops); overrides: the core anchor exists, is marked «overridable by
 a module», has no [SECURITY], own anchor exists; a «replace» slot in two default modules; `ab` paths hit something;
 path references to modules outside the own chain (`modules/<name>/`, `../<name>/`) in any text file of a module —
-a finding; a task artifact `docs/tasks/<key>/report*|summary*|findings*.md` or a module file `results/` so named — a finding
+a finding; a task artifact `{TASKS}/<key>/report*|summary*|findings*.md` or a module file `results/` so named — a finding
 (a runtime may refuse a subagent writing such files: `runtime.ops`, «role writes its artifact»). Direction module (kind=direction, «Direction module»): no `detect` and `default`; own slots in `declares`
 (kind, assembly, missing; name — not a core slot and not another direction's slot); filled by modules with the
 direction in their chain and by the organization module. Override `<module>:<file>#<anchor>` — rules of a module of
@@ -40,6 +41,8 @@ carry a fixed folder up to two levels (`.github/workflows/*.yml`).
 Prints the level of each stack module by its chain (incomplete / basic / full; full of a chain with layer rules —
 `structure.layers` or `structure.layer-contents` — also needs `layers.check`); an organization has no level.
 """
+from __future__ import annotations
+
 import argparse
 import ast
 import json
@@ -49,13 +52,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from manifest import (ROOT, MODULES, LAYERS, REPLACE, DECLARING, EXTRA_KINDS, assembly, chain, chain_spec, compatible, contract, declared, load,  # noqa: E402
+from manifest import (ROOT, MODULES, LAYERS, REPLACE, DECLARING, EXTRA_KINDS, assembly, chain, chain_spec, command_program, compatible, contract, declared, load,  # noqa: E402
                       manifests, missing, module_root, owners, project_modules, role_names, split_ref)
 from terms import en, find  # noqa: E402
+from workdir import LEGACY_PARALLEL, LEGACY_TASKS, PARALLEL_REL, TASK_REF, TASKS, TASKS_REL  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "models"))
 from models import DEFAULT_SLOT as MODEL_DEFAULT, SLOT as MODEL_CARDS, card_problems, default_problems  # noqa: E402
 
-BLOCKED_NAME = re.compile(r"docs/tasks/[^/\s`]+/(?:[\w.-]+/)*((?:report|summary|findings)[\w.-]*\.md)\b", re.I)
+TASKS_TOKEN = "{" + TASKS.upper() + "}"  # the rule-text form of the task folders (core/contract.md#task-folder)
+BLOCKED_NAME = re.compile(TASK_REF.replace("(?:", "(?:" + re.escape(TASKS_TOKEN) + "|", 1).replace("[A-Za-z0-9._-]+", r"[^/\s`]+")
+                          + r"/(?:[\w.-]+/)*((?:report|summary|findings)[\w.-]*\.md)\b", re.I)  # also `{TASKS}/…` and a placeholder key; group 1 — key, 2 — name
 BLOCKED_FILE = re.compile(r"(?:^|/)results/(?:report|summary|findings)[\w.-]*\.md$", re.I)
 
 KINDS = {"direction", "stack", "runtime", "nav", "test", "host", "tracker", "org", "design", "tool"}
@@ -145,6 +151,10 @@ def check_guard(path, module_dir=None):
             except re.error as e:
                 out.append(f"rule {r.get('id', i)}: shell — regular expression does not parse — {e}")
         out += check_condition(r, r.get("id", i), module_dir or path.parent)
+        if isinstance(r.get(field), str):
+            old = [p for p in (LEGACY_TASKS, LEGACY_PARALLEL) if p in r[field]]
+            if old:
+                out.append(f"rule {r.get('id', i)}: old path {', '.join(old)} in the stop — the folders moved to {TASKS_REL}, {PARALLEL_REL}")
         if r.get("decision") not in ("ask", "deny"):
             out.append(f"rule {r.get('id', i)}: decision — ask or deny")
         if not r.get("id") or not r.get("reason"):
@@ -315,6 +325,62 @@ def check_recommends(m, allm):
         return ["recommends: a list of module names"]
     return [f"recommends: {r} — not an extras module ({', '.join(EXTRA_KINDS)})" for r in rec
             if allm.get(r, {}).get("kind") not in EXTRA_KINDS]
+
+
+SIGN_FILES = ("package.json",)  # files a role sign reads: the root `dependencies` and `devDependencies` keys
+SIGN_KEYS = {"file", "dependency", "with"}
+
+
+def sign_problem(sign) -> str | None:
+    """One role sign of `signs` (core/modules.md, «Module»): None — valid. `with` — a plain file name in the clone root,
+    so a sign never probes a path outside the clone; a reader of signs skips a sign with a problem."""
+    if not isinstance(sign, dict):
+        return "not an object"
+    extra = sorted(set(sign) - SIGN_KEYS)
+    if extra:
+        return f"unknown field {', '.join(extra)}"
+    if sign.get("file") not in SIGN_FILES:
+        return f"file — one of {', '.join(SIGN_FILES)}"
+    if not (isinstance(sign.get("dependency"), str) and sign["dependency"].strip()):
+        return "dependency — a non-empty string"
+    w = sign.get("with")
+    if w is not None and not (isinstance(w, str) and w.strip() and w not in (".", "..")
+                              and not any(c in w for c in "/\\")):
+        return "with — a file name in the clone root (no / or \\, not . or ..)"
+    return None
+
+
+def check_signs(m) -> list[str]:
+    """`signs` — a direction or a stack: role signs a system audit reads from a clone's root files."""
+    signs = m.get("signs")
+    if signs is None:
+        return []
+    if m.get("kind") not in ("direction", "stack"):
+        return ["signs: direction or stack only"]
+    if not isinstance(signs, list):
+        return ['signs: a list of {"file": "package.json", "dependency": "<name>", "with": "<root file>"?}']
+    out = []
+    for i, s in enumerate(signs):
+        why = sign_problem(s)
+        if why:
+            out.append(f"signs[{i}]: {why}")
+    return out
+
+
+def check_programs(commands, mychain, allm) -> list[str]:
+    """Slot of kind `commands`: the program of each command (`command_program`) is in `tools` of a module of the chain
+    or in `core/tools.json` — else the machine check never asks for it."""
+    have = {t.get("name") for n in mychain if n in allm for t in allm[n].get("tools", []) if isinstance(t, dict)}
+    try:
+        have |= {t["name"] for t in json.loads((ROOT / "core" / "tools.json").read_text(encoding="utf-8"))["tools"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass  # core/tools.json is checked on its own
+    out = []
+    for c in commands:
+        prog = command_program(c)[0] if isinstance(c, str) else None
+        if prog and prog not in have:
+            out.append(f"program {prog} is not in tools of its chain")
+    return out
 
 
 def check_declares(name, m, core_slots, owned, problems, where):
@@ -503,6 +569,7 @@ def main(argv=None):
                          for f in ("detect", "default") if m.get(f)]
         problems += [f"{where}: {x}" for x in check_title(m)]
         problems += [f"{where}: {x}" for x in check_recommends(m, allm)]
+        problems += [f"{where}: {x}" for x in check_signs(m)]
         problems += [f"{where}: {x}" for x in check_tools(m.get("tools", []))]
         for slot, value in m.get("slots", {}).items():
             w = f"{where} {slot}"
@@ -547,6 +614,8 @@ def main(argv=None):
             values = slot_values(slot, value, kind, problems, w)
             if values is None:
                 continue
+            if kind == "commands":
+                problems += [f"{w}: {x}" for x in check_programs(value, mychain, allm)]
             for v in values:
                 if not isinstance(v, str):
                     problems.append(f"{w}: value is not a string")
@@ -613,7 +682,7 @@ def main(argv=None):
                 continue
             text = f.read_text(encoding="utf-8", errors="replace")
             rel = f.relative_to(mdir).as_posix()
-            bad = sorted(set(BLOCKED_NAME.findall(text)))
+            bad = sorted({m[1] for m in BLOCKED_NAME.findall(text)})
             if BLOCKED_FILE.search(rel):
                 bad.append(rel)
             if bad:

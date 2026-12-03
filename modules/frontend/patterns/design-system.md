@@ -18,7 +18,7 @@ An unknown utility class, a misspelled token, an icon name with no file render *
 
 ## <a id="mockup"></a>Building from a mockup
 
-A task's approved mockups — `docs/tasks/<key>/design/` (`ux.md`, `ui.md` beside them: states, content, tokens, components); the tokens there go into the project's token file first.
+A task's approved mockups — `{TASKS}/<key>/design/` (`ux.md`, `ui.md` beside them: states, content, tokens, components); the tokens there go into the project's token file first.
 
 1. **Find the target first.** The component almost always exists: search by visible text (i18n key), by name, by look. A new file — only when it is proven absent.
 2. **Questions before code:** is the mockup desktop-only (what happens on mobile)? Does it show data the API does not have (no invented field — a question)? Is the text new or does a key exist?

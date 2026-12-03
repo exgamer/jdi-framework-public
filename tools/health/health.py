@@ -75,7 +75,8 @@ from jdi_logs import task_feedback  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "metrics"))
 from roles import role_key  # noqa: E402
 from terms import en, forms  # noqa: E402 — tools/lang is on the path
-from workdir import journal_text  # noqa: E402 — tools/modules is on the path: the one way into a committed journal
+from workdir import check_key, journal_text, task_dir, tasks_root  # noqa: E402 — tools/modules is on the path: the task
+# folder, the one way into a committed journal
 sys.path.insert(0, str(DF / "tools" / "plan"))
 from plan import delta_open  # noqa: E402 — one reader of delta.md (tools/plan/plan.py)
 
@@ -129,7 +130,7 @@ def spend(project: Path, key: str, rows: list[dict]) -> list[tuple[str, str, str
         if me["tokens"] and orch / me["tokens"] > ORCH:
             out.append(("orchestrator", f"the orchestrator — {orch / me['tokens']:.0%} of the task's tokens", "metrics journal"))
     devs = [r for r in agents if role_key(r.get("role")) == "code"]
-    plan = project / "docs" / "tasks" / key / "plan.md"
+    plan = tasks_root(project) / key / "plan.md"
     if devs and plan.is_file():
         sys.path.insert(0, str(DF / "tools" / "plan"))
         import plan as planmd  # noqa: PLC0415
@@ -150,7 +151,7 @@ def spend(project: Path, key: str, rows: list[dict]) -> list[tuple[str, str, str
 def since_rules(project: Path, key: str, ts: float) -> bool:
     """Every file of the task folder is newer than `ts`: the task ran under the rule (an older file — an older task whose
     metrics row is measured late)."""
-    files = [f for f in (project / "docs" / "tasks" / key).glob("*") if f.is_file()]
+    files = [f for f in (tasks_root(project) / key).glob("*") if f.is_file()]
     return bool(files) and min(f.stat().st_mtime for f in files) >= ts
 
 
@@ -209,7 +210,7 @@ def model_not_picked(project: Path, key: str, agents: list[dict]) -> list[tuple[
         return [("model-not-picked", f"{len(over)} developer launch(es) above the model `models.py pick` gives: "
                  f"{'; '.join(over[:3])}", "metrics.jsonl rows, checks.jsonl decisions")]
     top = len(ladder) - 1
-    plan = (project / "docs" / "tasks" / key / "plan.md").is_file()  # no plan rows — pick gives the config's model
+    plan = (tasks_root(project) / key / "plan.md").is_file()  # no plan rows — pick gives the config's model
     if plan and len(bare) == len(devs) >= 2 and all(k == top for k in bare) and not any(d.get("decision") == "pick" for d in picked):
         return [("model-not-picked", f"all {len(bare)} developer launches on {ladder[top]}, the ladder's top "
                  f"({' → '.join(ladder)}), no `models.py pick` written — every row on the strongest model",
@@ -231,7 +232,7 @@ def delta_many(project: Path, key: str, agents: list[dict]) -> list[tuple[str, s
     """Architect delta runs over DELTA_PER_STAGE in a plan stage (planning.md#delta: `contract` at once, `sync` once a
     stage). A run belongs to the stage of the last developer launch before it (metrics rows — in launch order; its plan
     rows' stage); before any — the first stage; a plan without stages — one stage."""
-    stage_of = plan_stages(project / "docs" / "tasks" / key / "plan.md")
+    stage_of = plan_stages(tasks_root(project) / key / "plan.md")
     cur, count = None, {}
     for r in agents:
         role = role_key(r.get("role"))
@@ -256,8 +257,8 @@ def ab_skipped(project: Path, key: str, rows: list[dict], me: dict | None) -> li
     sys.path.insert(0, str(DF / "tools" / "metrics"))
     from stats import route_of  # noqa: PLC0415 — the task route from its artifacts
     out = []
-    d = project / "docs" / "tasks" / key
-    files = [f for f in d.glob("*") if f.is_file()]
+    d = tasks_root(project) / key
+    files =[f for f in d.glob("*") if f.is_file()]
     if not files or min(f.stat().st_mtime for f in files) < AB_SINCE_TS:  # a file untouched since before the rules — an
         return out                                                        # older task (its metrics row is measured late)
     plan, bug = (d / "plan.md").is_file(), (d / "bug.md").is_file()
@@ -304,8 +305,8 @@ def audit_workspace(project: Path) -> bool:
 
 def broken_task(project: Path, key: str, rows: list[dict], with_doc: bool = False) -> list[tuple[str, str, str]]:
     out = []
-    d = project / "docs" / "tasks" / key
-    sec = sum(p.get("sec") for r in journal.check_rows(d) for p in r.get("parts", []) if isinstance(p, dict) and num(p.get("sec")))
+    d = tasks_root(project) / key
+    sec =sum(p.get("sec") for r in journal.check_rows(d) for p in r.get("parts", []) if isinstance(p, dict) and num(p.get("sec")))
     me = next((r for r in reversed(rows) if r.get("kind") == "task" and r.get("key") == key), None)
     if me and sec > 60 and me.get("check_minutes") in (0, 0.0):
         out.append(("check-minutes", f"the task's check runs took {sec / 60:.0f} min, its metrics row says 0 (checks.jsonl, metrics.jsonl)"))
@@ -325,7 +326,7 @@ def broken_task(project: Path, key: str, rows: list[dict], with_doc: bool = Fals
 
 def broken_project(project: Path) -> list[tuple[str, str, str, str]]:
     out = []
-    tasks = sorted((d for d in (project / "docs" / "tasks").glob("*") if d.is_dir()), key=lambda d: d.stat().st_mtime)
+    tasks = sorted((d for d in tasks_root(project).glob("*") if d.is_dir()), key=lambda d: d.stat().st_mtime)
     recent = [d for d in tasks if journal.check_rows(d)][-NOT_RUN:]
     if len(recent) == NOT_RUN and all(
             all(any(p.get("missing") for p in r.get("parts", []) if isinstance(p, dict))
@@ -402,7 +403,7 @@ def _collect(project: Path, key: str | None = None) -> list[dict]:
     keys = [key] if key else list(dict.fromkeys(r["key"] for r in reversed(by_time)))[:LAST][::-1]  # the newest by time
     # (a recovered row is appended late but dated by its task)
     sig = []
-    done = [k for k in keys if (project / "docs" / "tasks" / k / "result.md").is_file()]
+    done = [k for k in keys if (tasks_root(project) / k / "result.md").is_file()]
     for k in keys:  # project-doc — once: the given task or the newest finished one
         sig += [signal(a, b, c, k, k) for a, b, c in spend(project, k, rows)
                 + broken_task(project, k, rows, with_doc=bool(done) and k == done[-1])]
@@ -427,7 +428,7 @@ def write(project: Path, key: str, sig: list[dict]) -> list[str]:
     signal of the task (except NO_ROW) — a `rules-log.md` row of type `framework` (`journal.append_log_row`), once per
     fingerprint. Returns the new row ids. Both files are committed: the signal lines — without machine paths
     (`workdir.journal_text`), the log cells — by `journal.append_log_row`."""
-    d = project / "docs" / "tasks" / key
+    d = task_dir(project, key)
     res = d / "result.md"
     if res.is_file():
         text = res.read_text(encoding="utf-8", errors="replace")
@@ -462,6 +463,12 @@ def main() -> int:
     if a.write and not a.task:
         ap.error("--write needs --task")
     project = Path(a.project).expanduser().resolve()
+    if a.task:
+        try:
+            check_key(a.task)
+        except ValueError as e:
+            print(f"health.py: --task: {e}")
+            return 2
     sig = collect(project, a.task)
     added = write(project, a.task, sig) if a.write else []
     if a.write:

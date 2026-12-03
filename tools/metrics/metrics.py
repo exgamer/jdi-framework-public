@@ -182,14 +182,20 @@ def backfill_checks(project: Path) -> list[str]:
     `journal.check_rows`) hold run seconds: the minutes recomputed, `check_minutes_backfilled` — the date (older
     rows counted only the project root). Other rows — untouched. Lines: what changed."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
     from journal import check_rows  # noqa: PLC0415
+    from workdir import task_dir  # noqa: PLC0415
     path = project_journal(project)
     out = []
 
     def change(r: dict):
         if r.get("kind") != "task" or not isinstance(r.get("key"), str) or r.get("check_minutes") not in (0, 0.0, None):
             return None
-        sec = check_seconds(check_rows(project / "docs" / "tasks" / r["key"]))
+        try:
+            folder = task_dir(project, r["key"])
+        except ValueError:  # a key no task folder can have — nothing to recount
+            return None
+        sec = check_seconds(check_rows(folder))
         if sec <= 0:
             return None
         out.append(f"{r['key']}: check_minutes 0 → {round(sec / 60, 1)}")

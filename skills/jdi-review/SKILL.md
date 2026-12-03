@@ -6,9 +6,11 @@ trigger: /jdi-review
 
 # /jdi-review
 
-`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ## Step 1 — Procedure and stack
+
+**Start check:** run directly (also `--mr`) — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 Read `{DF}/approaches/process/review.md` — review arguments and targets (incl. `--mr`), check order, levels, tags, report format, persistence, repeat round; follow it step by step. A codeless direction result (step files in the brief) — `review.md`, "Document review": of Step 2 only slots `checklist`, `review.tags` and `{DF}/approaches/process/review-tags.md`. `--security-audit [path]` — role `/jdi-security`, mode `audit`: follow `{DF}/skills/jdi-security/SKILL.md`.
 
@@ -18,14 +20,14 @@ The stack and its files — the slot table: from the `/jdi` brief, run directly 
 
 Rules load by touched layers, as for the developer — not all at once.
 
-**Always**: `{DF}/core/checklist.md` and slot `checklist` (first — the core and stack checklists, the main check follows them), `{DF}/approaches/process/security.md` ("Security tag catalog", "How to apply in review", "What stands in front of the service", "Measures by topic") and slot `security`, slot `review.checks`, `{DF}/core/principles.md`, `{DF}/core/style.md`, `{DF}/core/decisions.md` (open disputes and key decisions), slot `sdk.capabilities`; tag catalogs with levels — in full: the shared `{DF}/approaches/process/review-tags.md` and the stack one — slot `review.tags`; the project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»). `--mr` — also the file of slot `org.review` (thread prefixes, mapping to framework levels). Mode `fix` (brief from `/jdi-fix`, `docs/tasks/<key>/bug.md` exists) — also `{DF}/approaches/process/bugfix.md`, "Bug fix review", every item.
+**Always**: `{DF}/core/checklist.md` and slot `checklist` (first — the core and stack checklists, the main check follows them), `{DF}/approaches/process/security.md` ("Security tag catalog", "How to apply in review", "What stands in front of the service", "Measures by topic") and slot `security`, slot `review.checks`, `{DF}/core/principles.md`, `{DF}/core/style.md`, `{DF}/core/decisions.md` (open disputes and key decisions), slot `sdk.capabilities`; tag catalogs with levels — in full: the shared `{DF}/approaches/process/review-tags.md` and the stack one — slot `review.tags`; the project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»). `--mr` — also the file of slot `org.review` (thread prefixes, mapping to framework levels). Mode `fix` (brief from `/jdi-fix`, `{TASKS}/<key>/bug.md` exists) — also `{DF}/approaches/process/bugfix.md`, "Bug fix review", every item.
 
 **By what the diff touches** — the needed sections (by headings, not the whole file; several layers touched — for each):
 - placement/new files → slot `structure`, sections for touched layers;
 - a checklist item the code touches → section of slot `conventions` / `style` via the item's link;
 - an SDK or core layer/package → topic of slot `sdk.topics`; diff in the library package itself (the project matches the marker of slot `sdk.self` or the project is a shared library other projects include) → `{DF}/approaches/process/git.md`, "Task in a library package", and slot `sdk.self-rules`;
 - payment paths → slot `patterns` (`payments`), every item explicitly; known stack disputes — slot `review.checks`, "Known disputes" (if the section exists);
-- API/contract, migrations, git hygiene → slot `architecture` (`rest-api`, `entity`, `contracts`), `{DF}/approaches/process/git.md` and slots `org.api`, `org.git`; migrations — also slot `patterns` (`migrations`), "DB schema", and the "yes" to the schema in `docs/tasks/<key>/answers.md` (check `schema-not-approved`, `review.md`, "Beyond the diff", item 4a);
+- API/contract, migrations, git hygiene → slot `architecture` (`rest-api`, `entity`, `contracts`), `{DF}/approaches/process/git.md` and slots `org.api`, `org.git`; migrations — also slot `patterns` (`migrations`), "DB schema", and the "yes" to the schema in `{TASKS}/<key>/answers.md` (check `schema-not-approved`, `review.md`, "Beyond the diff", item 4a);
 - domain boundary, workflow, integration → slot `architecture`;
 - the brief has «System context» → `{DF}/approaches/process/systems.md#context`, «Who uses it»;
 - entry point, config, build, middleware, logging, metrics, healthcheck, Dockerfile, new service → slot `architecture` (`service`) and slot `org.service`: what is mandatory in a service exists and is not lost (`service-baseline-missing`);

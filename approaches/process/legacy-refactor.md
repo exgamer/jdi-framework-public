@@ -51,7 +51,7 @@ Only for refactor and migration tasks. Ask the policy once per task, together wi
 - **The question stays** only in two cases:
   - unclear: is it a defect, or do consumers rely on it (formats, codes, empty values)? Ask the user. Before Phase 2 — into the list. Along the way — by the new-questions policy (`role-chain.md`, "New questions along the way");
   - the fix changes the contract — the contract question (O-19; `impact-analysis.md`, "Backward compatibility").
-- **The register** `docs/tasks/<key>/legacy-diff.md` — one row per difference from legacy in data, responses or visible behaviour. A difference only in implementation — no row.
+- **The register** `{TASKS}/<key>/legacy-diff.md` — one row per difference from legacy in data, responses or visible behaviour. A difference only in implementation — no row.
   - The role that changes the behaviour writes the row: the developer; QA — when it replaces a characterization test. Edit the file only by `legacy_diff.py`.
   - The reviewer only reads it: `legacy_diff.py show <project> --task <key>`.
   - `design.md` "Contracts" links `legacy-diff.md`.

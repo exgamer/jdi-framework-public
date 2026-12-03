@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-File — `docs/tasks/<key>/copy.md`. Brief (section «## Brief»): lines «Key message:», «Benefit:», «Reason to believe:»,
+File — `{TASKS}/<key>/copy.md`. Brief (section «## Brief»): lines «Key message:», «Benefit:», «Reason to believe:»,
 «CTA:», «Ad marking:» filled; table «channel | limit, chars | CTA link»: link — `http(s)://…` with `utm_`, or
 `none: <reason>`; «Ad marking:» says paid — «Labels:» not «none». For each section «## Text — <channel>»: the channel
 is in the brief table, the length is within the limit (empty limit — the channel default: telegram 4096,
@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term, rx  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 NUM = re.compile(r"\d+(?:[  ]\d{3})*(?:[.,]\d+)?")
 DEFAULT_LIMITS = {"telegram": 4096, "telegram caption": 1024}
@@ -77,8 +79,13 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    rel = f"docs/tasks/{sys.argv[2]}/copy.md"
-    path = Path(sys.argv[1]) / rel
+    root = Path(sys.argv[1])
+    try:
+        path = workdir.task_dir(root, sys.argv[2]) / "copy.md"
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
+    rel = path.relative_to(root).as_posix()
     if not path.is_file():
         print(f"no {rel} — nothing to check")
         return 2

@@ -22,6 +22,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from manifest import pack_info  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "systems"))
+import repo_url  # noqa: E402
 
 URL = re.compile(r"^(?:https?|ssh|git|file)://|^[\w.-]+@[\w.-]+:")
 
@@ -47,7 +49,8 @@ def fetch_one(source: str, tmp: Path, n: int) -> tuple[str, dict]:
         folder = tmp / f"pack{n}"
         r = subprocess.run(["git", "clone", "-q", "--depth", "1", source, str(folder)], capture_output=True, text=True)
         if r.returncode:
-            raise ValueError(f"{source}: git clone failed — {r.stderr.strip().splitlines()[-1] if r.stderr.strip() else r.returncode}")
+            err = repo_url.scrub(r.stderr).strip()
+            raise ValueError(f"{repo_url.split(source)[0]}: git clone failed — {err.splitlines()[-1] if err else r.returncode}")
         keep = source
     else:
         folder = Path(source).expanduser().resolve()

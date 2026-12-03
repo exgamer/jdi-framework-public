@@ -10,7 +10,7 @@ A **program** — several tasks of one product run at the same time, each a full
 
 ## Program files
 
-In the main copy (the repository the user starts from): `docs/parallel/<name>/program.md` and `decisions.md` (`parallel.py new` writes both).
+In the main copy (the repository the user starts from): `.jdi/parallel/<name>/program.md` and `decisions.md` (`parallel.py new` writes both).
 
 `program.md` — header lines `Base: <branch or commit the worktrees start from>`, `At once: <n>`, optional `Branch prefix: <prefix>` (the organization's branch naming, slot `org.git`: `feature/`), and the stage table:
 
@@ -19,7 +19,7 @@ In the main copy (the repository the user starts from): `docs/parallel/<name>/pr
 | sso | SSO service: OIDC provider over AD | ../sso | repo | — | port 8081 | planned |
 | sso-login | tracker login through SSO | ../tracker-sso | worktree | sso:done | migrations 0014–0029; port 8082 | planned |
 
-- **Stage** — also the task key (`docs/tasks/<stage>/`) and the branch of a worktree (`<Branch prefix><stage>`): letters, digits, `.`, `_`, `-`.
+- **Stage** — also the task key (`{TASKS}/<stage>/`) and the branch of a worktree (`<Branch prefix><stage>`): letters, digits, `.`, `_`, `-`.
 - **Folder** — from the main copy root. **Kind**: `worktree` — `git worktree` of the main repository on branch `<stage>` from `Base`; `repo` — a new repository (a new service).
 - **Depends on** — stages, comma-separated: `x` — x is merged into the base (the code is needed); `x:done` — x finished its task (a contract or a document is enough). A worktree starts from the base: a dependency on code — always `x`.
 - **Ranges** — numbered resources shared by the copies: `migrations A–B` (number prefix of new migration files; dated names — a timestamp prefix — do not collide and need no range), `port N` or `ports A–B`; overlaps between stages — a `check` finding. Other shared names (DB name, Redis database number, env prefix) — in the same cell as text.

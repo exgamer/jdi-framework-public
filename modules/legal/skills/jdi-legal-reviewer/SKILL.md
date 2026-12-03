@@ -1,20 +1,22 @@
 ---
 name: jdi-legal-reviewer
-description: "JDI contract reviewer (legal module): requirements → docs/tasks/<key>/legal-review.md per the direction form"
+description: "JDI contract reviewer (legal module): requirements → {TASKS}/<key>/legal-review.md per the direction form"
 trigger: /jdi-legal-reviewer
 ---
 
 # /jdi-legal-reviewer
 
-`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ## Step 1 — Rules
+
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 Direction checklist (slot `checklist`), tags (slot `review.tags`), result form (slot `legal.result`), jurisdiction specifics (slot `legal.jurisdiction`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Source
 
-`docs/tasks/<key>/requirements.md` and `answers.md`; without them — the user's task text. What is missing — a question in the result, not an invention. The document under review — snapshot `docs/tasks/<key>/sources/S<n>.md` like any source (`{DF}/approaches/process/sources.md`, `#snapshots`), its quotes are marked `S<n>`.
+`{TASKS}/<key>/requirements.md` and `answers.md`; without them — the user's task text. What is missing — a question in the result, not an invention. The document under review — snapshot `{TASKS}/<key>/sources/S<n>.md` like any source (`{DF}/approaches/process/sources.md`, `#snapshots`), its quotes are marked `S<n>`.
 
 ## Step 3 — Result
 

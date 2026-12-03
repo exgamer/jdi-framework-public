@@ -1,6 +1,6 @@
 # Form: research
 
-File `docs/tasks/<key>/research.md`. `verify.py` parses the sections and labels below: do not rename.
+File `{TASKS}/<key>/research.md`. `verify.py` parses the sections and labels below: do not rename.
 
 ```markdown
 # Research: <topic>

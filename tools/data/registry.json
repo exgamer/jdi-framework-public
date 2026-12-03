@@ -4,7 +4,7 @@
     "tools/modules/workdir.py": "the .jdi/ path registry: the old paths (LEGACY) and the local files list for .gitignore (LOCAL)",
     "tools/lang/terms.py": "the glossary: where a term is used"
   },
-  "creators_about": "Creators of `tools/`: code that creates a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row: code (file), match (the place or name it makes), place (project-tmp|project-state|machine-home|machine-cache|system-tmp|docker-jdi), kind (one-off|state|cache|download|docker), cleanup (run-end|task-end|idle|size|command) and how (the function or command that cleans). Modules keep theirs in modules/<m>/creators.json, the workshop in maintain/workshop/creators.json. maintain/tools/check/creators.py checks it.",
+  "creators_about": "Creators of `tools/`: code that creates a file, folder, cache or Docker resource outliving a call (`core/principles.md#own-place`). Row: code (file), match (the place or name it makes), place (project-tmp|project-state|project-unmanaged|machine-home|machine-cache|system-tmp|docker-jdi), kind (one-off|state|cache|download|docker), cleanup (run-end|task-end|idle|size|command) and how (the function or command that cleans). Modules keep theirs in modules/<m>/creators.json, the workshop in maintain/workshop/creators.json. maintain/tools/check/creators.py checks it.",
   "creators": {
     "backlog-lock": {"code": "tools/backlog/backlog.py", "match": ".jdi/tmp/backlog.lock", "place": "project-tmp", "kind": "state", "cleanup": "idle", "how": "machine.py trims .jdi/tmp past tmp_days and tmp_gb"},
     "squeeze-logs": {"code": "tools/guard/squeeze.py", "match": ".jdi/tmp/logs/<n>.log, .jdi/tmp/tasks/<key>/logs/<n>.log", "place": "project-tmp", "kind": "one-off", "cleanup": "size", "how": "squeeze.write_log keeps the last KEEP_LOGS (20) <n>.log of its folder; the rest — machine.py tmp_trim of .jdi/tmp"},
@@ -17,13 +17,14 @@
     "sdk-cache": {"code": "tools/sdk/sdk.py", "match": "~/.cache/jdi/sdk", "place": "machine-cache", "kind": "cache", "cleanup": "command", "how": "rm -rf ~/.cache/jdi/sdk (rebuilt on use)"},
     "selfcheck-temp": {"code": "tools/selfcheck/selfcheck.py", "match": "mkdtemp(prefix=…)", "place": "project-tmp", "kind": "one-off", "cleanup": "run-end", "how": "the run removes its own folder at the end (selfcheck.py temp helper)"},
     "systems-fail-log": {"code": "tools/systems/context.py", "match": ".jdi/state/", "place": "project-state", "kind": "state", "cleanup": "command", "how": "rm the one-line failure note (a hook's message) after reading it"},
-    "systems-lock": {"code": "tools/systems/systems.py", "match": ".jdi/tmp/systems.lock", "place": "project-tmp", "kind": "state", "cleanup": "idle", "how": "machine.py trims .jdi/tmp past tmp_days and tmp_gb"}
+    "systems-lock": {"code": "tools/systems/systems.py", "match": ".jdi/tmp/systems.lock", "place": "project-tmp", "kind": "state", "cleanup": "idle", "how": "machine.py trims .jdi/tmp past tmp_days and tmp_gb"},
+    "unmanaged-jdi": {"code": "tools/modules/workdir.py", "match": "own_dir in a project without the framework: the first folder it made under <project>/.jdi (.jdi itself or one below), with .gitignore = UNMANAGED_MARK and *", "place": "project-unmanaged", "kind": "cache", "cleanup": "command", "how": "only a folder under <project>/.jdi (or .jdi itself) whose .gitignore has UNMANAGED_MARK as its whole first line (not a prefix) and is untracked, with nothing under .jdi tracked (git ls-files -- .jdi empty): list it first (ls -la <folder>), then rm -rf <folder>; no pattern search outside that path; the tools are reinstalled on the next run"}
   },
   "files": {
     "machine.json": {
       "where": "JDI_HOME (JDI local state directory)",
       "owner": ["tools/data/jdi_machine.py"],
-      "fields": "version, docker_dir, infra (source path), services {kind, version, owner, source, container, connect, project, consent, checked, last_used}, tools {ok, version, path, checked}, created [{id, kind, what, service, owner, cleanup, drop, created, size}]"
+      "fields": "version, docker_dir, infra (source path), services {kind, version, owner, source, container, connect, project, consent, checked, last_used}, tools {ok, version, path, checked}, created [{id, kind, what, service, owner, cleanup, drop, created, size}], runs [{id, state (hold|wait), pid, start, resource, slots, lock_dir, tag, task, project, copy, limit, since, waits {pid, pids, starts, lock}}]"
     },
     "infra.md": {
       "where": "JDI_HOME (JDI local state directory)",
@@ -56,7 +57,7 @@
       "fields": "time, project, version, kind, task, artifact, row, id; installation failures also include before, action, stage, exit"
     },
     "checks.jsonl": {
-      "where": "docs/tasks/<key>/ (and a nested repository's)",
+      "where": "{TASKS}/<key>/ (and a nested repository's)",
       "owner": [
         "tools/journal/journal.py"
       ],
@@ -86,14 +87,14 @@
       "fields": "text lines: time, «JDI guard: …»"
     },
     "events.jsonl": {
-      "where": "docs/parallel/<name>/",
+      "where": ".jdi/parallel/<name>/",
       "owner": [
         "tools/parallel/parallel.py"
       ],
       "fields": "time, stage, event"
     },
     "merges.jsonl": {
-      "where": "docs/parallel/<name>/",
+      "where": ".jdi/parallel/<name>/",
       "owner": [
         "tools/parallel/parallel.py"
       ],
@@ -149,7 +150,7 @@
       ]
     },
     "ab.json": {
-      "where": "docs/tasks/<key>/",
+      "where": "{TASKS}/<key>/",
       "owner": [
         "tools/context/ab.py"
       ],
@@ -184,7 +185,7 @@
       "fields": "table: ID, System, Direction (out | in | publish | consume | data), Contract, Purpose, Source, Date"
     },
     "legacy-diff.md": {
-      "where": "docs/tasks/<key>/ (refactor and migrate tasks)",
+      "where": "{TASKS}/<key>/ (refactor and migrate tasks)",
       "owner": [
         "tools/legacy/legacy_diff.py"
       ],

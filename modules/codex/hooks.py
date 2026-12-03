@@ -256,7 +256,10 @@ def hook_event(data):
         from overview import startup_overview
 
         entries = load(project)
-        parts = [startup_overview(project)]
+        sys.path.append(str(DF / "tools" / "git"))
+        from sync import start_context
+
+        parts = [startup_overview(project), start_context(project)]
         if entries:
             go, running = split_running(project, entries, data.get("session_id"))
             parts.append(resume_context(go, running))

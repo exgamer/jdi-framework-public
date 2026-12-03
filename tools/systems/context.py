@@ -39,8 +39,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import settings  # noqa: E402
 import workdir  # noqa: E402
+from repo_url import norm, split  # noqa: E402
 
 VERSION = 1
 CONTEXT, FINDINGS = "system/context.json", "system/findings.json"  # in the workspace
@@ -53,7 +55,6 @@ KEY = "system"          # the key of `.jdi/settings.local.json`
 LIMIT = 30              # lines `select` prints
 MAX_LOG = 500           # commits of HEAD a rebased or squashed branch is looked for in
 BUCKETS = ("urgent", "backlog", "optional", "outside")
-USERINFO = re.compile(r"(?<=://)[^/@\s]+@")
 _last_seq = 0  # the last `seq` this process gave: two events in one nanosecond still differ
 
 
@@ -95,7 +96,7 @@ def _write(p: Path, data) -> None:
 
 def clean_repo(repo: str) -> str:
     """A repository address without a user or a password (`https://user:token@host/x` → `https://host/x`)."""
-    return USERINFO.sub("", str(repo or ""))
+    return split(repo)[0]
 
 
 def write(ws, context: dict, findings: list[dict] | None, clones: dict | None = None) -> Path:
@@ -148,23 +149,20 @@ def _git(project: Path, *args: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def _norm(repo: str) -> str:
-    """`git@host:a/b.git`, `https://host/a/b` → `host/a/b` — one form to compare addresses."""
-    s = clean_repo(repo).strip().lower()
-    s = re.sub(r"^[a-z+]+://", "", s)
-    s = re.sub(r"^[^@/]+@([^:/]+):", r"\1/", s)
-    return re.sub(r"\.git$", "", s).rstrip("/")
+def origin_of(project: Path) -> tuple[str, str | None]:
+    """The project's `origin` address without credentials and the mask of what it carried (`repo_url.split`)."""
+    return split(_git(project, "remote", "get-url", "origin"))
 
 
 def component_of(project: Path, ctx: dict, ws: Path) -> list[str]:
     """Components of the context this project is: by its `origin` address, else by its path (relative — to `ws`)."""
     comps = ctx.get("components") or {}
-    origin = _norm(_git(project, "remote", "get-url", "origin"))
-    hits = [cid for cid, c in comps.items() if origin and _norm(c.get("repo", "")) == origin]
+    origin = norm(origin_of(project)[0])
+    hits = [cid for cid, c in comps.items() if origin and norm(c.get("repo", "")) == origin]
     if not hits:
         here = str(project.resolve())
         hits = [cid for cid, c in comps.items()
-                if c.get("repo") and not re.match(r"^[a-z+]+://|^[^/@\s]+@", c["repo"])
+                if c.get("repo") and "://" not in c["repo"] and not re.match(r"^[^/\s:]+:", c["repo"])
                 and str((ws / Path(c["repo"]).expanduser()).resolve()) == here]
     return hits
 

@@ -36,6 +36,7 @@ sys.path.insert(0, str(DF / "tools" / "modules"))
 sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import forms  # noqa: E402
 import settings  # noqa: E402 — the owner of .jdi/settings.local.json (tools/data/registry.json)
+import workdir  # noqa: E402 — the task folder
 
 SETTINGS = settings.LOCAL_FILE
 FIELD = "stats_dir"
@@ -277,7 +278,7 @@ def record(project: Path, key: str, route: str | None = None, outcome: str | Non
     task = next((r for r in reversed(journal) if r.get("kind") == "task" and r.get("key") == key), None) or {}
     models = sorted({m.strip() for r in journal if r.get("kind") == "agent" and r.get("key") == key
                      for m in str(r.get("model") or "").split(",") if m.strip() and m.strip() not in forms("metrics.none")})
-    tdir = project / "docs" / "tasks" / key
+    tdir = workdir.task_dir(project, key)
     route = route or route_of(project, tdir)
     models = models or attempt_models(project, tdir)
     tok = num(task.get("tokens"))

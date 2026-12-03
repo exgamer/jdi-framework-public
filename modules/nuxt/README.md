@@ -13,4 +13,4 @@ Nuxt 4 rules for any Nuxt app: layout (thin `app/pages`, FSD layers in `src/`, f
 | `examples/tariff/` | reference example: a small back office on FSD layers (map «file → rule» — its `README.md`) |
 | `node-check/` | the example's Docker stand: install, eslint, typecheck, tests, build ([README](node-check/README.md)) |
 
-The app for the screenshot check starts by the frontend slot `ui.app` (`dev` script, port 3000). Screens are built from the task's approved mockups (`docs/tasks/<key>/design/`); with `design-web` and `ui-look` in the project list the design step and the screenshot check run by themselves.
+The app for the screenshot check starts by the frontend slot `ui.app` (`dev` script, port 3000). Screens are built from the task's approved mockups (`{TASKS}/<key>/design/`); with `design-web` and `ui-look` in the project list the design step and the screenshot check run by themselves.

@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-Task folder `docs/tasks/<key>/`: report `data-analysis.md`, scripts `analysis/**/*.py`, snapshot
+Task folder `{TASKS}/<key>/`: report `data-analysis.md`, scripts `analysis/**/*.py`, snapshot
 `analysis/data/jira-snapshot.json`. Findings, each with its checklist anchor:
 - #snapshot — the snapshot exists; the «Reproduce:» line names its `meta.fetched_at`, the board (`meta.board` name or
   id), `meta.jql` and the sha256 of the snapshot file; a script reads Jira itself (`/rest/`, `urllib`, `requests`,
@@ -24,7 +24,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 LIVE = re.compile(r"/rest/|\burllib\b|\brequests\b|\bhttp\.client\b|\bJIRA_[A-Z_]+")
 TOKEN = re.compile(r"\bJIRA_TOKEN\s*[=:]\s*['\"]?(?![$<{'\"\s])\S+|Authorization['\"]?\s*[:=]\s*['\"]?(?:Basic|Bearer)\s+[\w+/=.-]{8,}", re.I)
@@ -37,7 +39,11 @@ def main():
         print(__doc__)
         return 2
     root = Path(sys.argv[1]).resolve()
-    task = root / "docs" / "tasks" / sys.argv[2]
+    try:
+        task = workdir.task_dir(root, sys.argv[2])
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
     report = task / "data-analysis.md"
     if not report.is_file():
         print(f"no {report.relative_to(root)} — nothing to check")

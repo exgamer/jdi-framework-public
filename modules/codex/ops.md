@@ -23,7 +23,7 @@ A command name such as `/jdi-fix` in the workflow refers to its skill.
 | model speed (slot `runtime.metrics`) | None — no model timing is reported by this module. | Mark unavailable. |
 | context size and spend | Slot `runtime.context` reads the current thread's last request usage, window and compaction status from its local transcript. Slot `runtime.usage` records measured local Codex threads and completed JDI roles in the task report and metrics journal. | Use the shared restart counter when the transcript is unavailable. |
 | MCP tools | Use the connected MCP tools granted by the client to the session. | Use the project's normal tools. |
-| hook | The Codex runtime installs project hooks in `.codex/hooks.json`. Codex loads them after project trust and hook approval. | The coordinator applies the workflow checks. |
+| hook | The Codex runtime installs project hooks in `.codex/hooks.json`. Codex loads them after project trust and hook approval. SessionStart also carries the start check after the startup overview (`approaches/process/git.md#start-check`: `sync.py` `start_context`, 3 s; lines only when behind or not checked). | The coordinator applies the workflow checks; the route's first step runs the start check. |
 | gates when a role finishes | The SubagentStop hook asks a named JDI role to fix an empty or incomplete summary once. | Run `result.py` and `selfcheck.py gate` in the coordinator before accepting the result. |
 | repeated read | None — repeated reads are not blocked by a hook. | Follow the shared context rules. |
 | chat warning | SessionStart carries the shared project warning and unfinished task notice. | The coordinator reports the applicable warning in the conversation. |

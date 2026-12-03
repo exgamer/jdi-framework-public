@@ -1,6 +1,6 @@
 # Form: documentation
 
-Documents go into the project's documentation files. The list of what was written — `docs/tasks/<key>/docs.md`; `verify.py` checks what it lists.
+Documents go into the project's documentation files. The list of what was written — `{TASKS}/<key>/docs.md`; `verify.py` checks what it lists.
 
 ```markdown
 # Documentation: <topic>

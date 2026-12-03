@@ -8,4 +8,6 @@ Direction module "server" (`kind: "direction"`, `core/modules.md`, «Direction m
 - `review-tags.md` — direction tags with levels (slot `review.tags`, layer after `software`); shared tags and level rules — `approaches/process/review-tags.md`.
 - `security.md` — server measures by topic and their tags (slot `security`, first layer); security process, threat model, level rules, secrets and logs — `approaches/process/security.md`.
 
+Role signs (`signs`, `core/modules.md`, «Module»): server dependencies of a root `package.json` — `express`, `fastify`, `koa`, `@nestjs/core`, `hapi`; a system audit gives a Node clone without a stack module the role `backend` by them (only server signs — `backend`, client signs too — `frontend` with «confirm»). A Node stack module adds its own signs to its manifest.
+
 Own slots (`declares`): stack layer layout — `structure.layers`, `structure.layer-contents`, `structure.registration`, `structure.migration-map` (filled by stack modules); service agreements — `org.service`, `org.api` (filled by the organization module).

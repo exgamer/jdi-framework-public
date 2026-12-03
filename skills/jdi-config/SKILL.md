@@ -14,7 +14,7 @@ trigger: /jdi-config
 /jdi-config override <file#anchor | module:file#anchor>               # only a rule marked overridable
 ```
 
-`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. Talk in the language of `.jdi/settings.json`. Every file write — after the user's "yes" to the shown text; commit — only on their "yes". The framework copy `{DF}` is not edited: own modules live outside it.
+`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`). Talk in the language of `.jdi/settings.json`. Every file write — after the user's "yes" to the shown text; commit — only on their "yes". The framework copy `{DF}` is not edited: own modules live outside it.
 
 ## Step 1 — show
 

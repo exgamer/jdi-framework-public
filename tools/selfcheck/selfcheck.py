@@ -4,7 +4,7 @@
 
   selfcheck.py <project> --task KEY --base REV [--files F ...] [--format] [--full] [--integration] [--sub DIR] [--container NAME] [--no-install] [--force]
       run: stack commands and framework analyzers (slots `verify.commands`, `verify.affected`, `lint` of the project's
-      stack module; no stack — of the direction (two — the first, with a warning), and the result in docs/tasks/<KEY>/ is
+      stack module; no stack — of the direction (two — the first, with a warning), and the result in {TASKS}/<KEY>/ is
       the input; `verify.commands` of the project list without a stack module replace the direction's commands; a stack
       module plus a direction off its chain (a web client next to a Go service) — «side» checks: that direction's `lint`
       and `verify.commands` of the project list, for files under the folders holding the direction's `suggest` file
@@ -12,7 +12,7 @@
       a direction without a `suggest` file or outside a git work tree — on every change); a test
       module named in the project list — its analyzer (`lint.py <engine> <folder>`) on each folder holding its `suggest`
       file; each side check only for changes under its folders; failure paths from the side folder — to the project's); a row —
-      in docs/tasks/<KEY>/checks.jsonl, full output — in .jdi/tmp/tasks/<KEY>/checks-<mode>-<hash>.log (`workdir.task_tmp`,
+      in {TASKS}/<KEY>/checks.jsonl, full output — in .jdi/tmp/tasks/<KEY>/checks-<mode>-<hash>.log (`workdir.task_tmp`,
       never committed; the newest KEEP_LOGS of a mode kept, older ones removed by the run); a `--files` row records the
       affected picking (`affected`: narrow | full, `affected_why`, `commands`) and after it — a line when over SELECT_FULL
       of the last SELECT_WINDOW narrow runs of the project went full (`select_signal`); after a full run —
@@ -26,7 +26,7 @@
       debugging, a wide run the guard stopped: `go test ./...`, `vitest run`, `playwright test` without files): the
       project's run lock and a machine slot, `nice`, the runner capped to `DF_CPUS`; its output and exit code, no journal row
       --files — only own files (a developer in a shared working tree; a directory — its tracked and new files): a failure in a foreign file (changed since --base,
-      not in --files) does not hold — line «foreign»; in an untouched file — own, except a planned break: a docs/tasks/<KEY>/
+      not in --files) does not hold — line «foreign»; in an untouched file — own, except a planned break: a {TASKS}/<KEY>/
       plan.md row marks `builds after: T…` and one of those tasks (not the run's own) is not done — a failure in a file of
       that task (its «files») is «expected», does not hold; a failure in a generated file (swagger.json, `DO NOT EDIT`) in the
       «files» of a not-done plan.md row not covering the run — «expected» too; a build error naming a package of a break's
@@ -45,7 +45,7 @@
       taken from their current content (exit 0), otherwise exit 1 and the reason (for the runtime hook: `runtime.ops`,
       role-finish gate); files of slot `verify.integration-files` (built only by the integration run) — also the last
       `--integration` run covering them, on their current content. Gated agents: the developer and the performer of each
-      `program` chain step (a direction: its result in docs/tasks/KEY/ is the input); the developer's files — within its
+      `program` chain step (a direction: its result in {TASKS}/KEY/ is the input); the developer's files — within its
       plan.md row «files» (a test next to a covered file allowed; short path — the state.md `Files:` line, over 3 code files
       — «short path is 1–3 files — full path», unless answers.md has the user's choice over files; `--fix-review` — a review fix round: the brief's files, no
       row binding, attempt id `review-fix`); another --agent — exit 0. A developer's `--accept` on a green run where no file
@@ -99,8 +99,9 @@ Heavy work one at a time: runs of one project wait for each other (lock — a qu
 test DB; over `DF_LOCK_TIMEOUT` seconds (default 2 × the part limit — the larger of its own and the one the holder
 wrote into the lock file, `limit=N`; at least 1800) — exit 2), and heavy runs of all projects and copies of one machine —
 at most `DF_MACHINE_SLOTS` at once (default — half the cores, at most 4; `/jdi-parallel` stages wait for each other;
-a busy machine — a `busy: <tag> pid N, copy …, task …, since …` line at once and every 5 min, over the limit — «not run»,
-exit 2). Before the slot — `machine.before_heavy`: `.jdi/tmp` trim, free disk below `machine.disk_stop_gb` — «not run»
+a busy machine — a `waiting for a slot: <holders>; waited m:ss, limit S s (<source>)` line at once and every 5 min, over the
+limit — «not run», exit 2; a holder that is this process's ancestor — «self-lock» refusal at once). Before the project
+lock and the slot — `machine.before_heavy`: `.jdi/tmp` trim, free disk below `machine.disk_stop_gb` — «not run»
 with the path and the clean commands (exit 2), load or memory pressure — waiting with the reason, then the run goes;
 commands under `nice`, parallelism — `DF_CPUS`, passed to the runners that ignore it (Go — `GOFLAGS=-p`, vitest/jest
 `--maxWorkers`, playwright `--workers`: in the command, or after the package script running one — the project is not
@@ -148,7 +149,7 @@ sys.path.insert(0, str(DF / "tools" / "guard"))
 import leaks  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "journal"))
 import journal as checks  # noqa: E402 — the check journal's owner (`selfcheck.py` has its own `journal()`)
-from workdir import task_tmp, work_path  # noqa: E402
+from workdir import TASKS_REL, task_dir, task_prefixes, task_tmp, tasks_root, work_path  # noqa: E402
 
 sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import en, forms, rx, starts  # noqa: E402
@@ -162,7 +163,7 @@ import machine  # noqa: E402 — disk, load and memory room before a heavy run (
 sys.path.insert(0, str(DF / "tools" / "progress"))
 import progress  # noqa: E402 — a line per part of a full run, the estimate of what is left (tools/progress/progress.py)
 
-SKIP = ("docs/tasks/", ".jdi/", ".claude/", "AGENTS.md", "CLAUDE.md")  # task artifacts, work dir and JDI copy, roles, the
+SKIP = (*task_prefixes(), ".jdi/", ".claude/", "AGENTS.md", "CLAUDE.md")  # task artifacts (both layouts), work dir and JDI copy, roles, the
 # project doc and its bridge (`approaches/process/project-doc.md`: any performer may update them) — not check input
 INTERPRETERS = ("python3", "python", "sh", "bash", "php", "node")  # part name — by the script, not the interpreter
 # interpreter flags taking the next word (`php -d memory_limit=2G`) and with inline code (`python3 -c '…'`)
@@ -229,12 +230,12 @@ def fork(project: Path, base: str) -> str:
 
 def changed(project: Path, base: str, task: str | None = None) -> list[str]:
     """Files changed since the base and new ones (paths from the project root), no task artifacts; task — a direction
-    without a stack: the task result lives in docs/tasks/<task>/ and is the check input (except the run journal)."""
+    without a stack: the task result lives in {TASKS}/<task>/ and is the check input (except the run journal)."""
     prefix = git(project, "rev-parse", "--show-prefix").strip()
     diff = {f.removeprefix(prefix) for f in git(project, "diff", "--name-only", fork(project, base), "--", ".").split("\n") if f}
     new = set(git(project, "ls-files", "--others", "--exclude-standard").split("\n")) - {""}
-    own = f"docs/tasks/{task}/" if task else None
-    if own and (project / own).is_dir():  # docs/tasks/ may be in .gitignore — walk the dir for result files
+    own = f"{TASKS_REL}/{task}/" if task else None
+    if own and (project / own).is_dir():  # the tasks folder may be in .gitignore — walk the dir for result files
         new |= {p.relative_to(project).as_posix() for p in (project / own).rglob("*") if p.is_file()}
     return sorted(f for f in diff | new if not f.startswith(SKIP)
                   or own and f.startswith(own) and not Path(f).name.startswith("checks"))
@@ -296,7 +297,7 @@ def integration_env_missing(project: Path, slots: dict, files=None) -> list[str]
     their folders count: the variable in the folder or a folder naming (importing) a folder that reads it; none — the
     whole project."""
     def grep(*spec):
-        spec = [*spec[:-1], "--", *spec[-1], ":!*.md", ":!.env*", ":!.jdi/", ":!docs/tasks/", ":!vendor/", ":!node_modules/"]
+        spec = [*spec[:-1], "--", *spec[-1], ":!*.md", ":!.env*", ":!.jdi/", *(f":!{p}" for p in task_prefixes()), ":!vendor/", ":!node_modules/"]
         r = subprocess.run(["git", "grep", "--untracked", *spec], cwd=project, capture_output=True, text=True)
         if r.returncode > 1:  # not a git repository
             r = subprocess.run(["git", "grep", "--no-index", *spec], cwd=project, capture_output=True, text=True)
@@ -386,7 +387,7 @@ def qa_fixes(project: Path, task: str) -> list[str]:
     """Items of plan.md «context» marks `fixed by QA: <tests>` — test folders or files (matched inside the failure line) and
     test names (`TestLogout*`, a glob) the task's change breaks by plan and QA rewrites in Phase 5."""
     try:
-        rows = planmd.parse((project / "docs" / "tasks" / task / "plan.md").read_text(encoding="utf-8"), full=True)
+        rows = planmd.parse((task_dir(project, task) / "plan.md").read_text(encoding="utf-8"), full=True)
     except (OSError, ValueError):
         return []
     items = [x for r in rows for m in FIXED_BY_QA.finditer(r[4]) for x in qa_items(m.group(1))]
@@ -442,7 +443,7 @@ def planned_breaks(project: Path, task: str, files: list[str]) -> tuple[list[str
     """Open planned breaks for a `--files` run: plan.md rows with `builds after: T…` where a listed task, not covering
     the run's files, is not done — («T1 → T3» lines, file patterns of those tasks: a failure in a file they cover is
     theirs; file patterns of the breaking rows); no plan or mark — empty."""
-    path = project / "docs" / "tasks" / task / "plan.md"
+    path = task_dir(project, task) / "plan.md"
     try:
         rows = planmd.parse(path.read_text(encoding="utf-8"), full=True)
     except (OSError, ValueError):
@@ -537,7 +538,7 @@ def generated(project: Path, path: str, sub) -> bool:
 def later_owners(project: Path, task: str, files: list[str]) -> dict[str, list[str]]:
     """Not-done plan.md rows not covering the run's files: task id → its «files» (a later task regenerating an artifact)."""
     try:
-        rows = planmd.parse((project / "docs" / "tasks" / task / "plan.md").read_text(encoding="utf-8"), full=True)
+        rows = planmd.parse((task_dir(project, task) / "plan.md").read_text(encoding="utf-8"), full=True)
     except (OSError, ValueError):
         return {}
     segs = [planmd.segments(f) for f in files]
@@ -854,7 +855,7 @@ def fallback(cmd: str) -> str | None:
 def fill(cmd: str, project: Path, base: str, sub: str | None, container: str | None, task: str | None = None) -> str:
     cmd = cmd.split("  #")[0].strip()  # a note in the slot — after «  #»
     q = shlex.quote  # a path with a space — one word of the command
-    cmd = cmd.replace("{DF}", q(str(DF)))
+    cmd = cmd.replace("{DF}", q(str(DF))).replace("{TASKS}", TASKS_REL)  # task folders: relative to the project root, like `{DF}` is absolute
     at = fork(project, base) if any(ph in cmd for ph in forms("placeholder.base")) else base  # analyzers diff from it too
     subst = {"placeholder.project": q(str(project)), "placeholder.base": q(at), "placeholder.sub": sub or "."}
     if any(ph in cmd for ph in forms("placeholder.integration_p")):
@@ -886,7 +887,7 @@ def prune_logs(log_path: Path, mode: str, keep: int = KEEP_LOGS) -> list[str]:
 
 def journal(project: Path, task: str) -> Path:
     """The task's own check journal — its owner `tools/journal/journal.py` (`check_path`)."""
-    return checks.check_path(project / "docs" / "tasks" / task)
+    return checks.check_path(task_dir(project, task))
 
 
 def root_mark(project: Path) -> str:
@@ -899,8 +900,7 @@ def write_row(project: Path, task: str, row: dict) -> None:
     """A row into the task's check journal through its owner; the task folder is made if missing. Machine paths and the
     cut of the reason fields — in the owner (`journal.append_check`), not here: a cut before the replacement could split
     a path and leave its head in the journal."""
-    d = project / "docs" / "tasks" / task
-    d.mkdir(parents=True, exist_ok=True)
+    d = task_dir(project, task, make=True)
     if not checks.append_check(d, {**row, "root": root_mark(project)}):
         print(f"check journal not written: {journal(project, task)}", file=sys.stderr)
 
@@ -1560,8 +1560,9 @@ def cmd_prefix(args) -> int:
     log_path = run_dir / f"checks-prefix-{hashlib.sha1(args.test.encode()).hexdigest()[:8]}.log"
     stamp = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: E731
 
-    def not_run(why: str, files=()) -> int:  # a «not run» row: did not run is not «the fix is not accepted»
-        print(f"{en('selfcheck.not-run')}: {why}")
+    def not_run(why: str, files=(), said: bool = False) -> int:  # a «not run» row: did not run is not «the fix is not accepted»
+        if not said:  # the lock already printed its refusal line
+            print(f"{en('selfcheck.not-run')}: {why}")
         write_row(project, args.task, {"time": stamp(), "mode": "prefix", "module": module, "base": args.base,
                                        "test": args.test, "code": 2, "status": "not-run", "reason": why,
                                        "files": list(files)})
@@ -1594,7 +1595,7 @@ def cmd_prefix(args) -> int:
     tmp = base_temp(project, "jdi-prefix-", args.container)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with lock(project, task=args.task, refused=lambda why: not_run(why, [test_file])), \
+        with lock(project, task=args.task, refused=lambda why: not_run(why, [test_file], said=True)), \
                 contextlib.ExitStack() as opened:
             log_path.parent.mkdir(parents=True, exist_ok=True)  # the room check may have trimmed the empty folder
             log = opened.enter_context(log_path.open("w", encoding="utf-8"))
@@ -1668,26 +1669,25 @@ def lock(project: Path, mode: str = "", task: str | None = None, refused=None):
     machine wait for each other instead of loading it all at once. The holder lines carry the mode, task and copy.
     A refusal calls `refused(reason)` (the run's `not-run` row) before exit 2."""
     tag = mode or "check"
-    own = machlock.wait_lock([machlock.project_lock(project)],
-                             "waiting: another check run of this project is in progress",
-                             "another check run of this project holds the lock",
-                             machlock.owner_line(tag, PART_TIMEOUT, task, project))
     code, lines = machine.before_heavy(project, "run")
     for line in lines:
         print(line, flush=True)
     if code:
-        own.close()
         print(f"{en('selfcheck.not-run')}: {lines[-1]}", flush=True)
         if refused:
             refused(lines[-1])
         sys.exit(2)
+    own = machlock.wait_lock([machlock.project_lock(project)],
+                             "waiting: another check run of this project is in progress",
+                             "another check run of this project holds the lock",
+                             machlock.owner_line(tag, PART_TIMEOUT, task, project))
     try:
         slot = machlock.heavy(tag, task=task, copy=project, limit=PART_TIMEOUT)
     except machlock.MachineBusy as busy:
         own.close()
-        print(f"{en('selfcheck.not-run')}: {busy.line}", flush=True)
-        if refused:
-            refused(busy.line)
+        print(busy.line, flush=True)
+        if refused:  # the row's reason — without the «not run: » the line already starts with
+            refused(busy.line.removeprefix(f"{en('selfcheck.not-run')}: "))
         sys.exit(2)
     return _Held(own, slot)
 
@@ -1722,7 +1722,7 @@ def select_signal(project: Path) -> str | None:
     task's checks.jsonl had `affected: full` — a line with the three most frequent reasons (paths cut out, so one cause
     counts once) and what to do; fewer runs with the field (rows before it) — no signal. Reads the journals only."""
     runs = []
-    for j in checks.project_check_journals(project / "docs" / "tasks"):
+    for j in checks.project_check_journals(tasks_root(project)):
         for line in j.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 r = json.loads(line)
@@ -1773,7 +1773,7 @@ def slow_lines(project: Path) -> list[str]:
     budget = settings_selfcheck(project).get("budget") or {}
     runs: dict[tuple, list] = {}
     base = ""
-    for j in checks.project_check_journals(project / "docs" / "tasks"):
+    for j in checks.project_check_journals(tasks_root(project)):
         for line in j.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 r = json.loads(line)
@@ -1924,7 +1924,7 @@ GO_TIMEOUT = 600  # the test binary limit of `go test` without -timeout (10m): t
 def integration_history(project: Path, full: bool | None = None) -> list[dict]:
     """Green integration rows of every task's checks.jsonl, oldest first; `full` — only full (True) or point (False) runs."""
     out = []
-    for j in checks.project_check_journals(project / "docs" / "tasks"):
+    for j in checks.project_check_journals(tasks_root(project)):
         for line in j.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 r = json.loads(line)
@@ -2017,7 +2017,7 @@ def cmd_run(args):
     except ValueError as error:
         print(error)
         return 2
-    own = args.task if slots.get("_result_scope") else None  # the result — in docs/tasks
+    own = args.task if slots.get("_result_scope") else None  # the result — in the task folder
     if args.baseline:
         if changed(project, args.base):
             print("the red base is taken on a tree without changes since the base — the tree is already changed; "
@@ -2381,11 +2381,11 @@ def gated_roles(project: Path) -> set[str]:
 
 
 def short_files(project: Path, task: str) -> list[tuple[str, list[str]]]:
-    """No plan.md rows: the `Files: a, b` line of `docs/tasks/<task>/state.md` (short path, `role-chain.md`, «Short path»),
+    """No plan.md rows: the `Files: a, b` line of `{TASKS}/<task>/state.md` (short path, `role-chain.md`, «Short path»),
     else of `bug.md` (`/jdi-fix`: the developer names its files in «Fix» — `bugfix.md`, «`bug.md`»)."""
     for name in ("state.md", "bug.md"):
         try:
-            lines = (project / "docs" / "tasks" / task / name).read_text(encoding="utf-8").splitlines()
+            lines = (task_dir(project, task) / name).read_text(encoding="utf-8").splitlines()
         except OSError:
             continue
         for ln in lines:
@@ -2405,7 +2405,7 @@ def short_size(project: Path, task: str) -> str | None:
     """Short path (no plan.md, the boundary — the state.md `Files:` line) over SHORT_MAX code files (tests, texts and the
     project doc, dependency manifests do not count — `route.py` `code_files`): the class only goes up — a fourth file is the full path (`role-chain.md`, «Short path»);
     the user's `--short` over the files sign (`answers.md` «short path — user's choice: files») — None."""
-    folder = project / "docs" / "tasks" / task
+    folder = task_dir(project, task)
     rows_ = [] if (folder / "plan.md").is_file() else short_files(project, task)
     if not rows_ or rows_[0][0] != "state.md":
         return None
@@ -2430,7 +2430,7 @@ def own_row(project: Path, task: str, code: list[str]) -> tuple[str | None, list
     """(plan.md task id, its «files») covering most of the edits; the row in a group of `plan.py groups` (small rows of one
     package and wave — one agent, planning.md «Team») — the group: ids joined by «+», files of all its rows; short path —
     ("state.md", `Files:`); none — (None, [])."""
-    path = project / "docs" / "tasks" / task / "plan.md"
+    path = task_dir(project, task) / "plan.md"
     try:
         text = path.read_text(encoding="utf-8")
         rows_ = [(tid, pats) for tid, pats, _ in planmd.parse(text) if pats]
@@ -2469,7 +2469,7 @@ def gate(project: Path, task: str, files, agent: str | None = None, fix_review: 
     """(pass, reason): a run covering the files is green and taken from their current content; files built only by the
     integration run (slot `verify.integration-files`) — also an `--integration` run. `agent` — the role finishing: not in
     `gated_roles` — pass; the developer — also its files within its `plan.md` row (`scope`); a direction performer —
-    its result in docs/tasks/<task>/ is the run input."""
+    its result in {TASKS}/<task>/ is the run input."""
     if agent:
         try:
             roles = gated_roles(project)
@@ -2481,7 +2481,7 @@ def gate(project: Path, task: str, files, agent: str | None = None, fix_review: 
         module, slots, _ = stack_slots(project, module, agent or DEVELOPER)
     except ValueError as error:
         return False, str(error)
-    own = f"docs/tasks/{task}/" if slots.get("_result_scope") else None
+    own = f"{TASKS_REL}/{task}/" if slots.get("_result_scope") else None
     files = sorted({rel(project, f) for f in files} - {""})
     files = [f for f in files if not f.startswith("..") and (not f.startswith(SKIP)
              or own and f.startswith(own) and not Path(f).name.startswith("checks"))]
@@ -2509,7 +2509,7 @@ def gate(project: Path, task: str, files, agent: str | None = None, fix_review: 
 
 def review_round(project: Path, task: str) -> bool:
     """Development is over (every plan.md row done) and a review exists — a developer now fixes findings across rows."""
-    folder = project / "docs" / "tasks" / task
+    folder = task_dir(project, task)
     try:
         rows_ = planmd.parse((folder / "plan.md").read_text(encoding="utf-8"), full=True)
     except (OSError, ValueError):
@@ -2693,7 +2693,7 @@ def main():
                                       "       %(prog)s gate <project> --task KEY --files F ...   (role-finish gate)\n"
                                       "       %(prog)s prefix <project> --task KEY --test NAME   (bug test before the fix)")
     p.add_argument("project")
-    p.add_argument("--task", required=True, help="task key (docs/tasks/<key>)")
+    p.add_argument("--task", required=True, help="task key ({TASKS}/<key>)")
     p.add_argument("--base", required=True, help="task base: git merge-base HEAD origin/<branch the task started from>")
     p.add_argument("--files", nargs="+", help="only own files")
     p.add_argument("--module", help="configured chain owner for this step")

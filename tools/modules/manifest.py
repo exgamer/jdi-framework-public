@@ -9,6 +9,8 @@ Module packs (a repository with `pack.json` and `modules/<name>/`, core/modules.
 folders from `JDI_PACKS` (`tools/install/packs.py`) join the manifests, `_pack` — the pack name, `_pack_dir` — its folder;
 in a project copy the pack's modules are copied into `modules/` and `VERSION` (field `packs`) names them — `_pack` too.
 """
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -42,6 +44,48 @@ def assembly(value):
 def missing(value):
     """«missing» cell of a slot: the mandatory-slot value («error») in English, other text as is."""
     return en("modules.missing.error") if isinstance(value, str) and is_term(value, "modules.missing.error") else value
+
+
+NOT_PROGRAMS = frozenset("cd if then else fi for while do done case printf echo test [ export set true false exit command "
+                         "exec sh bash env time".split())  # shell builtins and wrappers: not a program a module installs
+PROBE = re.compile(r"\bprobe\s+\S+\s+--\s+(\S+)")
+ASSIGN = re.compile(r"""[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|`[^`]*`|\S)*\s*""")
+
+
+def uncomment(cmd: str) -> str:
+    """The command without a ` # …` comment that starts outside quotes."""
+    quote = None
+    for i, c in enumerate(cmd):
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or cmd[i - 1].isspace()):
+            return cmd[:i]
+    return cmd
+
+
+def command_program(cmd: str) -> tuple[str | None, bool]:
+    """(program, from `probe`) of a slot command: `… probe <format> -- <prog> …` → (<prog>, True), a shell word
+    (`sh -c …`) there → (None, True); otherwise the first
+    word of the first simple command, `X=…` assignments skipped; a shell word (`NOT_PROGRAMS`), a path, a `{` word or a `<` placeholder →
+    (None, False)."""
+    cmd = uncomment(cmd)
+    found = PROBE.search(cmd)
+    if found:
+        return (None if found.group(1) in NOT_PROGRAMS else found.group(1)), True  # `probe x -- sh -c …`: no program
+    sys.path.insert(0, str(ROOT / "tools" / "guard"))
+    from guard import split_commands  # noqa: PLC0415 — the stops' own line splitter
+    parts, _ = split_commands(cmd)
+    if not parts:
+        return None, False
+    first = parts[0]
+    while (m := ASSIGN.match(first)):
+        first = first[m.end():]
+    words = first.split()
+    if not words or words[0] in NOT_PROGRAMS or "/" in words[0] or "{" in words[0] or words[0].startswith("<"):
+        return None, False  # `<project …>` — a template placeholder, not a program
+    return words[0].strip("'\""), False
 
 
 def contract():

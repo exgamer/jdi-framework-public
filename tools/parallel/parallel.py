@@ -2,7 +2,7 @@
 """Several tasks at once — the program files and their mechanics (`approaches/process/parallel.md`).
 
 Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (default — the current folder); files —
-`<project>/docs/parallel/<name>/program.md` and `decisions.md`.
+`workdir.parallel_dir(<project>, <name>)` — `program.md` and `decisions.md`.
 
   new <name>                       — both files from the template (existing ones are kept)
   check <name>                     — the table: stage names (a branch and a task key), unique, kinds, dependencies
@@ -34,7 +34,9 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      `verify.test-db`: the copy's test env file with a DB name of the stage, the create
                                      command printed; `DF_TEST_DB_CMD` — tests); --create-db — also creates it (a DB
                                      action: on the user's «yes»; an existing copy — only this step). A non-empty folder
-                                     that is not this stage's copy — refused. Without --run — printed only
+                                     that is not this stage's copy — refused. --run also writes the program's last
+                                     `start-check:` decision (decisions file) into the stage's `answers.md` — the stage stops
+                                     on the start check only when the base moved again. Without --run — printed only
   prompt <name> <stage> [--restart]
                                    — the stage prompt file `<folder>/.jdi/state/parallel-prompt.md` (task, the program's
                                      decisions file, ranges, branch; first line `/jdi <task>`, then the blocks
@@ -125,7 +127,7 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      check again, green — merged; the stage branch got commits during the check —
                                      «branch has N new commits — merge again», stays done; another stage's copy
                                      running a full check now — a warning: merge it first
-  cleanup <name> <stage> [--run]   — a merged worktree stage: its uncommitted `docs/tasks/<stage>/` copied into the main
+  cleanup <name> <stage> [--run]   — a merged worktree stage: its uncommitted task folder `<stage>` copied into the main
                                      copy (a differing file there — refused), ignored `.env*` backed up into
                                      `.jdi/backup/<name>-<stage>/` (700), the copy's data journals (`merge_on_cleanup`
                                      of tools/data/registry.json: metrics — the spend of a stage, fired stops) appended
@@ -141,7 +143,7 @@ Every subcommand: `parallel.py <cmd> <name> [--project <main copy root>]` (defau
                                      decisions row «sync <stage>» (it merges Base itself at its next boundary)
   adopt <name> <folder>... [--stage S]
                                    — a program started by hand: rows for existing folders (kind — a worktree by its
-                                     `.git` file, else repo; stage — the folder's unfinished task in `docs/tasks/`, or
+                                     `.git` file, else repo; stage — the folder's unfinished task in the task folders, or
                                      --stage for one folder; status — from its journal: done, merged when the branch is
                                      in Base with commits of its own and a clean tree, else running); program files written when absent; folders already in the
                                      table skipped; a worktree on a branch other than `<Branch prefix><stage>` — a line
@@ -194,6 +196,7 @@ import journal  # noqa: E402
 
 sys.path.insert(0, str(DF / "tools" / "modules"))
 from workdir import journal_row, journal_text, state_path, state_paths  # noqa: E402 — state files, journal rows without machine paths
+import workdir  # noqa: E402 — the place of task and program folders
 
 sys.path.insert(0, str(DF / "tools" / "machine"))
 import lock as machine_lock  # noqa: E402 — the machine queue's owner: lock folder, holders, owner lines
@@ -205,7 +208,14 @@ KINDS = ("worktree", "repo")
 STATUSES = ("planned", "held", "running", "paused", "done", "merged", "stopped")
 PRIORITY = "Priority"  # an optional 8th column: a number, lower — offered first by `ready` (empty — after the numbered)
 STARTED = ("running", "paused", "done")
-OWN_DIRS = ("docs/tasks/", "docs/parallel/", ".jdi/")  # task artifacts, the framework copy; runtime folders — runtime_dirs
+OWN_DIRS = (*workdir.task_prefixes(), workdir.LEGACY_PARALLEL + "/", workdir.PARALLEL_REL + "/", ".jdi/")  # task and program folders (new and old), the framework copy; runtime folders — runtime_dirs
+
+
+def stage_dir(root: Path, stage: str) -> Path:
+    """A stage's task folder in a copy (`workdir.task_dir`); a copy not yet moved — its old-layout folder."""
+    new = workdir.task_dir(root, stage)
+    old = Path(root) / workdir.LEGACY_TASKS / stage
+    return old if not new.exists() and old.is_dir() else new
 
 
 def runtime_dirs(root: Path) -> tuple[str, ...]:
@@ -282,7 +292,7 @@ session re-reads this file at each phase boundary and after a restart.
 
 
 def paths(project: Path, name: str) -> tuple[Path, Path]:
-    d = project / "docs" / "parallel" / name
+    d = pdir(project, name)
     return d / "program.md", d / "decisions.md"
 
 
@@ -293,7 +303,9 @@ def cells(line: str) -> list[str]:
 def load(project: Path, name: str) -> dict:
     prog, _ = paths(project, name)
     if not prog.is_file():
-        sys.exit(f"no program {prog} — `parallel.py new {name}`")
+        old = project / workdir.LEGACY_PARALLEL / name / "program.md"
+        sys.exit(f"no program {prog} — `parallel.py new {name}`" + (f"; the old layout has it in {workdir.LEGACY_PARALLEL}/ — "
+                                                                    f"move it: install.sh --update {project}" if old.is_file() else ""))
     text = prog.read_text(encoding="utf-8")
     base = re.search(r"^Base:\s*(\S+)", text, re.M)
     once = re.search(r"^At once:\s*(\d+)", text, re.M)
@@ -601,13 +613,13 @@ def prompt_text(project: Path, prog: dict, s: dict) -> str:
 
 
 RESTART = ("Restart in a fresh session: this task has already started — continue it from its artifacts (the «Now» line "
-           "of `docs/tasks/{key}/plan.md` or `state.md`, `answers.md`, plan statuses), do not start over and do not ask "
+           "of `{tasks}/{key}/plan.md` or `state.md`, `answers.md`, plan statuses), do not start over and do not ask "
            "again what `answers.md` and the decisions file already answer; the latest «pause»/«resume» row of the "
            "decisions file for this stage wins.\n\n")
 
 
 def questions(project: Path, name: str) -> Path:
-    return project / "docs" / "parallel" / name / "questions"
+    return pdir(project, name) / "questions"
 
 
 def q_parts(path: Path) -> tuple[str, str]:
@@ -708,7 +720,7 @@ def step_phase() -> dict:
 def progress(project: Path, s: dict) -> tuple[float | None, float, str]:
     """How far a stage's task is: (its «Now» place as a share of the final phase — `result.md` — 1, no «Now» — 0, a form
     not understood or a plan that does not parse — None: unknown; the share of its plan rows done or deferred; a label)."""
-    d = folder(project, s) / "docs" / "tasks" / s["stage"]
+    d = stage_dir(folder(project, s), s["stage"])
     if (d / "result.md").is_file():
         return 1.0, 1.0, "result written"
     phase, label = 0.0, "no «Now»"
@@ -745,6 +757,27 @@ def add_decision(dec: Path, name: str, text: str, stages: str, who: str):
         dec.write_text(DECISIONS.format(name=name), encoding="utf-8")
     with dec.open("a", encoding="utf-8") as f:
         f.write(f"| {date.today().isoformat()} | {text} | {stages} | {who} |\n")
+
+
+def seed_start_check(dec: Path, dst: Path, stage_name: str) -> str:
+    """The program's last `start-check:` decision (`tools/git/sync.py`, the one reader and writer of the record) into the new
+    stage's `answers.md`: the stage stops on the start check only when the base moved again. Returns the record line or ''."""
+    sys.path.insert(0, str(DF / "tools" / "git"))
+    from sync import read_records, write_record  # noqa: PLC0415
+    try:
+        recs = read_records(dec.read_text(encoding="utf-8"))
+    except OSError:
+        return ""
+    if not recs:
+        return ""
+    choice, ref, sha = recs[-1]
+    answers = stage_dir(dst, stage_name) / "answers.md"
+    try:
+        if any(r[2] == sha for r in read_records(answers.read_text(encoding="utf-8"))):
+            return ""
+    except OSError:
+        pass
+    return write_record(answers, stage_name, choice, ref, sha)
 
 
 def git_(d: Path, *a: str) -> subprocess.CompletedProcess:
@@ -994,7 +1027,7 @@ def merge(project: Path, prog: dict, a) -> int:
 def merge_title(project: Path, prog: dict, s: dict) -> str:
     """Short merge-commit subject: the first heading of the stage's `result.md`, else the first sentence of its task,
     at most 72 characters (the map's task text runs to hundreds with paths)."""
-    results = folder(project, s).glob("docs/tasks/*/result.md") if s.get("folder") else []
+    results = [r for p in workdir.task_prefixes() for r in folder(project, s).glob(f"{p}*/result.md")] if s.get("folder") else []
     for res in sorted(results, key=lambda x: -x.stat().st_mtime):
         head = next((ln.lstrip("# ").strip() for ln in res.read_text(encoding="utf-8").splitlines() if ln.startswith("#")), "")
         if head:
@@ -1013,7 +1046,7 @@ def rerun_under_load(project: Path, pre: str, name: str, verdict: str, tail: lis
     cores, load = cores_load()
     sys.path.insert(0, str(DF / "tools" / "journal"))
     import journal as checks  # noqa: PLC0415 — the check journal's owner
-    jr = checks.check_path(project / "docs" / "tasks" / f"parallel-{name}")
+    jr = checks.check_path(workdir.task_dir(project, f"parallel-{name}"))
     if load <= LOAD_RERUN * cores or not jr.is_file():
         return verdict, tail, []
     try:
@@ -1154,7 +1187,7 @@ def adopt(project: Path, a) -> int:
                 continue
             t = (open_ or sorted(tasks, key=lambda x: -x["mtime"]) or [None])[0]
             if t is None:
-                print(f"{rel}: no task in docs/tasks — --stage")
+                print(f"{rel}: no task in {workdir.TASKS_REL} — --stage")
                 code = 1
                 continue
         key = t["key"]
@@ -1167,7 +1200,7 @@ def adopt(project: Path, a) -> int:
             status = "done"
             if kind == "worktree" and merged(project, root, prog["base"]):
                 status = "merged"
-        req = root / "docs" / "tasks" / key / "requirements.md"
+        req = stage_dir(root, key) / "requirements.md"
         head = re.search(r"^#\s+(.+)$", req.read_text(encoding="utf-8"), re.M) if req.is_file() else None
         task = (head.group(1) if head else key).replace("|", "/").strip()[:120]
         rows.append(f"| {key} | {task} | {rel} | {kind} | — | — | {status} |")
@@ -1216,7 +1249,7 @@ def leftovers(project: Path, root: Path, s: dict) -> list[str]:
     """Untracked and ignored paths of a stage copy that `worktree remove` would lose: all but its own task artifacts,
     `.env*` (backed up), dependency folders, the framework copy and runtime role copies, settings equal to the main copy's,
     `.jdi/.gitignore` whose lines the main copy's has (any order)."""
-    keep = (f"docs/tasks/{s['stage']}/", *REINSTALL, *MERGED, *runtime_dirs(root))
+    keep = (*(f"{p}{s['stage']}/" for p in workdir.task_prefixes()), *REINSTALL, *MERGED, *runtime_dirs(root))
     globs = rebuilt_globs(root)
 
     def lost(rel: str) -> bool:
@@ -1265,8 +1298,18 @@ def cleanup(project: Path, prog: dict, s: dict, run: bool) -> int:
     if why:
         print(f"cleanup {s['stage']} refused: {why}")
         return 1
-    src, dst = root / "docs" / "tasks" / s["stage"], project / "docs" / "tasks" / s["stage"]
-    files = [f for f in src.rglob("*") if f.is_file()] if src.is_dir() else []
+    try:
+        src, dst = stage_dir(root, s["stage"]), workdir.task_dir(project, s["stage"])
+    except ValueError as e:
+        print(f"cleanup {s['stage']} refused: {e}")
+        return 1
+    files, links = [], []  # regular files only: a link (to a file outside the copy) is never followed or copied
+    for d, dirs, names in os.walk(src) if src.is_dir() and not src.is_symlink() else []:
+        links += [Path(d) / x for x in [*dirs, *names] if (Path(d) / x).is_symlink()]
+        dirs[:] = [x for x in dirs if not (Path(d) / x).is_symlink()]
+        files += [Path(d) / x for x in names if not (Path(d) / x).is_symlink()]
+    for lk in links:
+        print(f"skipped link {lk.relative_to(src)} — not copied")
     clash = [str(f.relative_to(src)) for f in files
              if (dst / f.relative_to(src)).is_file() and (dst / f.relative_to(src)).read_bytes() != f.read_bytes()]
     if clash:
@@ -1275,7 +1318,8 @@ def cleanup(project: Path, prog: dict, s: dict, run: bool) -> int:
     env = [x for x in git_(root, "ls-files", "--others", "--ignored", "--exclude-standard").stdout.splitlines()
            if Path(x).name.startswith(".env")]
     bak = project / ".jdi" / "backup" / f"{name}-{s['stage']}"
-    print(f"1. copy {len(files)} file(s) of docs/tasks/{s['stage']}/ into the main copy (same ones skipped)")
+    print(f"1. copy {len(files)} file(s) of {src.relative_to(root).as_posix()}/ into {workdir.TASKS_REL}/{s['stage']}/ of the main "
+          f"copy (same ones skipped)")
     journals = [j for j in MERGED if (root / j).is_file()]
     print(f"2. back up {len(env)} ignored .env file(s) into {bak} (mode 700)" if env else "2. no ignored .env files")
     print("   rows of " + ", ".join(journals) + " — into the main copy's (missing ones appended)" if journals else
@@ -1314,7 +1358,11 @@ SECRET_KEYS = {"password", "pass", "pwd", "passwd", "secret", "token", "sslpassw
 
 
 def pdir(project: Path, name: str) -> Path:
-    return project / "docs" / "parallel" / name
+    """The program folder (`workdir.parallel_dir`) of the main copy; a bad name — exit with the reason."""
+    try:
+        return workdir.parallel_dir(project, name)
+    except ValueError as e:
+        sys.exit(str(e))
 
 
 STOP_NAME = "restart-requested.json"  # `.jdi/state/` of the stage folder: its pre-action hook launches no agent
@@ -1466,7 +1514,7 @@ def files_age(project: Path, s: dict) -> int | None:
     root = folder(project, s)
     if not root.is_dir():
         return None
-    paths = [p for p in (root / "docs" / "tasks" / s["stage"]).rglob("*")]
+    paths = [p for p in stage_dir(root, s["stage"]).rglob("*")]
     paths += [root / ln[3:].strip('"') for ln in git_(root, "status", "--porcelain", "--untracked-files=all")
               .stdout.splitlines()]
     times = []
@@ -1483,7 +1531,7 @@ def write_prompt(project: Path, prog: dict, s: dict, restart: bool) -> Path:
     text = prompt_text(project, prog, s)
     if restart:  # the command line stays first: a runtime reads a leading slash command only there
         first, _, rest = text.partition("\n\n")
-        text = f"{first}\n\n{RESTART.format(key=s['stage'])}{rest}"
+        text = f"{first}\n\n{RESTART.format(key=s['stage'], tasks=workdir.TASKS_REL)}{rest}"
     p.write_text(text, encoding="utf-8")
     return p
 
@@ -2021,7 +2069,7 @@ EVENTS_KEEP = 200  # lines of `events.jsonl` kept; trimmed to them at twice as m
 
 
 def keep_events(path: Path, ev: list[tuple[str, str]]):
-    """`watch` events — one line each in `docs/parallel/<name>/events.jsonl` (time, kind, text): read by
+    """`watch` events — one line each in `events.jsonl` of the program folder (time, kind, text): read by
     `tools/status/status.py`; never raises."""
     try:
         t = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -2201,7 +2249,7 @@ def main() -> int:
         s = stage(prog, a.args[0])
         dst = folder(project, s)
         if dst.exists() and any(dst.iterdir()):
-            if (dst / "docs" / "tasks" / s["stage"]).is_dir() or (dst / ".git").is_file():  # this stage's copy (worktree: .git file)
+            if stage_dir(dst, s["stage"]).is_dir() or (dst / ".git").is_file():  # this stage's copy (worktree: .git file)
                 print(f"{s['folder']}: the stage copy already exists — not created again")
                 return test_db(project, prog, s, a.run, True) if a.create_db else 0
             print(f"{s['folder']}: a non-empty folder that is not this stage's copy — refused; pick another folder in the map")
@@ -2218,6 +2266,10 @@ def main() -> int:
                 if r.returncode:
                     print(f"  failed (exit {r.returncode}): {(r.stderr or r.stdout).strip()[-400:]}")
                     return 1
+        if a.run and dst.is_dir():
+            seeded = seed_start_check(dec_path, dst, s["stage"])
+            if seeded:
+                print(f"  start-check of the program written to the stage's answers.md: {seeded.lstrip('- ')}")
         tracked = git_(dst, "ls-files").stdout.splitlines() if a.run and dst.is_dir() else []
         why = install_deps(dst if a.run else project, tracked, a.run)  # a new copy: every lock file is new to it
         if why:

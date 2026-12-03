@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-Report — `docs/tasks/<key>/data-analysis.md`. Checks:
+Report — `{TASKS}/<key>/data-analysis.md`. Checks:
 - lines «Period:» (an end date not before today — marked «partial»), «Sample:», «Answer:», «So what:»,
   «Confidence: high | medium | low» are filled;
 - table «metric | value | script» and section «Reconciliation» with table «check | value | expected | script»: each
@@ -27,7 +27,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term, rx  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 RUN = {".py": [sys.executable], ".sh": ["sh"]}
 METRICS = ("data.col.metric", "data.col.value", "data.col.script")
@@ -108,8 +110,13 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    task = Path(sys.argv[1]).resolve() / "docs" / "tasks" / sys.argv[2]
-    rel = f"docs/tasks/{sys.argv[2]}/data-analysis.md"
+    root = Path(sys.argv[1]).resolve()
+    try:
+        task = workdir.task_dir(root, sys.argv[2])
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
+    rel = (task / "data-analysis.md").relative_to(root).as_posix()
     if not (task / "data-analysis.md").is_file():
         print(f"no {rel} — nothing to check")
         return 2

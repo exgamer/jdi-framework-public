@@ -1,7 +1,7 @@
 {
   "name": "research",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Research",
   "description": "Direction «review and comparison»: topic overview and comparison of solutions — every fact has a source and a date",
@@ -11,7 +11,7 @@
     "research.result": {
       "kind": "file",
       "assembly": "replace",
-      "about": "result form: overview `docs/tasks/<key>/research.md`",
+      "about": "result form: overview `{TASKS}/<key>/research.md`",
       "missing": "above: ask the user for the result form"
     }
   },
@@ -22,7 +22,7 @@
     "research.result": "results/research.md",
     "verify.commands": [
       "python3 {DF}/modules/research/verify.py <project root> <key>",
-      "python3 {DF}/tools/facts/facts.py scan docs/tasks/<key>/ --changed",
+      "python3 {DF}/tools/facts/facts.py scan {TASKS}/<key>/ --changed",
       "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
     ],
     "verify.failures": [

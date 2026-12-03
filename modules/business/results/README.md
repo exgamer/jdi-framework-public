@@ -1,6 +1,6 @@
 # Business analysis result forms
 
-Slot `business.results`. Result — files in `docs/tasks/<key>/` (not `result.md`: `/jdi` writes it at the end); which — from the requirements; source list and report — always. Templates alongside.
+Slot `business.results`. Result — files in `{TASKS}/<key>/` (not `result.md`: `/jdi` writes it at the end); which — from the requirements; source list and report — always. Templates alongside.
 
 | Task file | Template | Contents |
 |---|---|---|

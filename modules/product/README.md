@@ -6,7 +6,7 @@ Product documents by form: PRD, story, technical task, bug report, decomposition
 - Chain (slot `chain`): `analyst` → `jdi-product-writer:program` → `critic:critic` → `review`.
 - Forms — slot `product.results`, `results/README.md` (file → template); task readiness form for the core analyst — slot `task.ready` (`results/task.md`). Checklist — `checklist.md`, tags — `review-tags.md`.
 - Project backlog — `backlog_source.py` (slot `backlog.source`): `task.md`, `tech-task.md` and `decomposition.md` become backlog rows at the end of the task (`approaches/process/role-chain.md#backlog`).
-- Program check — `verify.py <root> <key>`: form — by file name in `docs/tasks/<key>/`; examples — one per form: `examples/prd.md`, `examples/task.md`, `examples/tech-task.md`, `examples/bug-report.md`, `examples/decomposition.md`, `examples/estimate.md`, `examples/prioritization.md`, `examples/release-notes.md`, `examples/status.md`, `examples/meeting.md`, `examples/roadmap.md`; `examples/prd-requirements.md` — task requirements for the threshold check.
+- Program check — `verify.py <root> <key>`: form — by file name in `{TASKS}/<key>/`; examples — one per form: `examples/prd.md`, `examples/task.md`, `examples/tech-task.md`, `examples/bug-report.md`, `examples/decomposition.md`, `examples/estimate.md`, `examples/prioritization.md`, `examples/release-notes.md`, `examples/status.md`, `examples/meeting.md`, `examples/roadmap.md`; `examples/prd-requirements.md` — task requirements for the threshold check.
 
 | Form | What `verify.py` checks |
 |---|---|

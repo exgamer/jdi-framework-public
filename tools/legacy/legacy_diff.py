@@ -3,14 +3,14 @@
 
   legacy_diff.py add <project> --task KEY --where PLACE --was OUTCOME --now OUTCOME --why "CLASS: REASON"
                               --policy fix|legacy [--test TEST]
-                                          — a row LD<n> in docs/tasks/KEY/legacy-diff.md (created by the first row);
+                                          — a row LD<n> in {TASKS}/KEY/legacy-diff.md (created by the first row);
                                             `--policy fix` needs `--test` (the test of the fixed behaviour)
   legacy_diff.py set <project> --task KEY LD<n> [--test T] [--now N] [--why W]
                                           — change cells of a row (a test that pinned the defect replaced by the new one)
   legacy_diff.py show <project> --task KEY [--policy fix|legacy] [--limit N]
                                           — the rows of the task (cells cut to 120 characters)
   legacy_diff.py summary <project> [--policy fix|legacy] [--limit N]
-                                          — the rows of every docs/tasks/*/legacy-diff.md, the task key first
+                                          — the rows of every {TASKS}/*/legacy-diff.md, the task key first
                                             (a folder whose name is not a task key — skipped)
 
 KEY — a task key of `tools/modules/workdir.py` (`TASK_KEY`: letters, digits, `_`, `.`, `-`; not `.` or `..`).
@@ -30,7 +30,8 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "data"))
 sys.path.insert(0, str(DF / "tools" / "modules"))
 from jdi_state import locked  # noqa: E402
-from workdir import TASK_KEY, WORK  # noqa: E402 — the task key and the work folder: one source
+import workdir  # noqa: E402 — the task key and folder: one source
+from workdir import WORK  # noqa: E402 — the work folder
 
 COLUMNS = ("ID", "Where", "Was", "Now", "Why", "Test", "Policy")
 KEYS = ("id", "where", "was", "now", "why", "test", "policy")
@@ -54,7 +55,11 @@ def header(task: str) -> str:
 
 
 def valid_task(task: str) -> bool:
-    return isinstance(task, str) and bool(TASK_KEY.fullmatch(task)) and task not in (".", "..")
+    try:
+        workdir.check_key(task)
+    except ValueError:
+        return False
+    return True
 
 
 def check_task(task: str) -> None:
@@ -64,7 +69,7 @@ def check_task(task: str) -> None:
 
 def task_dir(project: Path, task: str) -> Path:
     check_task(task)
-    return project / "docs" / "tasks" / task
+    return workdir.task_dir(project, task)
 
 
 def path_of(project: Path, task: str) -> Path:
@@ -178,7 +183,7 @@ def update(project: Path, task: str, rid: str, **f) -> dict:
 
 def summary(project: Path, policy: str | None = None) -> list[dict]:
     out = []
-    for p in sorted((project / "docs" / "tasks").glob(f"*/{FILE}")):
+    for p in sorted(workdir.tasks_root(project).glob(f"*/{FILE}")):
         if not valid_task(p.parent.name):  # a folder no command can write to — skipped, the rest still listed
             continue
         for r in load(project, p.parent.name):
@@ -252,7 +257,7 @@ def run(a: argparse.Namespace) -> int:
     project = Path(a.project)
     if a.cmd == "add":
         rid = add(project, a.task, where=a.where, was=a.was, now=a.now, why=a.why, policy=a.policy, test=a.test)
-        print(f"{rid} added — docs/tasks/{a.task}/{FILE}")
+        print(f"{rid} added — {workdir.TASKS_REL}/{a.task}/{FILE}")
     elif a.cmd == "set":
         update(project, a.task, a.id, test=a.test, now=a.now, why=a.why)
         print(f"{a.id} updated")

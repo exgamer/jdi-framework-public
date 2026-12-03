@@ -7,17 +7,19 @@ trigger: /jdi-audit
 # /jdi-audit
 
 `{DF}` — `.jdi/framework` in the workspace root; missing — tell the user to create a workspace folder outside the
-system's repositories and run `install.sh --directions audit <workspace>`, then stop.
+system's repositories and run `install.sh --directions audit <workspace>`, then stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ```
 /jdi-audit             # the workspace's manifest: none — the wizard; then a new run (or resume the open one)
 /jdi-audit --only security,contracts   # a subset of the dimensions: security, contracts, quality, tests, performance, design
-/jdi-audit <key>       # resume a run: docs/tasks/<key>/
+/jdi-audit <key>       # resume a run: {TASKS}/<key>/
 /jdi-audit respond <the team's answer>   # the team's answer to the last report — section «Respond»
 /jdi-audit --context   # a light run: only the links and invariants of the system context — section «Context only»
 ```
 
 ## Phase 0 — Context
+
+**Start check** — `{DF}/approaches/process/git.md#start-check`, before anything that gives conclusions (the workspace, if it is a repository; component repositories come fresh via `audit.py pin`).
 
 Read `{DF}/core/principles.md`, `{DF}/modules/audit/system-audit.md`, `{DF}/approaches/process/role-chain.md`
 («Coordinator: resume and restart», «Role context»). You are the coordinator: agents read code and rules in their own
@@ -39,11 +41,15 @@ agent.
   «next»; otherwise a new one from Phase 1 (`pin` makes a new key; a second run of the day — `-2`). Key — the run folder's
   name. Its WARNING «the framework copy is behind» — ask the user to update first (`install.sh --update`), then a new
   session; a run on two versions mixes its phases.
+- **Infrastructure** — `python3 {DF}/tools/systems/systems.py infra-show <workspace>`: the facts for Phase 5
+  (`{DF}/approaches/process/systems.md#infra`). Exit 1 — no summary: an item of Phase 4. This machine's summary in a
+  workspace without slot `org.infra` — an item of Phase 4: does it describe this system? `pin` records the same source
+  for the run.
 - **Resume mark** — `python3 {DF}/tools/resume/resume.py set jdi-audit <key> --project <workspace>` once the key is known;
   cleared in Phase 10.
 - **Session restart** — `role-chain.md`, «Session restart»: at each phase boundary
   `python3 {DF}/tools/usage/session.py context <workspace> --task <key>`; «restart: yes» — its steps; state — the
-  «Now» line at the top of `docs/tasks/<key>/state.md` («Now: Phase N, next step — …»).
+  «Now» line at the top of `{TASKS}/<key>/state.md` («Now: Phase N, next step — …»).
 
 ## Phases 1–3 — by script
 
@@ -78,7 +84,7 @@ local copy — `pin --allow-local`.
 None listed — `pin` marks the phase skipped, the report says «decisions: not listed». Otherwise, yourself, no agent: read `decisions/decisions.json` — the records (id, title, status, date, decision, file,
 line), `unparsed` (read each file yourself), `candidates` (a component whose stack differs from a decision's). Check each
 accepted decision against `map/system.json`, `c4/`, the deployment diagrams and `manifest.py show`. Facts: the stack per
-component, the deployment unit, integration paths (an edge around a named gateway). Write `docs/tasks/<key>/decisions.md`:
+component, the deployment unit, integration paths (an edge around a named gateway). Write `{TASKS}/<key>/decisions.md`:
 - `## Decisions` — `| ADR | Checked against | Verdict |`, the verdict starts with `holds`, `broken`, `outdated?` or `not
   checkable` (a Russian report — `соблюдено`, `нарушено`, `устарело?`, `не проверяемо`), a reason ≤12 words; a decision
   that needs the code (a DB schema per module, id types) — «Phase 6» there, the agents check it;
@@ -98,6 +104,11 @@ One message, plain text, numbered, each with options and a recommendation («1 �
 - what is detected — the `manifest.py show` lines marked «confirm» (stack, role, zone, `front` — `{DF}/approaches/process/security.md#front`,
   `?` — ask it, links by the variable name, tracker); the answer — `manifest.py confirm <workspace> --all` or `<id>.<key>=<value>`, `--link FROM:VAR=TO`; `front` — only `<id>.front=<list>|none` by the user's answer, `--all` skips it; links
   changed — `audit.py map` again;
+- the infrastructure — by the `pin` line «infrastructure»: this machine's summary — does it describe this system; none
+  — a folder or file of this system's infrastructure, or «none»; options and a recommendation. The answer — `audit.py
+  pin <workspace> --key <key> --infra <path>|none`; «yes, the machine summary describes this system» — `--infra` with
+  the summary's path from that line (the question is then not asked again). The path is the source of this run only:
+  into `answers.md`, not into the machine summary;
 - what is not checked so far — `map/not-mapped.txt`, `scan/not-run.txt` other than the programs of the first question;
 - the project's decisions — each `outdated?` of `decisions.md` (Phase 3a); none listed — ask once where they are;
 - the test stand: none in the manifest — no runs against an environment; named — the runs the confirmation phase may
@@ -131,23 +142,30 @@ One message, plain text, numbered, each with options and a recommendation («1 �
   tests (they install with this machine's keys and run the repository's code) — the «yes» here does not replace that
   prompt.
 
-Answers — verbatim into `docs/tasks/<key>/answers.md`; a «yes» to run a repository's code on this machine — `audit.py allow <workspace> <id> …` right away. Each phase ends with `audit.py mark <workspace> <phase>`
+Answers — verbatim into `{TASKS}/<key>/answers.md`; a «yes» to run a repository's code on this machine — `audit.py allow <workspace> <id> …` right away. Each phase ends with `audit.py mark <workspace> <phase>`
 (`--skipped <reason>` — nothing to do or cut by `--only`; `--note` — what was cut); `status` reads only these marks.
 
 ## Agent briefs
 
 Every agent runs with the workspace as its project root (`{DF}` — its `.jdi/framework`); the brief names the component's
-clone `repos/<id>/` as the target and links to `docs/tasks/<key>/brief.md` (written by `pin`: the rules for every agent —
+clone `repos/<id>/` as the target and links to `{TASKS}/<key>/brief.md` (written by `pin`: the rules for every agent —
 the findings table, the report's language, reading only inside the workspace; each clone's commit, its extra lines —
 design, patterns by the code's features, the delivery pass — and its slot table, «slot X» of a component is its rows).
-Brief template — `role-chain.md`, «Role context».
+Brief template — `role-chain.md`, «Role context». The perimeter line of `brief.md` is all an agent gets about the
+infrastructure. Do not pass the summary to agents.
 
 ## Phase 5 — System threat model
 
 Yourself, from the map, no code read: per edge of `map/system.json` (with `auth_check`, `shared_cred`, `unresolved`),
 the zones of `system.yaml` and the boundaries the project's decisions name (`decisions.md`) — the trust boundary it crosses and what proves each side, the link question of
-`{DF}/approaches/process/security.md` ("`design` mode — threat model") → `docs/tasks/<key>/threats.md` (its format there).
+`{DF}/approaches/process/security.md` ("`design` mode — threat model") → `{TASKS}/<key>/threats.md` (its format there).
 What needs reading code to settle — into the Phase 7 briefs.
+
+First in `threats.md` — the section «Perimeter»: the network zones, the egress NAT (shared addresses, whose allow lists
+hold them), the secret stores. Give each fact its source: the summary's section (or the `pin --infra` source), a deploy
+file, an answer. A fact not found — into «not accounted» of the section. No data — the perimeter line of `brief.md`
+verbatim. Do not copy the whole summary. Judge the threats of the edges with these facts by
+`{DF}/approaches/process/security.md#front`.
 
 ## Phase 6 — Components
 
@@ -155,13 +173,13 @@ For each pinned repository:
 - **security** — `{DF}/approaches/process/security-audit.md` B–D yourself as its coordinator, slots — the component's rows
   of `brief.md`: the scanners' findings of `scan/findings.jsonl`, its rows of `scan/hints.jsonl` (module scanner
   results with no catalog tag — trivy, semgrep among them, abandoned code — hints to check, not findings: confirmed — a finding with a catalog tag) and its edges of
-  `threats.md` into the briefs; read-only agents; merged → `docs/tasks/<key>/<id>/security.md` (format — `review.md`,
+  `threats.md` into the briefs; read-only agents; merged → `{TASKS}/<key>/<id>/security.md` (format — `review.md`,
   «Persistence», type `security-audit`);
 - **quality, tests, performance** — a `jdi-review` agent: «review `<path>` = `repos/<id>/` (no diff, levels by the rules),
   stack — the component's slot table in `brief.md`; its layer findings of `scan/findings.jsonl` (source `scanner:layers`,
   slot `layers.check`: layers by program — `system-audit.md#layers-check`; `scan/layers.json` — not run: layers by eye);
   its rows of `scan/hints.jsonl` from jscpd and Larastan — candidates
-  to check (duplication — `{DF}/approaches/process/review.md#duplicates`), not findings; report — `docs/tasks/<key>/<id>/review.md`; performance — slot
+  to check (duplication — `{DF}/approaches/process/review.md#duplicates`), not findings; report — `{TASKS}/<key>/<id>/review.md`; performance — slot
   `patterns` (`code-performance`, `performance`) and the keys of the clone's «patterns by the code's features» line of
   `brief.md` (money — `payments`), the clone's «delivery» line of `brief.md` — a second pass by the delivery direction
   into the same report»; a dimension cut by `--only` — not briefed; the component's «split review» line of
@@ -172,7 +190,7 @@ For each pinned repository:
     `patterns` (`mobile-updates`), `#forced-update`);
 - **design** (a web or mobile component, its `brief.md` line) — an agent of the design module's UX role (slot
   `design.roles`, the first) in mode `assess live` with the Phase 1a or 4 «yes» and a running app or the stand (slot `ui.look`
-  `--out docs/tasks/<key>/design/<id>/`, a scenario per role and key job), else `assess code` with the reason
+  `--out {TASKS}/<key>/design/<id>/`, a scenario per role and key job), else `assess code` with the reason
   (`{DF}/approaches/process/ui-view.md`); the brief — the Phase 4 answers (priorities, roles and jobs, accounts) →
   `<id>/design.md` in the form `ux-review.md` (slot `design.results`), opened by `## UX` — the report's UX/UI
   appendix. Tags — slot `design.tags` and `ui.look`'s. No slot `design.assess` in the slot table — a `jdi-review`
@@ -266,7 +284,7 @@ method changed and a finding gone with the scope — quote them in the result, n
    a defect («send it or remove the button») — `audit.py decide <workspace> --task T… --owner platform|product
    --reason "<a phrase>" --by audit` (outside the component's score and letter, a block of its own; `system-audit.md`,
    «Who fixes it»); then `audit.py tasks <workspace>` again — these stay, the files are rewritten, quick fixes appear.
-2. The main part of the report, for management — `docs/tasks/<key>/summary.json`, in the report's language, plain
+2. The main part of the report, for management — `{TASKS}/<key>/summary.json`, in the report's language, plain
    words, no tags, by slot `audit.assessment` (its path — in `brief.md`), «The main part» and «#limits»:
    ```json
    {"about": {"what": "<≤60 words: what the system is, for whom>", "scenarios": ["<≤15 words: what it does>"]},
@@ -306,7 +324,7 @@ method changed and a finding gone with the scope — quote them in the result, n
    again; `--draft` — a report marked «Черновик» before `summary.json` is complete
    (no browser — `report.html` and the line; no `mmdc` — C4 as text). A finished report (not `--draft`) also writes the
    system context `system/` for `/jdi` tasks (`approaches/process/systems.md#context`); a report again rewrites it.
-5. `docs/tasks/<key>/result.md` and a short message: the checked commits, the system score and its letter, findings by
+5. `{TASKS}/<key>/result.md` and a short message: the checked commits, the system score and its letter, findings by
    level and component, the buckets as «N problems (M findings)», the delta, C4 files (C1, C2, C3, deployment, scenarios), the decisions checked and broken, coverage, the invariants table, the
    report and task files (folder `ai/` — to start the fixes by an agent), `Not checked: …`
    (`scan/not-run.txt`, `map/not-mapped.txt`, cut dimensions, repositories whose code was not run); a line — tasks in a
@@ -327,9 +345,18 @@ theirs, a question to the product. Without it the next run shows the same.
    first), `accepted-risk` (on purpose, with a revisit date), `wont-fix`; **owner** — `devops`, `platform` (a shared
    package or kit), `product` (a choice of behaviour). A [SECURITY] the team calls intended — `accepted-risk` with a
    date, never `false-positive` without reading the code. Nothing changes until the user answers.
+   A network-dependent finding (`{DF}/approaches/process/security.md#front`) — read again «Perimeter» of `threats.md`,
+   the component's `front` (`manifest.py show`), `infra-show` (or the `pin --infra` source). The
+   recommendation names them. The team disputes a level without a proof — the level and the bucket stay. The table says
+   «оспорено, не доказано» (English report — «disputed, not proven») and proposes a protection test or a live step of
+   Phase 8.
 3. By the answer — `audit.py decide <workspace> --task T… (--status … --until YYYY-MM-DD | --owner …) --reason "<the
    team's words>" --by "<who answered>"` per decision (the workspace's `.jdi/suppressions.json`: the next runs apply
-   it by the finding's id; this run's `findings.jsonl` — at once, the clones may be gone); then `summary.json` — a risk,
+   it by the finding's id; this run's `findings.jsonl` — at once, the clones may be gone). A disputed level — the test
+   or the live step first, its record in `qa.md` of the run. The protection held — `audit.py decide <workspace> --task
+   T… --level <LEVEL> --proof "<its name in qa.md>" --reason … --by …`, the level by `#front`; this run only. The test
+   went through the protection — no change. After `--level`, delete `triage.<id>` of these findings in `summary.json`
+   (`decide` warns about it). Then `summary.json` — a risk,
    a plan row or a direction's light that rested only on the moved or excluded tasks: drop or rewrite it; then
    `audit.py tasks`, `audit.py report` of the same run — the report shows the excluded as suppressed and the moved
    ones under «outside the component».

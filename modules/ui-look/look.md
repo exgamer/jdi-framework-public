@@ -6,7 +6,7 @@ Slot `ui.look`. The check opens screens in a clean headless browser, saves scree
 
 ```
 python3 {DF}/modules/ui-look/look.py <project root> --task <key> --path /orders --path /orders/new
-python3 {DF}/modules/ui-look/look.py <project root> --task <key> --scenario docs/tasks/<key>/look-<name>.json
+python3 {DF}/modules/ui-look/look.py <project root> --task <key> --scenario {TASKS}/<key>/look-<name>.json
 python3 {DF}/modules/ui-look/look.py <project root> --task <key> --last
 ```
 
@@ -27,7 +27,7 @@ Only in a task with a screen (`requirements.md`, «Screens», or UI files in the
 
 - **Developer** — after the gates are green: run the check on the screens the task changed. Open every screenshot. Fix what is wrong. Run it again until the findings of the task are gone. The last run's line goes into the summary.
 - **QA**, mode `tests` — a scenario per state and role of `qa.md` (loading, empty, error, no permission, lots of data — where the test data gives them): one `shot` per state.
-- **UI designer** — the mockups `design/*.html`: `--url file://<project root>/docs/tasks/<key>/design/<file>.html` at the same widths; or a local static server on localhost.
+- **UI designer** — the mockups `design/*.html`: `--url file://<project root>/{TASKS}/<key>/design/<file>.html` at the same widths; or a local static server on localhost.
 - **Reviewer** — `--last`: no run, or «tree changed since» — run the check on the task's screens yourself. Read the screenshots and the findings. A screen of the task not checked and no «not visually verified» line in the result — tag `ui-not-verified`.
 
 ## <a id="findings"></a>Findings

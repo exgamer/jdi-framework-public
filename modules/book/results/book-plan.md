@@ -1,6 +1,6 @@
 # Form: book plan
 
-Plan — `docs/tasks/<key>/book-plan.md`, chapters — project files from the plan. `verify.py` parses the sections and lines below: do not rename.
+Plan — `{TASKS}/<key>/book-plan.md`, chapters — project files from the plan. `verify.py` parses the sections and lines below: do not rename.
 
 ```markdown
 # Plan: <title>

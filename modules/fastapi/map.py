@@ -3,7 +3,7 @@
 of the project.
 
   map.py <project>   stdout — part JSON:
-    units   — every `.py` file (not `.venv`, caches, builds, `docs/tasks/`): module docstring, classes (`Protocol` —
+    units   — every `.py` file (not `.venv`, caches, builds, task folders): module docstring, classes (`Protocol` —
               interface, `Enum` — enum, else class; public methods; bases), public functions, project imports (a file or
               a package folder, absolute and relative imports, `src/` layout);
     layout  — `structure.md#paths`: `domains/<context>/<module>/` (domain), `infrastructure/postgres/<context>/<module>/`,
@@ -37,6 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "map"))
 import auth as names  # noqa: E402  — protecting and credential names, one list for every stack
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
+from workdir import task_prefixes  # noqa: E402  — task folders, new and old layout
 
 SKIP = {".venv", "venv", ".tox", ".nox", "node_modules", "build", "dist", "site-packages", "__pycache__", ".jdi", ".git",
         ".mypy_cache", ".ruff_cache", ".pytest_cache", ".claude", ".opencode"}
@@ -58,7 +60,7 @@ def py_files(root: Path) -> list[str]:
     except (OSError, subprocess.CalledProcessError):
         out = [p.relative_to(root).as_posix() for p in root.rglob("*.py")]
     return sorted(f for f in out if f.endswith(".py") and not SKIP & set(f.split("/")[:-1])
-                  and not f.startswith("docs/tasks/") and (root / f).is_file())
+                  and not f.startswith(task_prefixes()) and (root / f).is_file())
 
 
 def module_name(rel: str) -> str:

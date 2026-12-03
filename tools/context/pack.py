@@ -9,7 +9,7 @@ framework file or task artifact with a header «— from <file>#<anchor>» (or �
 
 Role — a recipe key of `tools/context/recipes.json` (code, review, qa, analyst, architect, security; qa-cases, qa-tests —
 qa). Module files — by the `tools/modules/slots.py` table (the project's first table). Task layers — from the «files»
-column of row T of `docs/tasks/K/plan.md` (short path, no plan.md — the line `Files: …` of `docs/tasks/K/state.md`) by the
+column of row T of `{TASKS}/K/plan.md` (short path, no plan.md — the line `Files: …` of `{TASKS}/K/state.md`) by the
 project map (`tools/map/map.py`: a file's layer; a new file — the layer of the files of its dir); neither row nor line —
 exit 2; no map or layers — layers unknown: all sections are taken («in doubt — read»). The row's
 «context» column — `design.md` sections, topics of `sdk.topics`, `patterns`, `architecture`, measures `threats: Th…`.
@@ -61,7 +61,7 @@ sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import TERMS, en, forms, rx, which  # noqa: E402
 
 sys.path.insert(0, str(DF / "tools" / "modules"))
-from workdir import task_tmp  # noqa: E402 — the task's run files folder: packs are generated, never committed
+from workdir import TASKS_REL, task_dir, task_tmp  # noqa: E402 — the task folder; the run files folder: packs are generated, never committed
 
 CONFIG_ROLE = {"qa": "qa-tests"}  # recipe role → models config role
 ITEM_RE = re.compile(r"^(?:-|\d+[a-zа-я]?\.)\s")
@@ -264,7 +264,7 @@ def plan_row(project: Path, task: str, tid: str) -> dict | None:
                 out[col] = sep.join(vals)
         out[en("plan.col.id")] = tid
         return out
-    lines = read(project / "docs" / "tasks" / task / "plan.md")
+    lines = read(task_dir(project, task) / "plan.md")
     m = PATHS_FROM.search("\n".join(lines[:40]))
     cols = None
     for ln in lines:
@@ -280,9 +280,9 @@ def plan_row(project: Path, task: str, tid: str) -> dict | None:
 
 
 def state_row(project: Path, task: str) -> dict | None:
-    """Short path (no plan.md): the line `Files: a, b` of `docs/tasks/K/state.md` → {files: …} (`role-chain.md`, «Short
+    """Short path (no plan.md): the line `Files: a, b` of `{TASKS}/K/state.md` → {files: …} (`role-chain.md`, «Short
     path»)."""
-    for ln in read(project / "docs" / "tasks" / task / "state.md"):
+    for ln in read(task_dir(project, task) / "state.md"):
         label, sep, rest = ln.partition(":")
         if sep and which(label, "plan.col.files") and rest.strip():
             return {en("plan.col.files"): rest.strip()}
@@ -540,7 +540,7 @@ class Packer:
                         self.add(it["p"], path, numbered(lines, n), f", item {n}")
 
     def design_item(self, it: dict):
-        path = self.project / "docs" / "tasks" / self.task / "design.md"
+        path = task_dir(self.project, self.task) / "design.md"
         lines = read(path)
         parts, i, titles = self.ctx.get("design", []), 0, []
         heads = {t.replace("`", "").strip().casefold() for _, _, t in headings(lines)}
@@ -554,7 +554,7 @@ class Packer:
                 self.add(it["p"], path, hit[1], f", «{title}»")
 
     def threats_item(self, it: dict):
-        path = self.project / "docs" / "tasks" / self.task / "threats.md"
+        path = task_dir(self.project, self.task) / "threats.md"
         lines = read(path)
         for th in self.ctx.get("threats", []):
             rows = [ln for ln in lines if re.match(rf"^\|\s*{re.escape(th)}\s*\|", ln)]
@@ -992,10 +992,10 @@ def build_task(project: Path, task: str, tid: str, budget: int, cpt: float, arou
             f"Do not read the neighbours' implementation; if something is missing — Read by lines. {mapline}.\n\n"
             f"## Task files\n\n" + "\n".join(flist) + "\n\n")
     blocks: list[Block] = []
-    design = project / "docs" / "tasks" / task / "design.md"
+    design = task_dir(project, task) / "design.md"
     hit = by_title(read(design), en("pack.design.contracts"))
     if hit:
-        blocks.append(Block(1, f"docs/tasks/{task}/design.md, «{en('pack.design.contracts')}»", hit[1]))
+        blocks.append(Block(1, f"{disp(design, project)}, «{en('pack.design.contracts')}»", hit[1]))
     all_files, cache = project_files(project), {}
     for ref, body in (("calls of task file symbols outside the task", calls_block(project, own, all_files, cache)),
                       ("package test helpers", helpers_block(project, own, all_files, cache)),
@@ -1075,6 +1075,12 @@ def context_budget(card: dict | None, project: Path) -> int | None:
     return role_budget(card, runtime_fixed(project, card)) if card else None
 
 
+def no_files(task: str, tid: str) -> str:
+    """The line «no task files»: where the row and the short path line were looked for."""
+    return (f"no task files: row {tid} of {TASKS_REL}/{task}/plan.md or, on the short path, the line "
+            f"`Files: …` of {TASKS_REL}/{task}/state.md")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=("rules", "task", "orchestrator"))
@@ -1124,8 +1130,7 @@ def main():
                   "output, reserve and rule pack")
             return 2
         if not plan_row(project, a.task, a.id):
-            print(f"no task files: row {a.id} of docs/tasks/{a.task}/plan.md or, on the short path, the line "
-                  f"`Files: …` of docs/tasks/{a.task}/state.md")
+            print(no_files(a.task, a.id))
             return 2
         r = build_task(project, a.task, a.id, budget, cpt, a.around)
         out = task_tmp(project, a.task) / f"pack-{a.id}-context.md"
@@ -1148,8 +1153,7 @@ def main():
         print("no budget: --budget N or pack_budget in the role's model card (.jdi/models.json)")
         return 2
     if not plan_row(project, a.task, a.id):
-        print(f"no task files: row {a.id} of docs/tasks/{a.task}/plan.md or, on the short path, the line "
-              f"`Files: …` of docs/tasks/{a.task}/state.md")
+        print(no_files(a.task, a.id))
         return 2
     r = build_rules(project, a.task, a.id, role, budget, cpt, rc)
     out = task_tmp(project, a.task) / f"pack-{a.id}-{a.role}-rules.md"

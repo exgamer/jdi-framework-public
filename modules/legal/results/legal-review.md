@@ -1,6 +1,6 @@
 # Form: contract review
 
-File `docs/tasks/<key>/legal-review.md`. `verify.py` parses the sections and lines below: do not rename.
+File `{TASKS}/<key>/legal-review.md`. `verify.py` parses the sections and lines below: do not rename.
 
 ```markdown
 # Review: <document>

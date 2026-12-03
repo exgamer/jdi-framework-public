@@ -1,6 +1,6 @@
 # Direction module "book and course"
 
-Plan `docs/tasks/<key>/book-plan.md` (kind, prerequisites, environment, style; chapters with file, word count, goal, topics, status; glossary) and chapters in project files. `verify.py` checks: the plan lines and chapter goals and topics, a written chapter in place (file, heading as in the plan), volume within the plan («~N» — ±20 %), a course chapter's exercise with an expected result, no forbidden spellings of glossary terms; `planned` chapters — numbering only. Plot, structure and consistent style are checked by `critic`.
+Plan `{TASKS}/<key>/book-plan.md` (kind, prerequisites, environment, style; chapters with file, word count, goal, topics, status; glossary) and chapters in project files. `verify.py` checks: the plan lines and chapter goals and topics, a written chapter in place (file, heading as in the plan), volume within the plan («~N» — ±20 %), a course chapter's exercise with an expected result, no forbidden spellings of glossary terms; `planned` chapters — numbering only. Plot, structure and consistent style are checked by `critic`.
 
 - Connecting: `{"name": "book", "source": "{DF}/modules/book"}` in the `modules` list of the project's `.jdi/modules.json`, then `install.sh <project>` — installs `jdi-writer`.
 - Chain (slot `chain`): `analyst` → `jdi-writer:program` → `critic:critic`.

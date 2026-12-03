@@ -55,7 +55,7 @@ devtools protocol — the page's CSP stays on; none — «axe: not installed» i
 At most 5 lines per tag, then a counter; a total line at the end.
 
 `--last`: the newest run of exactly that key and whether the content it saw is the current one — the client folder
-(`cwd` of the app) and `docs/tasks/<KEY>/design/`: tracked files by blob, changed and untracked ones by content (a commit
+(`cwd` of the app) and `{TASKS}/<KEY>/design/`: tracked files by blob, changed and untracked ones by content (a commit
 without a content change keeps it current).
 
 Under the machine slot of `tools/selfcheck/selfcheck.py` (the project's run lock and one of `DF_MACHINE_SLOTS`).
@@ -780,11 +780,13 @@ def blob(p: Path) -> str:
 
 def scope_files(project: Path, scope: Path, task: str | None) -> dict[str, str]:
     """path → blob id of the files the check sees: the client folder — tracked ones from the index, changed and
-    untracked ones from their content (outside git — all from content); the task's mockups `docs/tasks/<KEY>/design/`."""
-    out = {}
+    untracked ones from their content (outside git — all from content); the task's mockups `{TASKS}/<KEY>/design/`;
+    task folders (both layouts) are not the client's files."""
+    import workdir  # noqa: PLC0415 — the task folders' owner
+    out, tasks = {}, workdir.task_prefixes()
     git = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=scope, capture_output=True, text=True)
     if git.returncode == 0:
-        spec = ["--", ".", ":!.jdi", ":!docs/tasks"]
+        spec = ["--", ".", ":!.jdi"] + [":!" + t.rstrip("/") for t in tasks]
         staged = subprocess.run(["git", "ls-files", "-s"] + spec, cwd=scope, capture_output=True, text=True).stdout
         for line in staged.splitlines():
             meta, _, f = line.partition("\t")
@@ -796,10 +798,10 @@ def scope_files(project: Path, scope: Path, task: str | None) -> dict[str, str]:
     else:
         for p in sorted(scope.rglob("*")):
             rel = p.relative_to(scope)
-            if p.is_file() and not SKIP_DIRS & set(rel.parts) and rel.parts[:2] != ("docs", "tasks"):
+            if p.is_file() and not SKIP_DIRS & set(rel.parts) and not rel.as_posix().startswith(tasks):
                 out[rel.as_posix()] = blob(p)
     if task:
-        design = project / "docs" / "tasks" / task / "design"
+        design = workdir.task_dir(project, task) / "design"
         for p in sorted(design.rglob("*")) if design.is_dir() else []:
             if p.is_file():
                 out[":design/" + p.relative_to(design).as_posix()] = blob(p)
@@ -934,8 +936,12 @@ def main() -> int:
     project = Path(a.project).resolve()
     if not project.is_dir():
         return not_run(f"{project} is not a folder")
-    if a.task and not re.fullmatch(r"[\w.-]+", a.task):
-        return not_run(f"--task {a.task} — letters, digits, «.», «_», «-»")
+    if a.task:
+        import workdir  # noqa: PLC0415 — the task key rule's owner
+        try:
+            workdir.check_key(a.task)
+        except ValueError:
+            return not_run(f"--task {a.task} — letters, digits, «.», «_», «-» (not «.» or «..»)")
     if a.last:
         return last_run(project, a.task) if a.task else not_run("--last needs --task")
     try:

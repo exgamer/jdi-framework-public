@@ -18,11 +18,11 @@ Sources (each — its own tool's parser where one exists):
 - `framework` — `.jdi/framework/VERSION` (install), in the framework repository itself — its git HEAD;
   `modules` — the project list (`tools/modules/manifest.py`), kind from each module's `module.json`;
   `autonomy` — `tools/guard/guard.py` autonomy; `stops` — `.jdi/stops.jsonl` (`guard.record`: fired stops — ids, the runtime's own with context and threshold numbers);
-- `tasks` — `docs/tasks/<key>/`: status and «Now» — `tools/journal/journal.py`; plan waves — `plan.md` task table;
+- `tasks` — `{TASKS}/<key>/`: status and «Now» — `tools/journal/journal.py`; plan waves — `plan.md` task table;
   checks — `checks.jsonl` of the project and of nested repositories (`journal.check_rows`, `tools/selfcheck/selfcheck.py`); review — `review.md` Summary tables (one per round);
   open rules-log rows — journal.py, the review date — the line `Review: <date>`; role acceptance — `attempt`/`next` rows of `checks.jsonl`; usage — agent rows of
   `.jdi/metrics.jsonl` by role (fixed set), model and the coordinator's stage labels;
-- `parallel` — `docs/parallel/<name>/`: stages — `tools/parallel/parallel.py` (program.md), merges — `merges.jsonl`,
+- `parallel` — program folders `workdir.parallel_dir(<project>, <name>)`: stages — `tools/parallel/parallel.py` (program.md), merges — `merges.jsonl`,
   open questions — `questions/`, watch events — `events.jsonl` (kind `machine` — machine load);
 - `metrics` — `.jdi/metrics.jsonl`: per group the last row against the median of previous ones (`metrics.py` rule);
 - `health` — `tools/health/health.py`: spend out of line, framework parts that stopped working;
@@ -45,6 +45,7 @@ DF = Path(__file__).resolve().parents[2]
 for sub in ("journal", "resume", "lang", "modules", "guard", "parallel", "metrics", "plan"):
     sys.path.insert(0, str(DF / "tools" / sub))
 import journal  # noqa: E402
+import workdir  # noqa: E402 — task and program folders
 from terms import forms, rx, starts, which  # noqa: E402
 
 STOPS_SHOWN = 20
@@ -361,7 +362,7 @@ def tasks(project: Path, only: str | None = None) -> list[dict]:
     for t in journal.collect(project):
         if only and t["key"] != only:
             continue
-        d = project / "docs" / "tasks" / t["key"]
+        d = workdir.tasks_root(project) / t["key"]  # a listed folder — its name as it is
         place, nxt, src = now_of(d)
         waits = next((v for k, v in WAITS.items() if k in t["status"]), None)
         out.append({
@@ -389,7 +390,7 @@ def tasks(project: Path, only: str | None = None) -> list[dict]:
 
 
 def parallel(project: Path) -> list[dict] | None:
-    root = project / "docs" / "parallel"
+    root = project / workdir.PARALLEL_REL
     if not root.is_dir():
         return None
     import parallel as par
@@ -509,7 +510,7 @@ def collect(project: Path, task: str | None = None) -> dict:
     out = {"schema": SCHEMA, "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "project": str(project), "jdi": jdi}
     if not jdi:  # task folders without an install (an old framework version) — said, not read: their format is unknown
-        out["tasks_dir"] = (project / "docs" / "tasks").is_dir()
+        out["tasks_dir"] = any((project / p).is_dir() for p in workdir.task_prefixes())
         return out
     import settings as settings_owner  # noqa: PLC0415 — `.jdi/settings.json`'s owner (tools/modules is on the path)
     settings = settings_owner.read(project)

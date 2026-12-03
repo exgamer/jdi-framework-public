@@ -1,6 +1,6 @@
 # Form: bug report
 
-File `docs/tasks/<key>/bug-report.md` — a defect for the tracker, from production or from testing. Missing or empty required section → `bug report not ready: <sections>`. Fixing a bug in code — `/jdi-fix`, not this form.
+File `{TASKS}/<key>/bug-report.md` — a defect for the tracker, from production or from testing. Missing or empty required section → `bug report not ready: <sections>`. Fixing a bug in code — `/jdi-fix`, not this form.
 
 ```markdown
 # Bug: <what is wrong> when <condition>

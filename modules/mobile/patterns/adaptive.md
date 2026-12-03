@@ -31,4 +31,4 @@ Edge-to-edge, insets, system back, dark theme, large screens and foldables. The 
 
 ## <a id="mockup"></a>Building from a mockup
 
-A task's approved mockups — `docs/tasks/<key>/design/` (`ux.md`, `ui.md` beside them: states, content, tokens, components). Tokens go into the app's theme first (colors, type scale, spacing — one source for both platforms where the project shares it); screens use the theme, not values from the mockup. What the mockup does not show (a platform pattern, a font scale, a safe area, landscape) — the platform's conventions and this file, or a question; never an invented layout.
+A task's approved mockups — `{TASKS}/<key>/design/` (`ux.md`, `ui.md` beside them: states, content, tokens, components). Tokens go into the app's theme first (colors, type scale, spacing — one source for both platforms where the project shares it); screens use the theme, not values from the mockup. What the mockup does not show (a platform pattern, a font scale, a safe area, landscape) — the platform's conventions and this file, or a question; never an invented layout.

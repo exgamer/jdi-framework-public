@@ -37,7 +37,7 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
 from manifest import chain, manifests, project_modules  # noqa: E402
-from workdir import work_path  # noqa: E402
+from workdir import task_prefixes, work_path  # noqa: E402
 from terms import forms  # noqa: E402 — tools/lang, on the path via manifest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dbenv  # noqa: E402 — tables and environment variables
@@ -45,9 +45,10 @@ import dbenv  # noqa: E402 — tables and environment variables
 CACHE = Path.home() / ".cache" / "jdi"
 MAP = Path(".jdi") / "map" / "map.json"
 SCHEMA = 2
-SKIP_DIRS = {"node_modules", "vendor", ".git", ".claude", ".jdi", ".opencode"}  # walk without git; task artifacts — docs/tasks/
-EXCLUDE = [":(exclude).claude", ":(exclude).jdi", ":(exclude).opencode", ":(exclude)docs/tasks"]
-NOT_PROJECT = (".jdi/", ".claude/", ".opencode/", "docs/tasks/")  # install copies and task artifacts — not project code
+TASK_DIRS = task_prefixes()  # task folders, new and old layout — artifacts, not project code
+SKIP_DIRS = {"node_modules", "vendor", ".git", ".claude", ".jdi", ".opencode"}  # walk without git; task folders — TASK_DIRS
+EXCLUDE = [":(exclude).claude", ":(exclude).jdi", ":(exclude).opencode", *(f":(exclude){p.rstrip('/')}" for p in TASK_DIRS)]
+NOT_PROJECT = (".jdi/", ".claude/", ".opencode/", *TASK_DIRS)  # install copies and task artifacts — not project code
 TAIL = 300
 INDEX_LINES, SECTION_LINES = 60, 150
 NO_SLOT = "no map: the project modules have no map.build slot — skip: Grep/Read (core/modules.md, «Slots»)"
@@ -62,7 +63,7 @@ def git(project: Path, *args) -> str | None:
 
 def tree_state(project: Path, inputs: list[str] | None) -> tuple[str, str]:
     """(HEAD, input hash): content of files the generators read (name endings `inputs` of parts; None — all), except
-    `.claude/` and `docs/tasks/`. Git — index blobs, the unstaged diff and new files (a commit without input changes
+    `.claude/` and task folders (`TASK_DIRS`). Git — index blobs, the unstaged diff and new files (a commit without input changes
     does not age the map); no git — a walk by mtime and size without `node_modules`, `vendor`, `.git`."""
     head = (git(project, "rev-parse", "HEAD") or "").strip()
     h = hashlib.sha1()
@@ -80,7 +81,7 @@ def tree_state(project: Path, inputs: list[str] | None) -> tuple[str, str]:
         return head or "no commit", h.hexdigest()[:16]
     for top, dirs, files in os.walk(project):
         rel = os.path.relpath(top, project)
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not (rel == "docs" and d == "tasks"))
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and Path(rel, d).as_posix() + "/" not in TASK_DIRS)
         for name in sorted(files):
             if inputs and not name.endswith(tuple(inputs)):
                 continue

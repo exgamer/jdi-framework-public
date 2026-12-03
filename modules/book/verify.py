@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-Plan — `docs/tasks/<key>/book-plan.md`: lines «Kind:», «Prerequisites:», «Environment:», «Style:» filled. Table
+Plan — `{TASKS}/<key>/book-plan.md`: lines «Kind:», «Prerequisites:», «Environment:», «Style:» filled. Table
 «## Chapters» (# | chapter | file | words from | words to | goal | topics | status): numbers 1, 2, … in order, goal and
 topics filled; status «planned» — the chapter is not written yet, its file is not checked; otherwise the file exists
 (path from the project root), first line `# <chapter>`, words (without code blocks) within «from»–«to» («~N» in «from» —
@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term, starts  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 
 def tables(lines):
@@ -41,7 +43,12 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    root, rel = Path(sys.argv[1]).resolve(), f"docs/tasks/{sys.argv[2]}/book-plan.md"
+    root = Path(sys.argv[1]).resolve()
+    try:
+        rel = (workdir.task_dir(root, sys.argv[2]) / "book-plan.md").relative_to(root).as_posix()
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
     if not (root / rel).is_file():
         print(f"no {rel} — nothing to check")
         return 2

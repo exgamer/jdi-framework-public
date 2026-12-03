@@ -1,6 +1,6 @@
 # Form: estimate
 
-File `docs/tasks/<key>/estimate.md`. The team gives the estimate; the model proposes. Team estimate (story points, sizes) ≠ `/jdi` agent cost.
+File `{TASKS}/<key>/estimate.md`. The team gives the estimate; the model proposes. Team estimate (story points, sizes) ≠ `/jdi` agent cost.
 
 ```markdown
 # Estimate: <epic or task>

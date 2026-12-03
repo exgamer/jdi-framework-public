@@ -28,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import go_silence as SILENCE  # noqa: E402,N812  — silence profile for diffs (tools/lint/diff_silence.py)
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "lang"))
 from terms import en, rx  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "modules"))
+import workdir  # noqa: E402  — the task folder prefixes
 
 CACHE = lint.CACHE
 
@@ -542,7 +544,7 @@ def swag_fresh(project: Path, base) -> int:
     def found(*extra):
         out = subprocess.run(["git", "ls-files", *extra, "*swagger.json"], cwd=project, capture_output=True, text=True).stdout
         return [f for f in out.split() if not any(x in "/" + f for x in ("/vendor/", "testdata", "/node_modules/"))
-                and not f.startswith((".jdi/", "docs/tasks/"))]  # the framework copy's examples, task artifacts
+                and not f.startswith((".jdi/", *workdir.task_prefixes()))]  # the framework copy's examples, task artifacts
     docs = found() or found("--others")
     why = ("swag is not installed" if not shutil.which("swag") else "no swagger.json in git or on disk" if not docs
            else "no changed .go files" if base and not changed_go_files(project, base) else "")

@@ -25,10 +25,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "tools" / "lint"))
 import greps  # noqa: E402  — file scope and line rules of the chain
 import lint  # noqa: E402  — core dispatcher: profiles of the chain
+sys.path.insert(0, str(HERE.parents[2] / "tools" / "modules"))
+import workdir  # noqa: E402  — the task folder prefixes
 
 STACK = "vue"
 CODE = (".vue", ".ts", ".js", ".mjs", ".mts", ".tsx", ".jsx")
-SKIP = ("node_modules/", ".nuxt/", ".output/", "dist/", "coverage/", ".jdi/", "docs/tasks/")
+SKIP = ("node_modules/", ".nuxt/", ".output/", "dist/", "coverage/", ".jdi/", *workdir.task_prefixes())
 SFC_MAX = 300  # `conventions.md` item 5: a `.vue` file over ~300 lines mixing markup and logic
 RULES = {  # id: (tag, message)
     "sfc-size": ("class-too-long", f"a .vue file over {SFC_MAX} lines with markup and logic — split: logic to a composable, parts to child components"),

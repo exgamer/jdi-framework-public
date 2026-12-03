@@ -1,6 +1,6 @@
 # Form: PRD
 
-File `docs/tasks/<key>/prd.md`. `verify.py` parses the sections and lines below: do not rename sections and labels.
+File `{TASKS}/<key>/prd.md`. `verify.py` parses the sections and lines below: do not rename sections and labels.
 
 ```markdown
 # PRD: <product or feature>

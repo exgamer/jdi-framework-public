@@ -88,7 +88,7 @@ Safety:
 - Secrets and personal data are never printed (`core/principles.md`, "Secrets stay out of context", `#live-data`).
 
 Who and cost:
-- In the audit — a `jdi-qa` agent per area (mode `tests`, brief: task key `audit-<YYYY-MM-DD>` — the date in the report name, its artifacts and tests list in `docs/tasks/audit-<YYYY-MM-DD>/`, the same key for `selfcheck.py --task`; the findings with `file:line` and scenario), up to 3 in parallel. It writes only tests, no fix.
+- In the audit — a `jdi-qa` agent per area (mode `tests`, brief: task key `audit-<YYYY-MM-DD>` — the date in the report name, its artifacts and tests list in `{TASKS}/audit-<YYYY-MM-DD>/`, the same key for `selfcheck.py --task`; the findings with `file:line` and scenario), up to 3 in parallel. It writes only tests, no fix.
 - Only [SECURITY] findings, by priority. Cap — 10 per audit; the rest — «not confirmed — over the cap». Say the cap in the report.
 - A [WARNING] security finding (`security.md#unconfirmed`) — tested only within the cap. A failing test makes it [SECURITY].
 

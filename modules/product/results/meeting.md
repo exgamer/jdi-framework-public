@@ -1,6 +1,6 @@
 # Form: meeting notes
 
-File `docs/tasks/<key>/meeting.md`.
+File `{TASKS}/<key>/meeting.md`.
 
 ```markdown
 # Meeting: <topic>, <date>

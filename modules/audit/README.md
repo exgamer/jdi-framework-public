@@ -34,13 +34,17 @@ repos:
 ```
 
 - `manifest.py init <ws>` — the wizard; `add-repo`, `edit`, `confirm` — edits; `check` — validation.
-- `audit.py pin|scan|map|merge|delta|status <ws>` — the phases done by script; the run — `<ws>/docs/tasks/system-audit-<date>/`.
+- `audit.py pin|scan|map|merge|delta|status <ws>` — the phases done by script; the run — `<ws>/{TASKS}/system-audit-<date>/`.
   `pin` puts the clones without the user's «yes» into `untrusted_code` of `<ws>/.jdi/settings.json` (`tools/guard/untrusted.py`):
   `lint.py`, `selfcheck.py` do not run them on this machine; the module's stop `audit-repo-run` (`guard.json`) keeps
   every agent but Phase 8 `jdi-qa` and the design agent from running the repositories' code.
   `pin --key <run>` again: the phase marks stay while every commit stays; a moved commit drops the later ones. A local
   path in the manifest — only with `pin --allow-local`. `pin --ref <id>=<branch>` — another branch for this run only
-  (`state.json`, the manifest unchanged). `status` warns when the framework copy is behind its clone.
+  (`state.json`, the manifest unchanged). `pin` also prints, without changing the exit code: a module of a connected pack
+  (`settings.json` `packs`) that fits a clone by its `detect` but is not in the copy — `install.sh --update --stack <module>`
+  and pin again (a pack folder's `module.json` is read, a git URL is never fetched; the source is not printed); and two
+  repositories of different addresses pinned to one commit — `--ref <id>=<branch>` or `manifest.py edit … ref=`. An address
+  with credentials never reaches `state.json` or git's error lines. `status` warns when the framework copy is behind its clone.
   `merge` asks about an agent's level two steps off its tag's catalog row (`--level <id>=catalog|<tag>`: the catalog's level, or another tag whose row holds the agent's level); `delta` counts
   apart a moved file or line, a level changed by the method and a finding gone with the scope.
   `pin --lang ru|en` — the run's language (default ru): the agents' briefs, diagrams, task titles, the report.

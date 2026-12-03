@@ -39,10 +39,10 @@
     {
       "id": "git-add-task-artifacts",
       "tool": "Bash",
-      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s['\\\"]?(?:\\./)?docs/tasks(?:/\\S*)?['\\\"]?(?:\\s|$))",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+add\\b(?=[\\s\\S]*\\s['\\\"]?(?:\\S*/)?\\.jdi(?:/tasks(?:/\\S*)?|/)?['\\\"]?(?:\\s|$))",
       "setting": {"task_artifacts": "local"},
       "decision": "deny",
-      "reason": "Task artifacts `docs/tasks/` stay local in this project (`.jdi/settings.json` `task_artifacts`, default `local`; the user chooses the value, the agent does not change it): `git add` without them (approaches/process/git.md, «Commits»)."
+      "reason": "Task artifacts `.jdi/tasks/` stay local in this project (`.jdi/settings.json` `task_artifacts`, default `local`; the user chooses the value, the agent does not change it): `git add` without them (approaches/process/git.md, «Commits»)."
     },
     {
       "id": "mr-attribution",
@@ -154,33 +154,33 @@
       "id": "review-edit",
       "tool": "Edit",
       "agent": "^jdi-review$",
-      "path": "^(?!docs/tasks/[^/]+/(?:[^/]+/)?review(?:-design)?\\.md$|/)",
+      "path": "^(?!\\.jdi/tasks/[^/]+/(?:[^/]+/)?review(?:-design)?\\.md$|/)",
       "decision": "deny",
-      "reason": "The only project files this role writes are docs/tasks/<key>/review.md, review-design.md (UI design review) and <key>/<sub>/review.md of a subtask; temp files — outside the project (approaches/process/subagent.md)."
+      "reason": "The only project files this role writes are .jdi/tasks/<key>/review.md, review-design.md (UI design review) and <key>/<sub>/review.md of a subtask; temp files — outside the project (approaches/process/subagent.md)."
     },
     {
       "id": "factcheck-edit",
       "tool": "Edit",
       "agent": "^jdi-factcheck$",
-      "path": "^(?!docs/tasks/[^/]+/factcheck\\.md$|/)",
+      "path": "^(?!\\.jdi/tasks/[^/]+/factcheck\\.md$|/)",
       "decision": "deny",
-      "reason": "The only project file this role writes is docs/tasks/<key>/factcheck.md; temp files — outside the project (approaches/process/subagent.md)."
+      "reason": "The only project file this role writes is .jdi/tasks/<key>/factcheck.md; temp files — outside the project (approaches/process/subagent.md)."
     },
     {
       "id": "critic-edit",
       "tool": "Edit",
       "agent": "^jdi-critic$",
-      "path": "^(?!docs/tasks/[^/]+/critique\\.md$|/)",
+      "path": "^(?!\\.jdi/tasks/[^/]+/critique\\.md$|/)",
       "decision": "deny",
-      "reason": "The only project file this role writes is docs/tasks/<key>/critique.md; temp files — outside the project (approaches/process/subagent.md)."
+      "reason": "The only project file this role writes is .jdi/tasks/<key>/critique.md; temp files — outside the project (approaches/process/subagent.md)."
     },
     {
       "id": "security-edit",
       "tool": "Edit",
       "agent": "^jdi-security$",
-      "path": "^(?!docs/tasks/[^/]+/(?:threats|plan)\\.md$|/)",
+      "path": "^(?!\\.jdi/tasks/[^/]+/(?:threats|plan)\\.md$|/)",
       "decision": "deny",
-      "reason": "The security engineer writes only docs/tasks/<key>/threats.md and the measures in plan.md; temp files — outside the project (approaches/process/subagent.md)."
+      "reason": "The security engineer writes only .jdi/tasks/<key>/threats.md and the measures in plan.md; temp files — outside the project (approaches/process/subagent.md)."
     },
     {
       "id": "subagent-git-write",
@@ -196,15 +196,15 @@
       "agent": "^jdi-(review|security|factcheck|critic)$",
       "command": "^(?:sed\\b[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[\\s\\S]*\\s(?-i:-[pn]?i)(?:\\s|\\.|$)|patch\\b(?![\\s\\S]*--dry-run)|(?:rm|rmdir|unlink)\\b[\\s\\S]*\\s(?!-|'?/|'?\\$)\\S|find\\b[\\s\\S]*\\s-delete\\b|truncate\\b|(?:gofmt|goimports)\\b[\\s\\S]*\\s-w\\b|(?:php-cs-fixer|pint|phpcbf|rector)\\b(?![\\s\\S]*--(?:dry-run|test)\\b)|[\\s\\S]*\\s--fix\\b|composer\\s+(?:install|update|require|remove)\\b|go\\s+(?:mod\\s+(?:tidy(?![\\s\\S]*\\s-diff\\b)|vendor)|get|generate)\\b)",
       "decision": "deny",
-      "reason": "Reviewer, security, fact-checker and critic do not change the project: the command writes to the project (sed -i, rm, patch, a formatter that writes, installing dependencies) — forbidden; the report goes only to docs/tasks/<key>/ (approaches/process/subagent.md)."
+      "reason": "Reviewer, security, fact-checker and critic do not change the project: the command writes to the project (sed -i, rm, patch, a formatter that writes, installing dependencies) — forbidden; the report goes only to .jdi/tasks/<key>/ (approaches/process/subagent.md)."
     },
     {
       "id": "task-artifact-shell-write",
       "tool": "Bash",
       "agent": "^jdi-(?!(?:review|critic|factcheck)$)",
-      "write": "^docs/tasks/.+\\.md$",
+      "write": "^\\.jdi/tasks/.+\\.md$",
       "decision": "deny",
-      "reason": "A task artifact (docs/tasks/**/*.md) is written by a shell command (`>`, `>>`, `tee`, a heredoc): use Edit/Write — a shell command can paste output into the artifact."
+      "reason": "A task artifact (.jdi/tasks/**/*.md) is written by a shell command (`>`, `>>`, `tee`, a heredoc): use Edit/Write — a shell command can paste output into the artifact."
     },
     {
       "id": "subagent-rules-log",
@@ -218,7 +218,7 @@
       "id": "subagent-plan-edit",
       "tool": "Edit",
       "agent": "^jdi-(?!architect$|security$)",
-      "path": "(?:^|/)docs/tasks/[^/]+/plan\\.md$",
+      "path": "(?:^|/)\\.jdi/tasks/[^/]+/plan\\.md$",
       "decision": "deny",
       "reason": "plan.md is written by the architect (the security engineer — its measures) and the orchestrator (status, «Now»): return the change as a question (approaches/process/subagent.md)."
     },
@@ -234,17 +234,17 @@
       "id": "interpreter-file-write",
       "tool": "Bash",
       "agent": "^jdi-",
-      "command": "^(?:(?:uv|poetry|pipenv)\\s+run\\s+)?(?:python[\\d.]*|node|nodejs|deno|bun|php|ruby)\\b[\\s\\S]*?(?:\\b(?:open|fopen)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\bPath\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents|File\\.write)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*[,)]|\\$?\\b(\\w+)[\\s'\"\\\\]*=[\\s'\"\\\\]*(?:(?:pathlib\\.)?Path\\([\\s'\"\\\\]*)?(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|docs/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)?[\\s\\S]{0,4000}?(?:\\b\\1[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:open|fopen)\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents)[\\s'\"\\\\]*\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,))",
+      "command": "^(?:(?:uv|poetry|pipenv)\\s+run\\s+)?(?:python[\\d.]*|node|nodejs|deno|bun|php|ruby)\\b[\\s\\S]*?(?:\\b(?:open|fopen)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|\\.jdi/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\bPath\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|\\.jdi/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents|File\\.write)[\\s'\"\\\\]*\\([\\s'\"\\\\]*(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|\\.jdi/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*[,)]|\\$?\\b(\\w+)[\\s'\"\\\\]*=[\\s'\"\\\\]*(?:(?:pathlib\\.)?Path\\([\\s'\"\\\\]*)?(?!~|\\$|(?:/(?:[^\\s'\"\\\\<>|;&(),=]*?/)?tmp/|\\.jdi/tmp/|tmp/|[^\\s'\"\\\\<>|;&(),=]*?(?:/private/|/var/folders/|/dev/|scratchpad/)))[^\\s'\"\\\\<>|;&(),=]*?(?:\\.(?:go|php|ts|tsx|js|jsx|vue|py|rb|kt|java|swift|dart)|\\.jdi/tasks/[^\\s'\"\\\\<>|;&(),=]+\\.md)(?![\\w.])[\\s'\"\\\\]*\\)?[\\s\\S]{0,4000}?(?:\\b\\1[\\s'\"\\\\]*\\.[\\s'\"\\\\]*write_(?:text|bytes)\\b|\\b(?:open|fopen)\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,[\\s'\"\\\\]*(?:mode[\\s'\"\\\\]*=[\\s'\"\\\\]*)?(?:[rbt]*[wax+])|\\b(?:(?:write|append|output)File(?:Sync)?|createWriteStream|file_put_contents)[\\s'\"\\\\]*\\([\\s'\"\\\\]*\\$?\\1[\\s'\"\\\\]*,))",
       "decision": "deny",
-      "reason": "Code and task artifacts (docs/tasks/**/*.md) are edited with Edit/Write, not an inline interpreter script (`python3 - <<EOF`, `python3 -c`, `node -e`, `php -r` writing the file): Edit fails on a wrong match and the harness tracks the file, a script write corrupts it silently (approaches/process/subagent.md). Temp files — outside the project; a project generator script (`python3 scripts/gen.py`) — allowed."
+      "reason": "Code and task artifacts (.jdi/tasks/**/*.md) are edited with Edit/Write, not an inline interpreter script (`python3 - <<EOF`, `python3 -c`, `node -e`, `php -r` writing the file): Edit fails on a wrong match and the harness tracks the file, a script write corrupts it silently (approaches/process/subagent.md). Temp files — outside the project; a project generator script (`python3 scripts/gen.py`) — allowed."
     },
     {
       "id": "task-artifact-inplace-edit",
       "tool": "Bash",
       "agent": "^jdi-",
-      "command": "\\b(?:sed|perl)\\b[^|;&\\n]*\\s-[a-zA-Z]*i[a-zA-Z.]*(?:\\s|=|$)[^|;&\\n]*\\bdocs/tasks/[^\\s'\"|;&]+\\.md\\b",
+      "command": "\\b(?:sed|perl)\\b[^|;&\\n]*\\s-[a-zA-Z]*i[a-zA-Z.]*(?:\\s|=|$)[^|;&\\n]*\\.jdi/tasks/[^\\s'\"|;&]+\\.md\\b",
       "decision": "deny",
-      "reason": "A task artifact (docs/tasks/**/*.md) is edited in place by `sed -i`/`perl -i`: use Edit — a regex replace in place corrupts the artifact silently (approaches/process/subagent.md)."
+      "reason": "A task artifact (.jdi/tasks/**/*.md) is edited in place by `sed -i`/`perl -i`: use Edit — a regex replace in place corrupts the artifact silently (approaches/process/subagent.md)."
     },
     {
       "id": "review-network",
@@ -273,14 +273,14 @@
     {
       "id": "parallel-files-edit",
       "tool": "Edit",
-      "path": "(?:^|^/.*/)docs/parallel/[^/]+/(?:decisions\\.md|questions/[^/]+\\.md)$|^/.*/docs/parallel/[^/]+/program\\.md$",
+      "path": "(?:^|^/.*/)\\.jdi/parallel/[^/]+/(?:decisions\\.md|questions/[^/]+\\.md)$|^/.*/\\.jdi/parallel/[^/]+/program\\.md$",
       "decision": "deny",
       "reason": "Only `parallel.py <cmd>` writes a /jdi-parallel program's decisions.md, questions/ and another copy's program.md (approaches/process/parallel.md)."
     },
     {
       "id": "parallel-files-cmd",
       "tool": "Bash",
-      "command": "^(?:sed\\b[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[\\s\\S]*\\s(?-i:-[pn]?i)(?:\\s|\\.|$))[\\s\\S]*docs/parallel/[^/\\s'\\\"]+/(?:decisions\\.md|questions/[^/\\s'\\\"]+\\.md)(?=$|[\\s'\\\"])",
+      "command": "^(?:sed\\b[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[\\s\\S]*\\s(?-i:-[pn]?i)(?:\\s|\\.|$))[\\s\\S]*\\.jdi/parallel/[^/\\s'\\\"]+/(?:decisions\\.md|questions/[^/\\s'\\\"]+\\.md)(?=$|[\\s'\\\"])",
       "decision": "deny",
       "reason": "Only `parallel.py <cmd>` writes a /jdi-parallel program's decisions.md, questions/ and another copy's program.md (approaches/process/parallel.md)."
     }

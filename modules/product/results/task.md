@@ -1,6 +1,6 @@
 # Form: story
 
-File `docs/tasks/<key>/task.md` — one story (INVEST: independent, valuable, small, testable): system behaviour through the user's eyes, no technical decisions — those go to technical tasks (`tech-task.md`). Missing or empty required section → `task not ready: <sections>`.
+File `{TASKS}/<key>/task.md` — one story (INVEST: independent, valuable, small, testable): system behaviour through the user's eyes, no technical decisions — those go to technical tasks (`tech-task.md`). Missing or empty required section → `task not ready: <sections>`.
 
 ```markdown
 # Task: <role> can <action>

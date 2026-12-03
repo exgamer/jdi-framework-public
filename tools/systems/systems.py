@@ -67,6 +67,8 @@ from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from repo_url import credential_note  # noqa: E402
 
 COLUMNS = ("ID", "System", "Direction", "Contract", "Purpose", "Source", "Date")
 KEYS = ("id", "system", "direction", "contract", "purpose", "source", "date")
@@ -512,6 +514,9 @@ def main(argv=None) -> int:
             if block:
                 print("\n".join(block))
         elif a.cmd == "link-audit":
+            mask = ctxmod().origin_of(project)[1]
+            if mask:
+                print(credential_note(project.name, mask))
             cid = ctxmod().link(project, Path(a.ws).expanduser(), a.component)
             print(f"linked: {project.name} → component {cid} of {Path(a.ws).expanduser().resolve()} (this machine, not in git)")
             print("\n".join(ctxmod().hooks(project)))

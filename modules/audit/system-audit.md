@@ -12,7 +12,7 @@ the core, a direction, a stack — and this file links to it; a check written on
 - **Workspace** — a folder outside the system's repositories with the framework installed (`install.sh <workspace>`;
   installed before the wizard wrote `system.yaml` — `install.sh --update <workspace>` after it, `audit.py pin` stops until then):
   `system.yaml`, the audit's own clones `repos/<id>/` (ignored), a run — the task folder
-  `docs/tasks/system-audit-<YYYY-MM-DD>[-N]/` (a second run of the day — the next `-N`). Nothing is written into the
+  `{TASKS}/system-audit-<YYYY-MM-DD>[-N]/` (a second run of the day — the next `-N`). Nothing is written into the
   user's repositories; confirmation tests are written only in the clone.
 - **Agents' project root** — the workspace (`{DF}` — its `.jdi/framework`); the target — the clone, its stack — the clone's
   slot table in `brief.md` of the run (`audit.py pin`: by detection plus the direction of its role and the
@@ -20,12 +20,12 @@ the core, a direction, a stack — and this file links to it; a check written on
   into the clone). Each role keeps its
   own contract: it writes only the files its stops allow (a review — `<id>/review.md` of the run).
 - **Manifest** `system.yaml` — the user gives only the repositories (a link or a path, a branch); the rest is detected and
-  shown to confirm: stack — the repository's modules, role — the stack chain's direction, trust zone — by role, what stands in front (`front`: ingress,
+  shown to confirm: stack — by detection only (the repository's own module list is untrusted input and is not read), role — the stack chain's direction, else the `signs` of the modules (`package.json` dependencies; two roles — shown «detected — confirm»), trust zone — by role, what stands in front (`front`: ingress,
   gateway, WAF, mesh, NetworkPolicy, rate limit, TLS) — by the deploy files, else a question (`approaches/process/security.md#front`), links —
   the system map, tracker — the workspace modules; the project's decisions (`decisions`) — asked with the repositories
   (`#decisions`). Format, keys and defaults — `modules/audit/manifest.py`, an example — `modules/audit/README.md`; a reference system with seeded defects — `modules/audit/examples/system/README.md`.
 - First run — `manifest.py init` (a wizard of questions); an edit — one command (`add-repo`, `edit`, `confirm`); `check`
-  before each run.
+  before each run. `edit` and `add-repo` check the edited record: its errors — nothing is saved (exit 1); errors elsewhere — warnings, saved. A link with credentials (a password, or any user in `http(s)://`) is refused by `init` and `add-repo` and is a `check` error (SSH or a credential helper): the token never reaches a clone or a run folder.
 - A local path is read as it is locally: for what runs in production — the link (`core/principles.md#checked-state`). The user's local copy of a linked repository — `local` of the repository (`manifest.py init --local-dir`, the wizard asks): `pin` clones from the server with `--reference` to it — fast, the state stays the server's.
   `audit.py pin` takes a local path only with `--allow-local`.
 
@@ -102,7 +102,8 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   - None listed — the report says «decisions: not listed». It is not a failure.
 - **System threat model** — per edge of C2: the trust boundary it crosses and what proves each side — the link question
   of `security.md` ("`design` mode — threat model"); zones — from the manifest; the project's decisions — context
-  (`#decisions`).
+  (`#decisions`); the perimeter — the infrastructure summary the run records (`audit.py pin`), judged by
+  `approaches/process/security.md#front` (`modules/audit/skills/jdi-audit/SKILL.md`, Phase 5).
 - **Component security** — the method of `approaches/process/security-audit.md` (B–D) on the component's clone, not a copy of it: the
   perimeter — the clone, scanners — done (phase 2), the report — `<id>/security.md` of the run instead of
   `review_result/`.
@@ -140,7 +141,9 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   the id and the commit; a recommendation — `fix` (an optional column «Fix» of a report table, `fix` of a row), by
   the agents of phases 6–7; a fix that changes a contract with a side outside the audit (an API not in the manifest) —
   `fix` names what that side must confirm and the fallback on this side (a draft, the control removed); exceptions —
-  the workspace's (`findings.py suppress <workspace>`, `audit.py decide`), an expired one opens the finding again.
+  the workspace's (`findings.py suppress <workspace>`, `audit.py decide`), an expired one opens the finding again; a
+  level the team disputes changes only by a proof in `qa.md` of the run — `audit.py decide --level --proof`
+  (`modules/audit/skills/jdi-audit/SKILL.md`, «Respond»).
 - **Confirmation** — the statuses of `security-audit.md#confirm-by-test`: tests — in the clone; a run against the stand —
   only the manifest's `stand`, each run — the user's «yes» to the exact command (`core/principles.md#env-runs`);
   production — never.

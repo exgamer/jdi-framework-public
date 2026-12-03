@@ -8,7 +8,9 @@ session calls the same skill with the same arguments and goes through its Phase 
 The same hook, in a project where the tour has not been offered yet (no <project>/.jdi/intro-shown), asks to offer
 /jdi-intro in the first line of the first reply and sets that mark — one hint per project. Also the project task journal
 (`tools/journal/journal.py brief`, up to 8 lines): the first line of the first reply — where work stopped, what waits for a
-decision, what was interrupted; no unfinished tasks — nothing. Up to 3 «broken» signals of `tools/health/health.py` (framework parts that stopped working)
+decision, what was interrupted; no unfinished tasks — nothing. Each unfinished mark names its artifact folder
+(`{TASKS}/<key>/`, a program — `workdir.parallel_dir`). Task or program folders left in the old layout
+(`workdir.old_tasks_line`, one `exists` check when there are none) — one line with the move command. Up to 3 «broken» signals of `tools/health/health.py` (framework parts that stopped working)
 — named. A project doc `AGENTS.md` exists and the runtime's bridge
 file does not load it (slot `agents.bridge`: `CLAUDE.md` with `@AGENTS.md`) — one line naming it: read before work, update with the change
 (`approaches/process/project-doc.md`). To the person, not the model (`systemMessage`) — a warning
@@ -17,7 +19,7 @@ in the project's language not to paste personal data, secrets and corporate info
 
   resume.py set <command> <task> [--flags "<flags>"]   — mark: /<command> [flags] <task>
                                                        (with the runtime session id — slot runtime.session-self)
-  resume.py done <command> <task> [--note TEXT]        — remove the mark; the task is finished (`docs/tasks/<task>/result.md`
+  resume.py done <command> <task> [--note TEXT]        — remove the mark; the task is finished (`{TASKS}/<task>/result.md`
       exists) — also rewrites its «Now» line (`plan.md`, `state.md` or `bug.md`) to «Now: done — TEXT» (default — today's
       UTC date) via `journal.finish_now`; no `result.md` or no «Now» line — only the mark is removed
       Also removes the records of what the task made (`tools/machine/created.py end-task`: exact task key and project,
@@ -52,7 +54,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
-from workdir import LEGACY, state_path, state_paths, work_path  # noqa: E402
+from workdir import (LEGACY, PARALLEL_REL, TASKS_REL, check_key, old_tasks_line, state_path, state_paths,  # noqa: E402
+                     task_dir, work_path)
 
 MARK = Path(".jdi") / "resume.json"
 READY = "restart-ready.json"  # in `.jdi/state/`; read by the runtime's end-of-turn hook (Claude Code — hooks.py stop)
@@ -153,10 +156,21 @@ def age(e):
     return f"{minutes // (24 * 60)} d ago"
 
 
+def folder_of(e) -> str | None:
+    """The mark's artifact folder from the repository root — the task folder, a `/jdi-parallel` program's folder;
+    a task that is not a key (an MR link) — None."""
+    try:
+        key = check_key(e["task"])
+    except ValueError:
+        return None
+    return f"{PARALLEL_REL if e['command'] == 'jdi-parallel' else TASKS_REL}/{key}/"
+
+
 def context(entries, running=()):
     """The hook's text. `running` — (mark, session id) of marks that run in another live session: named apart, not
     offered for continuing; the choice «one/several» is by `entries` (the marks to continue)."""
-    rows = "\n".join(f"- `{line(e)}` — marked {age(e)}" for e in entries)
+    rows = "\n".join(f"- `{line(e)}` — marked {age(e)}" + (f", artifacts `{f}`" if (f := folder_of(e)) else "")
+                     for e in entries)
     busy = "\n".join(f"- `{line(e)}` runs in session `{sid}` — do not continue it" for e, sid in running)
     pick = ("One command — continue it." if len(entries) == 1
             else "Several commands — ask in one line which one to continue.")
@@ -194,7 +208,7 @@ def journal(project):
         return ""
     if not lines:
         return ""
-    return ("JDI: project task journal (`docs/tasks/`, by artifacts):\n" + "\n".join(f"- {x}" for x in lines)
+    return (f"JDI: project task journal (`{TASKS_REL}/`, by artifacts):\n" + "\n".join(f"- {x}" for x in lines)
             + "\nAs the first line of your first reply in this session (after the tour line, if any) — one line from the journal: "
             "where work stopped, what waits for a decision, what was interrupted; then the reply as usual. Do not repeat it "
             "in the same reply or later ones.")
@@ -315,9 +329,11 @@ def cmd_done(args):
     end_task_created(project, args.task)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
     import journal as j  # lazy: journal imports resume at the top
-    key = j.mark_key(args.task)
-    folder = project / "docs" / "tasks" / key
-    if "/" in key or key in ("", ".", "..") or not folder.is_dir():
+    try:
+        folder = task_dir(project, j.mark_key(args.task))
+    except ValueError:  # not a task key (a path, `..`): no folder of its own
+        return
+    if not folder.is_dir():
         return
     note = args.note or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     written = j.finish_now(folder, note)
@@ -457,6 +473,12 @@ def cmd_hook(_):
 
     summary = startup_overview(project)
     parts = [summary] if summary else []
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "git"))
+    from sync import start_context  # noqa: PLC0415 — the start check (`approaches/process/git.md#start-check`), never raises
+
+    check = start_context(project)
+    if check:
+        parts.append(check)
     try:  # a fresh context (start or /clear): the restart counter of the previous session does not carry over
         work_path(project, "session.json").unlink(missing_ok=True)
     except OSError:
@@ -480,6 +502,12 @@ def cmd_hook(_):
     brief = journal(project)
     if brief:
         parts.append(brief)
+    try:  # an older framework copy wrote task or program folders in the old layout
+        old = old_tasks_line(project)
+    except OSError:  # an unreadable folder must not break session start
+        old = None
+    if old:
+        parts.append(f"JDI: {old} (say it in the first reply).")
     sick = health_lines(project)
     if sick:
         parts.append("JDI health — framework parts that stopped working (tools/health/health.py; say it in the first reply):\n"

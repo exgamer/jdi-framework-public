@@ -1,7 +1,7 @@
 {
   "name": "marketing",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Marketing (copy)",
   "description": "Direction «marketing copy»: posts, landing pages, newsletters by a brief — length, labels, figures from facts",
@@ -11,7 +11,7 @@
     "marketing.result": {
       "kind": "file",
       "assembly": "replace",
-      "about": "result form: copy by the brief `docs/tasks/<key>/copy.md`",
+      "about": "result form: copy by the brief `{TASKS}/<key>/copy.md`",
       "missing": "above: ask the user for the result form"
     }
   },

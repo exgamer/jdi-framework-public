@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PHP engine for `tools/lint/lint.py php` (slot `lint.engine` of module `php`): the framework's phpstan in the project's
-PHP container (`phpstan.py`, `php_container.py`; tools cache — `<project>/.jdi/state/php-tools`, work — `<project>/.jdi/tmp/php-lint/<tag>`, both through the project mount) with layer, domain and shared rules (`php_rules.py`), then the profiles'
+PHP container (`phpstan.py`, `php_container.py`; tools cache — `<project>/.jdi/state/php-tools`, work — `<project>/.jdi/tmp/php-lint/<tag>`, both through the project mount; a project without the framework — under a `.gitignore` of the framework's own, `workdir.own_dir`, or not run) with layer, domain and shared rules (`php_rules.py`), then the profiles'
 checks on the host (`check` of a profile: e.g. the framework profile's routes check) and line rules
 (`tools/lint/greps.py`, rows — `lint/greps.json` of the chain).
 
@@ -72,7 +72,11 @@ def run_php(project: Path, sub: str, container: str, base, no_install=False, pro
     sub, root, dom_dir, domains, src_ok, src_skipped = layout(project, sub)
     cpath = container_path(container, project)
     tag = hashlib.sha1(str(project).encode()).hexdigest()[:8]
-    tools, work = tools_and_work(project, cpath, tag)  # mounted project — its own .jdi folders; stand copy — shared PHP_TOOLS
+    try:  # mounted project — its own .jdi folders (made before any write); stand copy — shared PHP_TOOLS
+        tools, work = tools_and_work(project, cpath, tag)
+    except OSError as e:
+        print(f"{e} — did not run", flush=True)
+        return 2
     # The phpat rules class is needed already when phpstan builds its DI container — it is in the tools' autoload, not the project's
     ns = f"DevFrameworkLint\\P{tag}"
     have = docker(container, f"cat {tools}/composer.json 2>/dev/null").stdout

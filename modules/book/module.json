@@ -1,7 +1,7 @@
 {
   "name": "book",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Books & courses",
   "description": "Direction «book and course»: a long text in chapters by plan — structure, length, consistent terms",
@@ -11,7 +11,7 @@
     "book.result": {
       "kind": "file",
       "assembly": "replace",
-      "about": "result form: book plan `docs/tasks/<key>/book-plan.md`",
+      "about": "result form: book plan `{TASKS}/<key>/book-plan.md`",
       "missing": "above: ask the user for the result form"
     }
   },

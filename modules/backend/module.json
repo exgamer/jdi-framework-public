@@ -1,13 +1,20 @@
 {
   "name": "backend",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Backend development",
   "description": "Backend direction: service architecture, server patterns, security measures, checklist items and tags (sits on software)",
   "requires": ["software"],
   "detect": [],
   "suggest": [{"file": "go.mod"}, {"file": "composer.json"}, {"file": "pyproject.toml"}],
+  "signs": [
+    {"file": "package.json", "dependency": "express"},
+    {"file": "package.json", "dependency": "fastify"},
+    {"file": "package.json", "dependency": "koa"},
+    {"file": "package.json", "dependency": "@nestjs/core"},
+    {"file": "package.json", "dependency": "hapi"}
+  ],
   "declares": {
     "structure.layers": {
       "kind": "file",

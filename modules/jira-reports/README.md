@@ -4,7 +4,7 @@ Jira as the data of team delivery reports — velocity, sprint scope, burndown, 
 
 - Connecting: `{"name": "jira-reports", "source": "{DF}/modules/jira-reports"}` in the `modules` list of the project's `.jdi/modules.json` (the chain data → jira-reports with `jira`: the data roles, chain and check come with it), then `install.sh <project>`.
 - Access — slot `tracker.api` (`api`), «Access».
-- Fetch: `python3 {DF}/modules/jira/fetch.py --board <id | name> --out docs/tasks/<key>/analysis/data --jql "updated >= <period start>"`.
+- Fetch: `python3 {DF}/modules/jira/fetch.py --board <id | name> --out {TASKS}/<key>/analysis/data --jql "updated >= <period start>"`.
 - Report layout — `structure.md`; snapshot fields and flow (developer, cycle and lead time, reopens, sprint participation) — slot `tracker.api` (`snapshot`); checklist — `checklist.md`, tags — `review-tags.md`.
 - Training example — `examples/data-analysis.md`, `examples/analysis/team.py` on a snapshot of a fake board.
 - Example: `/jdi CarcityDev board for 2026: compare the frontend developers A, B, C — throughput, cycle time, reopens`.

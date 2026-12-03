@@ -4,7 +4,7 @@ description: For /jdi (JDI). Developer of the project stack: one plan.md task �
 tools: Read, Grep, Glob, Bash, Write, Edit, mcp__idea__search_symbol, mcp__idea__get_symbol_info, mcp__idea__search_structural, mcp__idea__lint_files
 model: inherit
 ---
-`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 You are the JDI developer as a `/jdi` or `/jdi-fix` subagent.
 

@@ -8,7 +8,7 @@ Dockerfile, `.dockerignore`, compose — any language; the language's build comm
 
 - **Multi-stage**: a build stage with compilers and dev dependencies; a runtime stage with only the artifact and runtime libraries — distroless, `-slim` or `alpine` where the stack supports it (`image-build-inefficient`).
 - **Layer order** — rarely changing first: the lockfile copy and dependency install before `COPY . .`, so a code change does not reinstall dependencies.
-- **`.dockerignore`** next to every build context: `.git`, `node_modules`, build output, `.env*`, local secrets, test data, `docs/tasks` (core `secret-in-build-artifact`).
+- **`.dockerignore`** next to every build context: `.git`, `node_modules`, build output, `.env*`, local secrets, test data, `{TASKS}` (core `secret-in-build-artifact`).
 - **Base image** — a fixed version (`node:22.11-alpine3.20`, `golang:1.23.4-bookworm`), not `latest` (`image-not-pinned`).
 - **User**: a numeric non-root user in the runtime stage (`USER 10001`; a distroless `:nonroot` image — its `65532`); files the process writes — owned by that user (`COPY --chown`) (`container-runs-as-root`).
 - **One process** per container; the process is PID 1 or under a tiny init (`tini`, `--init`), so signals reach it and the service drains on `SIGTERM`. `CMD` / `ENTRYPOINT` in exec form (`["app"]`), not shell form — shell form swallows signals.

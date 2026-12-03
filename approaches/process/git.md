@@ -10,7 +10,24 @@ The organization's agreement — branch name, branch flow, commit format, tracke
 
 - Branch name, base and branch flow — slot `org.git`. Without the slot — name as in the repository history (`git log`, `git branch -r`), task branch — from the main branch, review base — the same.
 - A repository without a release branch (library package — section "Task in a library package") — task branch — from the main branch (`main`), review base — the same, tag after merge. Every commit, push and tag — by its own "yes".
-- <a id="fallback"></a>The base branch of slot `org.git` is absent in the repository (`git branch -r`) — base and review base — the main branch, a line in the question list; no tracker key — branch name — the task key (`docs/tasks/<key>`, a lowercase slug with a hyphen: `tariff-archive`), commit — the `org.git` format without the key.
+- <a id="fallback"></a>The base branch of slot `org.git` is absent in the repository (`git branch -r`) — base and review base — the main branch, a line in the question list; no tracker key — branch name — the task key (`{TASKS}/<key>`, a lowercase slug with a hyphen: `tariff-archive`), commit — the `org.git` format without the key.
+
+## <a id="start-check"></a>Start check
+
+The rule — `core/principles.md#start-check`; here — how.
+
+- **When** — the first step of a route (Phase 0 / Step 1, a role run directly), before reading for conclusions. Again on a task resume. The session start hook runs the same check with a short time limit and puts its lines into the context. In a chain the coordinator checks; roles read the brief's «Checked state» (`role-chain.md#brief`). `/jdi-parallel` checks at the program level (Step 1 and `restart`). The choice — `parallel.py decide <name> "start-check: <choice> origin/<base>@<sha>"`. `parallel.py setup … --run` copies it into each stage's `answers.md`; a stage stops only on a new move.
+- **Command** — `python3 {DF}/tools/git/sync.py <project root> --start [--base <base>] [--task <key>]`: `git fetch` only, nothing else changes. `--base` — from slot `org.git` when it names the main branch. Otherwise — `origin`'s default branch, then the first of `production`, `master`, `main`, `develop`. It compares HEAD, the local main branch and HEAD's upstream with the fresh `origin/<base>`.
+- **Verdict** (show the lines as printed). Exit 0 — `up to date`, or `accepted` (the task's recorded choice, `origin/<base>` has not moved): one line `checked: <ref> @ <sha>`, go on. Exit 1 — `behind` — stop. Exit 4 — `not checked — <reason>` — stop. Reasons: fetch failed, no `origin`, main branch not determined, timeout; a stale local `origin/<base>` gives no verdict. Exit 5 — `not a repository` — no check, no stop.
+- **Stop** — until the user chooses: no conclusions, plan, report or performer agents (framework rules, `slots.py` — allowed). The choice, a recommendation in the question:
+  1. **Update** — `git merge origin/<base>` or `git pull` (also `--ff-only`), each on its own «yes». A dirty tree (changes outside JDI files) — a question, not `stash`. A conflict — [`#conflicts`](#conflicts). Then the check again.
+  2. **Read origin** — `--record origin --task <key>`: a detached worktree on the checked sha outside the project tree (line `worktree:`). The working tree and branch stay as they are. Roles get its path and sha in the brief's «Checked state». A task branch made from the fresh `origin/<base>` ends this: `--release --task <key>`, then «Checked state» is the branch commit. No task branch — `--release` at the route end. No task (a short answer) — `git show` / `git grep` on `origin/<base>`, no worktree.
+  3. **Go on with local** — `--record local --task <key>` (no task — for the rest of the session); the result's `Not checked:` — `by a branch N commits behind origin/<base> (<sha>)`.
+
+  `not checked` — retry, go on with local (3) or stop.
+- **Record** — `--record` writes a `start-check:` line with the checked sha into «Decisions» of `{TASKS}/<key>/answers.md`. A resume with `--task` gives `accepted` while `origin/<base>` stays on it; a move — the stop again. `--record` without `--task` — exit 3.
+- **Result** — names the checked state (`core/principles.md#checked-state`): the `origin/<base>` sha, or local HEAD with its lag.
+- The task branch during the task — [`#sync`](#sync), not this check.
 
 ## <a id="sync"></a>Sync with the base
 
@@ -40,7 +57,7 @@ The project is a package others depend on: an SDK or stack core (signs — slot 
 - Type (when the format has types: `feat`, `fix`…) — by the main goal of the change, not the largest edit: accompanying refactoring, tests, configs, docs do not change it; an existing behavior changed — `fix` if it was a defect (not as intended), `feat` if the requirement changed. The same for an MR title (below).
 - Description — what was done, no "comprehensive"/"as part of" — `core/style.md`, "Any text for people".
 - One logical task — one commit (squash before merge if needed).
-- Committed — code, tests, project docs (the project backlog `docs/backlog.md` too), `git add` by file list. Task artifacts `docs/tasks/<key>/` — by `.jdi/settings.json` `task_artifacts`, chosen by the user: `local` (default) — not committed (stop `git-add-task-artifacts`, `core/guard.json`); `committed` — in the task's commit, by file list.
+- Committed — code, tests, project docs (the project backlog `docs/backlog.md` too), `git add` by file list. Task artifacts `{TASKS}/<key>/` — by `.jdi/settings.json` `task_artifacts`, chosen by the user (`core/contract.md#task-folder`): `local` (default) — not committed: the line `/tasks/` of `.jdi/.gitignore` hides them, the stop `git-add-task-artifacts` (`core/guard.json`) catches any `git add` of the folder or of `.jdi` (a forced add, a nested repository without that line); `committed` — no such line, in the task's commit, by file list. A changed value — `install.sh --update` adds or removes the line.
 - No AI trailers or signatures in a commit or MR description (`core/principles.md`, "Git"; stops `git-attribution`, `mr-attribution`).
 
 ## MR

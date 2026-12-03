@@ -17,7 +17,7 @@ slot of `module.json` repeats the ruff pin, the proof checks they match). Parts,
 - line rules of the chain (`tools/lint/greps.py`, rows — `lint/greps.json`);
 - checks of the chain profiles (`check`).
 Scope: with a base — changed and new `.py` files (`greps.changed`; findings of whole files, like gocheck), otherwise every
-`.py` file git does not ignore; `.venv`, builds, caches and task folders `docs/tasks/` — never. Finding —
+`.py` file git does not ignore; `.venv`, builds, caches and task folders (`workdir.task_prefixes`) — never. Finding —
 `file:line: message (tag) 🪪 <tool>:<rule>`; summary — `pycheck: files: N; findings: M; candidates: K; ruff: <ran|not
 run — reason>; mypy: <ran|not run — reason>`. `--no-install` (review agent) — `uv` offline: a tool not in the uv cache —
 «not run». Silenced checks in the diff — profile `python_silence.py` (`SILENCE`, rule `silence:python`).
@@ -51,6 +51,8 @@ sys.path.insert(0, str(HERE))
 import python_silence as SILENCE  # noqa: E402,N812  — silence profile for diffs (tools/lint/diff_silence.py)
 sys.path.insert(0, str(HERE.parent))
 import affected  # noqa: E402  — test-side files and pytest root folders (one rule for mypy and affected tests)
+sys.path.insert(0, str(HERE.parents[2] / "tools" / "modules"))
+import workdir  # noqa: E402  — the task folder prefixes
 
 STACK = "python"
 RUFF_VERSION = "0.17.6"  # the one place of the pins (the format slot runs `engine.py format`, which reads it)
@@ -215,7 +217,7 @@ def render_mypy(project: Path, profile=None, files: list[str] | None = None) -> 
     _, _, _, plugins, exclude = merged(profile)
     files = py_files(project, None, exclude) if files is None else files
     paths = [p.as_posix() for p in (project / "src", *test_roots(project, files), project) if p.is_dir()]
-    dirs = "|".join(re.escape(d) for d in sorted(SKIP | {"docs/tasks"}))
+    dirs = "|".join(re.escape(d) for d in sorted(SKIP | {p.rstrip("/") for p in workdir.task_prefixes()}))
     out = ["# mypy strict of module python (modules/python/conventions.md, #typing); built by lint.py python --render.",
            "[mypy]", "strict = True", "warn_unreachable = True", f"enable_error_code = {', '.join(MYPY_CODES)}",
            "explicit_package_bases = True", f"mypy_path = {':'.join(paths)}",
@@ -232,7 +234,7 @@ def render(project: Path, profile=None) -> str:
 
 def skipped(rel: str, exclude: list[str]) -> bool:
     parts = rel.split("/")
-    return bool(SKIP & set(parts[:-1])) or rel.startswith("docs/tasks/") or any(fnmatch.fnmatch(rel, g) for g in exclude)
+    return bool(SKIP & set(parts[:-1])) or rel.startswith(workdir.task_prefixes()) or any(fnmatch.fnmatch(rel, g) for g in exclude)
 
 
 def py_files(project: Path, base, exclude: list[str]) -> list[str]:

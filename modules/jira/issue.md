@@ -3,7 +3,7 @@
 Slot `tracker.issue`: the task is given as a Jira key (`/jdi ABC-123`, a link `https://<site>/browse/ABC-123`). The issue is read once into the task folder; the analyst and the other roles read the file, not Jira.
 
 ```
-python3 {DF}/modules/jira/issue.py ABC-123 --out docs/tasks/<key> [--comments 20] [--children] [--field "Acceptance criteria"] [--env-file <path>]
+python3 {DF}/modules/jira/issue.py ABC-123 --out {TASKS}/<key> [--comments 20] [--children] [--field "Acceptance criteria"] [--env-file <path>]
 ```
 
 - Writes `<out>/issue.md`: key, link, type, status (and category), priority, assignee and reporter (names only), labels, components, fix versions, parent, the description as text (ADF or wiki markup converted), custom text fields named by `--field` (acceptance criteria, environment), subtasks, links, attachments (name, size — not downloaded), the last `--comments` comments (oldest first); `--children` — issues whose parent is this one (an epic's stories). Prints the file and the issue's `updated`.

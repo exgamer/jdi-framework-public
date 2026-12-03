@@ -4,7 +4,7 @@ Use this when you release a new version of the service (training example). Resul
 
 ## Before you start
 
-- Reader — the on-call engineer. Read [rollback](#rollback) and the task list in `docs/tasks/` first.
+- Reader — the on-call engineer. Read [rollback](#rollback) and the task list in `.jdi/tasks/` first.
 - Access: deploy rights on the production host.
 - Tools: `make`, `docker`, `curl`, bash on Linux or macOS.
 

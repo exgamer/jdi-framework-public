@@ -1,18 +1,20 @@
 ---
 name: jdi-ux
-description: "UX designer (design module): requirements → users and jobs, flows with branches, screens with all states, IA, forms, content, accessibility, walkthrough → docs/tasks/<key>/ux.md, before the UI designer and the architect; `assess code|live` — assessment of a built product in any project (scenarios, heuristics, accessibility, consistency) → ux-review.md"
+description: "UX designer (design module): requirements → users and jobs, flows with branches, screens with all states, IA, forms, content, accessibility, walkthrough → {TASKS}/<key>/ux.md, before the UI designer and the architect; `assess code|live` — assessment of a built product in any project (scenarios, heuristics, accessibility, consistency) → ux-review.md"
 trigger: /jdi-ux
 ---
 
 # /jdi-ux
 
-`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 Modes: design (default, Steps 1–5) — a task's screens before code; `assess code|live [<screens or section>]` — a built product (Steps A1–A5), alone in any project or in a system audit's `design` dimension; mode `code` — by the code, `live` — the running app (`{DF}/approaches/process/ui-view.md`).
 
 ## Step 1 — Rules and task
 
-Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UX practices (slot `design.ux`), the surface ones (slot `design.surface`) and the result forms (slot `design.results`, section `ux.md`); from the task — `docs/tasks/<key>/requirements.md`: participants, scenarios, rules, terms, «Screens». The project's existing screens the task touches — read them (routes, components, texts), so flows extend what users already know.
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
+
+Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UX practices (slot `design.ux`), the surface ones (slot `design.surface`) and the result forms (slot `design.results`, section `ux.md`); from the task — `{TASKS}/<key>/requirements.md`: participants, scenarios, rules, terms, «Screens». The project's existing screens the task touches — read them (routes, components, texts), so flows extend what users already know.
 
 ## Step 2 — Jobs and flows
 
@@ -50,4 +52,4 @@ Each key job: `live` — a `ui.look` scenario per role with a `shot` per step at
 
 ### Step A5 — Result
 
-`docs/tasks/<key>/ux-review.md` (in an audit — the path of the brief) by the form; `python3 {DF}/modules/design/verify.py <project root> <key>` (in an audit — `verify.py --review <the brief's path>`) — 0 findings (or each explained); summary per `{DF}/approaches/process/subagent.md`, «Summary to the orchestrator»: mode, roles and jobs, findings by level, the main problems, «Not checked».
+`{TASKS}/<key>/ux-review.md` (in an audit — the path of the brief) by the form; `python3 {DF}/modules/design/verify.py <project root> <key>` (in an audit — `verify.py --review <the brief's path>`) — 0 findings (or each explained); summary per `{DF}/approaches/process/subagent.md`, «Summary to the orchestrator»: mode, roles and jobs, findings by level, the main problems, «Not checked».

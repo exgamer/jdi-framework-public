@@ -12,8 +12,8 @@
 #                                            CSFIX_PATHS in stand.sh (the module's verify.commands has csfix) — also
 #                                            php-cs-fixer @PSR12 --dry-run (tool in /jdi/cache/csfix, Packagist, no token)
 #   run.sh [--stand <dir>] --project <dir> — a project not mounted into the container (tools/selfcheck/selfcheck.py, slot
-#                                            verify.stand): its sources (no vendor, .git, node_modules, storage, docs/tasks,
-#                                            .jdi) into a work folder /jdi/work/<task>-<run> of the container (a space of
+#                                            verify.stand): its sources (no vendor, .git, node_modules, storage, task
+#                                            folders of both layouts — workdir.task_prefixes, .jdi) into a work folder /jdi/work/<task>-<run> of the container (a space of
 #                                            modules/software/run_env.py: a `created` record, removed when the calling
 #                                            process ends or by `run_env.py drop`), vendor — a copy of the stand's
 #                                            installed vendor, autoload — by the project's composer.json; runs nothing,
@@ -158,8 +158,16 @@ print(json.dumps(out))
 ' "$HERE/../../.." "$PROJECT" "$PPID")" || exit 2
     PW="$(printf '%s' "$SPACE" | python3 -c 'import json, sys; print(json.load(sys.stdin)["dir"])')"
     PW_RECORD="$(printf '%s' "$SPACE" | python3 -c 'import json, sys; print(json.load(sys.stdin)["record"])')"
+    TASK_EXCLUDES=()
+    while IFS= read -r p; do if [ -n "$p" ]; then TASK_EXCLUDES+=("--exclude=./${p%/}"); fi; done < <(python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import workdir
+print("\n".join(workdir.task_prefixes()))
+' "$HERE/../../../tools/modules")
+    [ ${#TASK_EXCLUDES[@]} -gt 0 ] || { echo "task folder prefixes not read (tools/modules/workdir.py)" >&2; exit 2; }
     (cd "$PROJECT" && COPYFILE_DISABLE=1 tar --exclude=./vendor --exclude=./.git --exclude=./node_modules --exclude=./storage \
-        --exclude=./docs/tasks --exclude=./.jdi -cf - .) | docker exec -i "$CONTAINER" sh -c "cd $PW && tar -xf - 2>/dev/null"
+        "${TASK_EXCLUDES[@]}" --exclude=./.jdi -cf - .) | docker exec -i "$CONTAINER" sh -c "cd $PW && tar -xf - 2>/dev/null"
     if [ -z "$OWN_COMPOSER" ]; then  # the project's own files win; only the missing ones come from the stand
         TAKEN="$(dexec "cd $PW && for f in $STAND_SET; do [ -e \$f ] || [ ! -e $WORKDIR/\$f ] || { mkdir -p \$(dirname \$f) && cp -a $WORKDIR/\$f \$f && printf '%s ' \$f; }; done")"
         echo "no composer.json in the project — the stand's ($ETALON): ${TAKEN:-none}"

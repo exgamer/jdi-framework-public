@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-`docs/tasks/<key>/docs.md`: filled lines «Reader:» (who, and what they can do after reading) and «Platforms:»; section «Files» — list lines «- `<path>` — <type> — …», type one
+`{TASKS}/<key>/docs.md`: filled lines «Reader:» (who, and what they can do after reading) and «Platforms:»; section «Files» — list lines «- `<path>` — <type> — …», type one
 of tutorial, how-to, reference, explanation, readme (Diátaxis; Russian «Файлы» accepted too). A listed file not `.md` —
 a `note:` line, not checked. In each `.md`, outside code blocks: relative link `[…](path#anchor)` — the file exists, the
 anchor is a heading (as on GitHub) or `<a id>`; external link — `https?://host.zone/…` without spaces; a backticked path
@@ -35,7 +35,9 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term, starts  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]*)(?:\s+\"[^\"]*\")?\)|<(https?://[^>]*)>")
 URL = re.compile(r"https?://[\w-]+(\.[\w-]+)+(:\d+)?(/\S*)?")
@@ -404,7 +406,12 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    root, lst = Path(sys.argv[1]).resolve(), f"docs/tasks/{sys.argv[2]}/docs.md"
+    root = Path(sys.argv[1]).resolve()
+    try:
+        lst = (workdir.task_dir(root, sys.argv[2]) / "docs.md").relative_to(root).as_posix()
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
     if not (root / lst).is_file():
         print(f"no {lst} — nothing to check")
         return 2

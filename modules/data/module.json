@@ -1,7 +1,7 @@
 {
   "name": "data",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Data analysis",
   "description": "Direction «data analysis»: analysis scripts and a report whose numbers the scripts reproduce",
@@ -13,7 +13,7 @@
     "data.result": {
       "kind": "file",
       "assembly": "replace",
-      "about": "result form: analysis report `docs/tasks/<key>/data-analysis.md`",
+      "about": "result form: analysis report `{TASKS}/<key>/data-analysis.md`",
       "missing": "above: ask the user for the result form"
     }
   },

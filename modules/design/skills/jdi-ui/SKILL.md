@@ -1,14 +1,16 @@
 ---
 name: jdi-ui
-description: "UI designer (design module): ux.md → visual system on design tokens (DTCG), components and states, contrast, breakpoints, motion, mockups as HTML pages → docs/tasks/<key>/ui.md and design/; verified by verify.py"
+description: "UI designer (design module): ux.md → visual system on design tokens (DTCG), components and states, contrast, breakpoints, motion, mockups as HTML pages → {TASKS}/<key>/ui.md and design/; verified by verify.py"
 trigger: /jdi-ui
 ---
 
 # /jdi-ui
 
-`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ## Step 1 — Rules, task, the existing look
+
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 Slot table — from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Read the UI practices (slot `design.visual`) and the surface ones (slot `design.surface`), the result forms (slot `design.results`), the UI direction's design-system rule when the table has one (slot `patterns`); from the task — `requirements.md` and `ux.md`. The project's look: token files (CSS variables, a Tailwind theme, a tokens JSON), the UI kit, two or three screens close to the task — extend them (`#existing`); a mockup from a design tool — its tokens through slot `design.import` (`#import`), listed names — open questions.
 

@@ -1,6 +1,6 @@
 # Direction module "data analysis"
 
-Analysis scripts in `docs/tasks/<key>/analysis/` and the report `docs/tasks/<key>/data-analysis.md` with a "metric → value → script" table. `verify.py` runs each script of the metrics and reconciliation tables and matches its output with the report numbers; checks the answer-first lines, period (partial marked), sample, metric definitions, numbers in findings against the tables, no e-mails or phones.
+Analysis scripts in `{TASKS}/<key>/analysis/` and the report `{TASKS}/<key>/data-analysis.md` with a "metric → value → script" table. `verify.py` runs each script of the metrics and reconciliation tables and matches its output with the report numbers; checks the answer-first lines, period (partial marked), sample, metric definitions, numbers in findings against the tables, no e-mails or phones.
 
 - Connecting: `{"name": "data", "source": "{DF}/modules/data"}` in the `modules` list of the project's `.jdi/modules.json`, then `install.sh <project>` — installs `jdi-data-analyst`.
 - Chain (slot `chain`): `analyst` → `jdi-data-analyst:program` → `critic:critic`.

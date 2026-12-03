@@ -14,21 +14,23 @@ trigger: /jdi-qa
 
 The developer writes logic unit tests with the code; QA designs cases before code and writes integration/e2e tests and regression over impact links. General test rules (levels, mocks, concurrency, characterization tests) — `{DF}/approaches/process/testing.md`, read first.
 
-`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ## Step 0 — Rules
+
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 Both modes: `{DF}/approaches/process/testing.md` — first; mode `tests` — also slot `patterns` (`code-testing`); `{DF}/core/principles.md` ("Gaps and disputes", "Scope", "Honest result", "Database actions"). Mode `tests` — also the items of the core (`{DF}/core/checklist.md`) and stack (slot `checklist`; the stack slot table (`{DF}/core/contract.md`): from the `/jdi` brief, run directly — `python3 {DF}/tools/modules/slots.py --project <project root>`) checklists from sections "Tests and checks" and "Formatting" (and slot `style` via their links) and slot `test.guide` if present. The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 1 — Source
 
-`docs/tasks/<key>/requirements.md` (acceptance criteria AC* → cases one to one, negative scenarios S*.a, invariants I* — a case per place each can break, rules R* — except unit level, `testing.md#unit-cases`), `design.md` (API, impact), `threats.md` (column "Test" — negative security cases are mandatory) or the user's task description; «System context» of the brief — by `{DF}/approaches/process/systems.md#context`, «Who uses it». No criteria — ask, do not invent.
+`{TASKS}/<key>/requirements.md` (acceptance criteria AC* → cases one to one, negative scenarios S*.a, invariants I* — a case per place each can break, rules R* — except unit level, `testing.md#unit-cases`), `design.md` (API, impact), `threats.md` (column "Test" — negative security cases are mandatory) or the user's task description; «System context» of the brief — by `{DF}/approaches/process/systems.md#context`, «Who uses it». No criteria — ask, do not invent.
 
 ## Step 2 — Test cases (mode `cases`)
 
 The brief names only changed criteria (a design change along the way — the orchestrator's brief says so) — the cases of those AC only: read them in `requirements.md` and the named `design.md` sections (`python3 {DF}/tools/context/section.py`), update their rows in `qa.md`, the rest untouched.
 
-`docs/tasks/<key>/qa.md`: for each criterion — a positive scenario, negative ones (validation, no access, no record, foreign context), boundary ones (empty lists, limits, repeated request/idempotency, parallel request) — a category only if it has its own branch in code or a rule (`testing.md#only-needed`), cases picked by the techniques of `testing.md#design`; unit cases are not written out (`testing.md#unit-cases`). Format: id, link (AC*/R*/S*/I*/Th*/C*), preconditions, steps, expected result, priority, level (unit / integration / e2e / one-off check — `{DF}/approaches/process/testing.md`, "Levels").
+`{TASKS}/<key>/qa.md`: for each criterion — a positive scenario, negative ones (validation, no access, no record, foreign context), boundary ones (empty lists, limits, repeated request/idempotency, parallel request) — a category only if it has its own branch in code or a rule (`testing.md#only-needed`), cases picked by the techniques of `testing.md#design`; unit cases are not written out (`testing.md#unit-cases`). Format: id, link (AC*/R*/S*/I*/Th*/C*), preconditions, steps, expected result, priority, level (unit / integration / e2e / one-off check — `{DF}/approaches/process/testing.md`, "Levels").
 
 Concurrent places from section "Concurrency" of `design.md` — cases with parallel requests / redelivery (level — integration, on a real DB).
 
@@ -48,6 +50,6 @@ Unit coverage is checked by the reviewer, not you (`testing.md#unit-cases`). You
 
 ## Step 4 — Result
 
-Could not write a test by the rules (no sample, a rule gets in the way, missing infrastructure) — a row for `docs/tasks/<key>/rules-log.md` in your result (row format — `{DF}/core/rules-evolution.md`, "Task deviation log"; the orchestrator writes it: a subagent does not edit the log, stop `subagent-rules-log`).
+Could not write a test by the rules (no sample, a rule gets in the way, missing infrastructure) — a row for `{TASKS}/<key>/rules-log.md` in your result (row format — `{DF}/core/rules-evolution.md`, "Task deviation log"; the orchestrator writes it: a subagent does not edit the log, stop `subagent-rules-log`).
 
 What is covered by autotests, what only by cases, the run result (or "not run"). Found bugs — a separate list with reproduction steps.

@@ -2,8 +2,8 @@
 """Program check of the UI design step (slot `design.verify`; forms — `results.md`).
 
   verify.py <project root> <key>
-  verify.py --review <path to ux-review.md>   (an assessment outside docs/tasks/, e.g. a system audit's <id>/design.md)
-      docs/tasks/<key>/: `ux.md` and `ui.md` have the `## ` sections of results.md (English or Russian heading
+  verify.py --review <path to ux-review.md>   (an assessment outside {TASKS}/, e.g. a system audit's <id>/design.md)
+      {TASKS}/<key>/:`ux.md` and `ui.md` have the `## ` sections of results.md (English or Russian heading
       prefixes), «Walkthrough», «Components» and «Hand-off» not empty; `ux.md` «Screens» — every row has a mockup file in `design/` and the states loading, empty,
       error (each listed, or `<state> n/a: <reason>`); `ui.md` present with a «Contrast» table when `ux.md` has screens;
       `design/tokens.json` (and `tokens.<theme>.json` overrides) — DTCG 2025.10: every token has `$value` and a known
@@ -446,8 +446,14 @@ def main() -> int:
         print("\n".join(out + [f"design: findings {len(out)}"]))
         return 1 if out else 0
     root = Path(sys.argv[1]).resolve()
-    task = root / "docs" / "tasks" / sys.argv[2]
-    design = task / "design"
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    import workdir  # noqa: PLC0415 — the task folder
+    try:
+        task = workdir.task_dir(root, sys.argv[2])
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
+    design =task / "design"
     ux, ui, rv = task / "ux.md", task / "ui.md", task / "ux-review.md"
     if not (ux.is_file() or ui.is_file() or design.is_dir() or rv.is_file()):
         print(f"no design results in {task} (ux.md, ui.md, design/, ux-review.md)")

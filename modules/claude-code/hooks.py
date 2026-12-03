@@ -49,7 +49,8 @@ against `Edit` stops by the target path outside quotes and heredoc bodies (also 
 not inside sh -c); an argument that is a symlink — the path it points to is appended to the command for the rules.
 install also adds `permissions.deny` (READ_DENY): reading secret files with the built-in Read tool only.
 The hook does not get in the way on its own error: input, manifest or regex not parsed — silent (code 0).
-The task key in the assignment — `docs/tasks/<key>` or `Task: <key>` (Russian `Задача:` too, `tools/lang/terms.py`).
+The task key in the assignment — the task folder `{TASKS}/<key>` (the old layout too, `workdir.TASK_REF`) or `Task: <key>`
+(Russian `Задача:` too, `tools/lang/terms.py`); a key that fails `workdir.check_key` (`..`) — no key.
 """
 
 from __future__ import annotations
@@ -64,6 +65,8 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import rx  # noqa: E402
+sys.path.insert(0, str(DF / "tools" / "modules"))
+from workdir import TASK_REF, check_key  # noqa: E402 — the task folder path, both layouts
 
 # no <project>/.jdi/framework (framework removed) — the hook stays silent instead of failing on every call
 SCRIPT = '"$CLAUDE_PROJECT_DIR/.jdi/framework/modules/claude-code/hooks.py"'
@@ -84,7 +87,7 @@ OLD_SCRIPT = '"$HOME/.claude/dev-framework/modules/claude-code/hooks.py"'
 OLD_CMDS = tuple(f'f={OLD_SCRIPT}; [ ! -f "$f" ] || python3 "$f" {c}' for c in ("pretool", "compact", "subagentstop"))
 GATE_MATCHER = "jdi-.*"  # SubagentStop matcher — agent type: every role (empty answer), the gate — selfcheck gated_roles
 OLD_GATE_MATCHERS = ("jdi-code",)  # matchers of a previous install — replaced
-TASK_RE = re.compile(rf"docs/tasks/([A-Za-z0-9._-]+)|{rx('prompt.task')}\s*([A-Za-z0-9._-]+)")
+TASK_RE = re.compile(rf"{TASK_REF}|{rx('prompt.task')}\s*([A-Za-z0-9._-]+)")
 EDIT_TOOLS = re.compile(r"^(Edit|Write|MultiEdit|NotebookEdit|mcp__idea__(create_new_file|rename_refactoring|reformat_file|apply_quick_fix))$")
 BASH_TOOLS = ("Bash", "mcp__idea__execute_terminal_command")  # field command
 SQL_TOOLS = ("mcp__idea__execute_sql_query",)  # field queryText
@@ -509,6 +512,10 @@ def edited_files(transcript: Path) -> tuple[str | None, list[str], str | None]:
                 c.get("text", "") for c in content or [] if isinstance(c, dict))
             m = TASK_RE.search(text[:3000])
             key = (m.group(1) or m.group(2)) if m else ""
+            try:
+                check_key(key)
+            except ValueError:  # `..` or `.`: the key must not lead the gate's writes out of the task folders
+                key = ""
             selected = re.search(r"(?m)^Check module:[ \t]+([a-zA-Z0-9_-]+)[ \t]*$", text)
             module = selected.group(1) if selected else None
         if d.get("type") == "assistant" and isinstance(content, list):
@@ -1047,7 +1054,7 @@ def cmd_check(args):
         tp = Path(tmp)
         (tp / ".jdi").mkdir()
         for f in (project / ".jdi").glob("*.json"):
-            if f.name != resume_mark_name():  # an unfinished task mark would send the log into docs/tasks/
+            if f.name != resume_mark_name():  # an unfinished task mark would send the log into the task folder
                 shutil.copy2(f, tp / ".jdi" / f.name)
         if (project / ".jdi" / "models").is_dir():
             shutil.copytree(project / ".jdi" / "models", tp / ".jdi" / "models")

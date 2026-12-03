@@ -8,7 +8,7 @@ Every gap or dispute found in work must end with an addition to the instructions
 
 Everything disputable is first **recorded in the task log** and gets into the rules only after a review with the user at task end — no deviation is lost or silently becomes a rule.
 
-**File:** `docs/tasks/<key>/rules-log.md` (in the project). A role started without a task — key `<YYYY-MM-DD>-<slug>`, the file is created anyway.
+**File:** `{TASKS}/<key>/rules-log.md` (in the project). A role started without a task — key `<YYYY-MM-DD>-<slug>`, the file is created anyway.
 
 At task completion the shared JDI feedback journal indexes framework proposals by project,
 task and row. The task log holds the original text and review status. The maintainer can

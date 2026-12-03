@@ -29,8 +29,11 @@ Over an existing copy (`--update`, a repeated install) — the [SECURITY]/[ERROR
 A file whose hash differs from VERSION is a local edit: sync stops without `--force` and changes nothing.
 Foreign paths (not in VERSION and not a symlink into the clone) are skipped with a message.
 `.jdi/.gitignore` — local state only (resume mark, session step counter, metrics, model addresses, local settings, map, orchestrator and task temp files, logs,
-intro mark, module-local files — `workdir.LOCAL`);
-the project `.gitignore` is never written. Not ignored copy in a git project — a two-line note.
+intro mark, module-local files — `workdir.ignore_lines`), plus the task folders `/tasks/` while `.jdi/settings.json`
+`task_artifacts` is `local` (the default); at `committed` only that line is taken out, other lines stay as they are; a
+symlink in its place — not written;
+the project `.gitignore` is never written. Not ignored copy in a git project — a two-line note; `committed` while the
+project's git ignores the task folders — a note with the exact lines for the project `.gitignore`.
 `--update` — old files of earlier versions (`tools/install/legacy.py`): a summary line; in a terminal the list and the
 question, otherwise the `legacy.py clean … --yes` command for the user's «yes»; nothing removed without it.
 A project linked to an audit's system context (`systems.py link-audit`) — its git hooks set again after a sync, removed
@@ -52,8 +55,10 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / "tools" / "modules"))
 from manifest import OFFER_KINDS, chain, incompatible, list_rows, manifests, pack_info, pack_sources, project_modules, role_names, role_needed  # noqa: E402
+sys.path.insert(0, str(SRC / "tools" / "systems"))
+import repo_url  # noqa: E402 — an address without credentials and their mask (tools/systems/repo_url.py)
 import settings  # noqa: E402 — the owner of .jdi/settings.json (tools/data/registry.json)
-from workdir import LOCAL  # noqa: E402 — the local files of .jdi/ (the path registry)
+from workdir import LOCAL, TASKS_REL, UNMANAGED_MARK, ignore_lines  # noqa: E402,F401 — .jdi/.gitignore lines, the task folder (path registry); LOCAL — read by proofs
 sys.path.insert(0, str(SRC / "tools" / "lint"))
 import ruleset  # noqa: E402 — [ERROR] analyzer rules new or tightened by the update
 
@@ -116,12 +121,12 @@ def selected(project: Path):
         raise SystemExit("install: a module outside the project would not travel with it — move it into the project or "
                          "connect its folder as a pack (pack.json, ./install.sh --pack <folder>); nothing changed:\n  "
                          + "\n  ".join(outside))
+    if (project / AUDIT_MANIFEST).is_file():  # a /jdi-audit workspace: stacks of its components, also those of connected packs
+        mods += [n for n, m in allm.items() if m.get("kind") not in AUDIT_SKIP and n not in mods]
     bad = incompatible(allm, mods)
     if bad:  # nothing is installed: a chain without its module is worse than the previous install
         raise SystemExit("install: modules of another source do not fit this framework version — update the module pack "
                          "or take the framework version it was built for; nothing changed:\n  " + "\n  ".join(bad))
-    if (project / AUDIT_MANIFEST).is_file():  # a /jdi-audit workspace: its components' stacks are detected from these
-        mods += [n for n, m in allm.items() if m.get("kind") not in AUDIT_SKIP and "_pack_dir" not in m and n not in mods]
     if not any(allm[n].get("kind") == "runtime" for n in mods):
         mods += [n for n, m in allm.items() if m.get("kind") == "runtime" and m.get("default") and n not in mods]
     return allm, mods
@@ -142,7 +147,8 @@ def used_packs(allm, mods) -> dict:
         if "_pack_dir" in m:
             info = pack_info(m["_pack_dir"])
             p = out.setdefault(m["_pack"], {"version": info.get("version"), "contract": info.get("contract"),
-                                           "source": src.get(m["_pack"], {}).get("source"), "modules": []})
+                                           "source": repo_url.split(src.get(m["_pack"], {}).get("source") or "")[0] or None,
+                                           "modules": []})
             p["modules"].append(n)
     return out
 
@@ -156,14 +162,18 @@ def save_packs(project: Path, packs: dict):
         return
     data = settings.read(project)
     want = {k: v["source"] for k, v in packs.items() if v.get("source")}
+    shown = {k: repo_url.split(v) for k, v in want.items()}
+    notes = [repo_url.credential_note(f"pack {k}", mask) for k, (_, mask) in shown.items() if mask]  # every run, written or not
     if data.get("packs", {}) == want or (not want and "packs" not in data):
+        print("\n".join(notes)) if notes else None
         return
     if want:
         data["packs"] = want
     else:
         data.pop("packs", None)
     settings.write(project, data)
-    print(f"wrote   .jdi/settings.json packs: {', '.join(f'{k} ← {v}' for k, v in want.items()) or 'none'}")
+    print(f"wrote   .jdi/settings.json packs: {', '.join(f'{k} ← {v[0]}' for k, v in shown.items()) or 'none'}")
+    print("\n".join(notes)) if notes else None
 
 
 def role_dirs(allm, mods) -> set[str]:
@@ -348,26 +358,44 @@ def prune_tree(root: Path):
 
 
 def write_local_ignore(project: Path):
-    """`.jdi/.gitignore`: local state and module-local files of the copy (clone `.gitignore` lines under modules/)."""
-    lines = list(LOCAL)
+    """`.jdi/.gitignore`: local state, the task folders by `task_artifacts` and module-local files of the copy (clone
+    `.gitignore` lines under modules/); missing lines appended; at `committed` only the task folder line is taken out."""
+    choice = settings.choice(project, "task_artifacts")
+    lines = ignore_lines(choice)
+    drop = [ln for ln in ignore_lines("local") if ln not in lines]  # the task folder line, when artifacts are committed
     gi = SRC / ".gitignore"
     if gi.is_file():
         lines += [f"framework/{ln.strip()}" for ln in gi.read_text(encoding="utf-8").split("\n")
                   if ln.strip().startswith("modules/")]
     p = project / ".jdi" / ".gitignore"
+    if p.is_symlink():
+        print(f"skip    {p} — a symlink, not written (task_artifacts: {choice})")
+        return
     have = p.read_text(encoding="utf-8").split("\n") if p.is_file() else []
+    if have and have[0] == UNMANAGED_MARK:  # made by a run without the framework (own_dir): now the framework's file, no `*`
+        p.unlink()
+        have = []
+    if any(ln in drop for ln in have):
+        have = [ln for ln in have if ln not in drop]
+        p.write_text("\n".join(have), encoding="utf-8")
     add = [ln for ln in lines if ln not in have]
     if add:
         p.parent.mkdir(parents=True, exist_ok=True)
-        head = [] if have else ["# JDI: local state — never committed (install.sh writes this file)"]
+        head = [] if any(have) else ["# JDI: local state — never committed (install.sh writes this file)"]
         with p.open("a", encoding="utf-8") as f:
             f.write("".join(x + "\n" for x in head + add))
 
 
 def ignore_note(project: Path, roots):
-    """In a git project: the copy or roles not ignored — say so once (the project .gitignore is not written)."""
+    """In a git project: the copy or roles not ignored — say so once; task artifacts `committed` but ignored by the
+    project's git — the exact lines (`.jdi/*`, never `!.jdi/`). The project .gitignore is not written."""
     if git("rev-parse", "--git-dir", cwd=project) is None:
         return
+    if settings.choice(project, "task_artifacts") == "committed" and subprocess.run(
+            ["git", "-C", str(project), "check-ignore", "-q", f"{TASKS_REL}/probe/plan.md"], capture_output=True).returncode == 0:
+        print(f"git     task_artifacts: committed, but the project's git ignores {TASKS_REL}/ — task artifacts stay out of"
+              " commits")
+        print(f"        in the project .gitignore: '.jdi/' -> two lines '.jdi/*' and '!{TASKS_REL}/'")
     check = [FW] + sorted(roots) + [".claude/settings.local.json"]
     loose = [r for r in check if (project / r).exists()
              and subprocess.run(["git", "-C", str(project), "check-ignore", "-q", r]).returncode != 0]

@@ -1,6 +1,6 @@
 # Form: technical task
 
-File `docs/tasks/<key>/tech-task.md` — work of one performer that fits one sprint: a part of a story (`task.md`) or a standalone technical task. Missing or empty required section → `task not ready: <sections>`.
+File `{TASKS}/<key>/tech-task.md` — work of one performer that fits one sprint: a part of a story (`task.md`) or a standalone technical task. Missing or empty required section → `task not ready: <sections>`.
 
 ```markdown
 # Tech task: <verb> <what>

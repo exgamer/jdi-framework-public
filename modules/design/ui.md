@@ -58,7 +58,7 @@ What the UI designer (`jdi-ui`) works by and the reviewer checks: a visual syste
 
 ## <a id="mockups"></a>Mockups
 
-- Mockups are static HTML pages in `docs/tasks/<key>/design/`, one per screen (`<screen>.html`), opened in a browser: real copy from `ux.md`, realistic data (long names, empty and huge lists, the locale's formats), every state of the screen as its own section with a heading.
+- Mockups are static HTML pages in `{TASKS}/<key>/design/`, one per screen (`<screen>.html`), opened in a browser: real copy from `ux.md`, realistic data (long names, empty and huge lists, the locale's formats), every state of the screen as its own section with a heading.
 - Styles only through the task's tokens (`design/tokens.css` generated from `tokens.json`, or the project's token file): no raw colors or px/rem sizes in mockups — `verify.py` checks it; images with `alt`, controls with labels — the mockup is accessible too.
 - Each screen at the project's breakpoints (at least a phone and a desktop width), light and dark when the product has both.
 - The mockup is the contract for the developer: what is not in it (a state, a breakpoint) is a question, not an invention (the UI direction's «building from a mockup» rule, slot `patterns`).

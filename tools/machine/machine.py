@@ -8,12 +8,16 @@ Order: `.jdi/tmp` trim, the analyzers' cache and stale copy locks trim (`cache_t
 `machine.lint_cache_gb` and `machine.tmp_days`), build cache check, the framework's Docker leftovers and what ended runs left (`containers.maybe_clean`,
 once in ten minutes; kind `run`), disk (under `machine.disk_stop_gb` free — refuse, code 2, the line names `containers.py clean` with the
 reclaimable size), room (load above cores × `machine.load_wait_x`, memory pressure — wait up to `machine.wait_min`, then
-go with a line).
+go with a line; a `warn` level with free memory at or above `machine.mem_wait_pct` in the same measure (a persistent level) is not a reason to
+wait — one line).
+A nested run — a live ancestor holds a machine slot (`lock.nested`, `lock.outer` for a holder in another lock folder) —
+does not wait for room: the parent waits for the child; a run that does wait tells the outer run that set `NOTES_ENV`.
 Kind `agent` (the agent start hook) skips the trim, the caches and Docker; with `wait=False` it only names the reason.
 
 Thresholds — section `machine` of `.jdi/settings.json` (`DEFAULTS` below), then the old `parallel_watch` keys.
 Test overrides: `DF_MACHINE=cores,mem_gb,load` (the memory field is read by `mem_gb`), `DF_DISK_GB=<free GB of every path>`,
-`DF_MEMORY=normal|warn|critical|none` (`none` — a platform without a measurement).
+`DF_MEMORY=<level>[,<pct>]` (level `normal|warn|critical`, `pct` — free memory %, e.g. `warn,38`; `none` — a platform
+without a measurement).
 Exit: 0 — go; 2 — refused (disk).
 """
 from __future__ import annotations
@@ -23,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -50,6 +55,9 @@ LIVE_S = 3600  # a file younger than this is a live run's
 MEASURE_S = 600  # a cache size is measured again after this
 LEVELS = {"normal": 0, "warn": 1, "critical": 2}
 MACOS_LEVELS = {1: "normal", 2: "warn", 4: "critical"}
+NOTES_ENV = "JDI_MACHINE_NOTES"  # a file of the outer run that set it, where a waiting nested run adds its wait lines
+NOTES_NAME = "machine-notes"  # the only file name written through NOTES_ENV
+FREE_PCT = re.compile(r"free percentage:\s*(\d+)%")  # `memory_pressure -Q`
 
 
 def mem_gb() -> float | None:
@@ -103,10 +111,26 @@ def _existing(p: Path) -> Path | None:
     return p
 
 
+def _free_pct() -> float | None:
+    """macOS free memory % by `memory_pressure -Q` (one short process, 2 s); not measurable — None."""
+    try:
+        out = subprocess.run(["memory_pressure", "-Q"], capture_output=True, text=True, timeout=2).stdout
+        return float(FREE_PCT.search(out).group(1))
+    except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
+        return None
+
+
 def _memory() -> dict:
     fake = os.environ.get("DF_MEMORY")
     if fake:
-        return {"level": fake if fake in LEVELS else None, "pct": None, "how": "DF_MEMORY" if fake in LEVELS else "none"}
+        level, _, pct = fake.partition(",")
+        if level not in LEVELS:
+            return {"level": None, "pct": None, "how": "none"}
+        try:
+            share = float(pct) if pct else None
+        except ValueError:
+            share = None
+        return {"level": level, "pct": share, "how": "DF_MEMORY"}
     try:
         info = Path("/proc/meminfo").read_text()
         avail = int(re.search(r"^MemAvailable:\s+(\d+)", info, re.M).group(1))
@@ -118,7 +142,9 @@ def _memory() -> dict:
         out = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True,
                              timeout=2).stdout.strip()
         if int(out) in MACOS_LEVELS:
-            return {"level": MACOS_LEVELS[int(out)], "pct": None, "how": "kern.memorystatus_vm_pressure_level"}
+            level = MACOS_LEVELS[int(out)]
+            return {"level": level, "pct": _free_pct() if level == "warn" else None,
+                    "how": "kern.memorystatus_vm_pressure_level"}
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
     return {"level": None, "pct": None, "how": "none"}
@@ -149,6 +175,44 @@ def facts(paths: list[Path]) -> dict:
     return {"cores": cores, "load": load, "memory": _memory(), "disk": {k: v for k, v in disk.items() if v is not None}}
 
 
+def _steady(m: dict, t: dict) -> bool:
+    """A `warn` level that counts as a reason by `machine.memory_wait` while the same measure shows free memory at or
+    above `machine.mem_wait_pct`: a persistent level, not a lack of memory."""
+    return m["level"] == "warn" and LEVELS["warn"] >= max(1, LEVELS[t["memory_wait"]]) and m["pct"] is not None \
+        and m["pct"] >= float(t["mem_wait_pct"])
+
+
+def calm(project: Path, f: dict) -> str | None:
+    """The line when a `warn` level is not a reason to wait: the same measure shows free memory at or above
+    `machine.mem_wait_pct`; else None."""
+    t = thresholds(project)
+    if not _steady(f["memory"], t):
+        return None
+    return (f"memory pressure warn, available {f['memory']['pct']:.0f}% (machine.mem_wait_pct {float(t['mem_wait_pct']):g}) "
+            "— not a reason to wait")
+
+
+def note(text: str) -> None:
+    """One line into the NOTES_ENV file: an existing regular file of this user named NOTES_NAME, appended without
+    following a link or blocking; any failure — nothing."""
+    path = os.environ.get(NOTES_ENV)
+    nofollow, getuid = getattr(os, "O_NOFOLLOW", None), getattr(os, "getuid", None)
+    if not path or nofollow is None or getuid is None or os.path.basename(path) != NOTES_NAME:
+        return
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | nofollow | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        return
+    try:
+        st = os.fstat(fd)
+        if stat.S_ISREG(st.st_mode) and st.st_uid == getuid():
+            os.write(fd, (" ".join(text.split())[:2000] + "\n").encode("utf-8"))
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def room(project: Path, f: dict | None = None) -> str | None:
     """The reason to wait, or None."""
     t = thresholds(project)
@@ -156,7 +220,7 @@ def room(project: Path, f: dict | None = None) -> str | None:
     if f["load"] is not None and f["load"] > f["cores"] * float(t["load_wait_x"]):
         return f"load {f['load']:.1f} on {f['cores']} cores (machine.load_wait_x {float(t['load_wait_x']):g})"
     m = f["memory"]
-    if m["level"] is not None and LEVELS[m["level"]] >= max(1, LEVELS[t["memory_wait"]]):
+    if m["level"] is not None and LEVELS[m["level"]] >= max(1, LEVELS[t["memory_wait"]]) and not _steady(m, t):
         return f"memory pressure {m['level']}"
     if m["pct"] is not None and m["pct"] < float(t["mem_wait_pct"]):
         return f"memory available {m['pct']:.0f}% (machine.mem_wait_pct {t['mem_wait_pct']:g})"
@@ -347,7 +411,8 @@ def _paths(project: Path, paths: list[Path] | None) -> list[Path]:
 
 def before_heavy(project: Path, kind: str, paths: list[Path] | None = None, wait: bool = True) -> tuple[int, list[str]]:
     """(0 go | 2 refused, lines). Kind `run` — a check run, `agent` — an agent start (no trim, no caches). Under a held
-    machine slot of a live ancestor the run does not wait for room again (the parent waits for the child); disk still counts."""
+    machine slot of a live ancestor (any lock folder: `lock.nested`, `lock.outer`) the run does not wait for room again
+    (the parent waits for the child); disk still counts. A waiting run adds its wait lines to the outer run (`note`)."""
     import containers  # noqa: PLC0415 — it imports this module's constants: not at the top
     project = Path(project)
     t = thresholds(project)
@@ -371,20 +436,27 @@ def before_heavy(project: Path, kind: str, paths: list[Path] | None = None, wait
         lines.append(f"memory not measured: {sys.platform}")
     why = room(project, f)
     if not why:
-        return 0, lines
-    if not wait or lock.nested():
+        said = calm(project, f)
+        return 0, [*lines, said] if said else lines
+    if not wait or lock.nested() or lock.outer():
         return 0, [*lines, f"machine busy: {why}"]
     limit = float(t["wait_min"]) * 60
     start = time.time()
-    print(f"machine busy: {why} — waiting up to {float(t['wait_min']):g} min", file=sys.stderr, flush=True)
+    began = f"machine busy: {why} — waiting up to {float(t['wait_min']):g} min"
+    print(began, file=sys.stderr, flush=True)
+    note(f"{began} (pid {os.getpid()})")
     while time.time() - start < limit:
         time.sleep(min(POLL_S, max(0.0, limit - (time.time() - start))))
         f = facts(_paths(project, paths))
         now = room(project, f)
         if not now:
-            return 0, [*lines, f"waited {(time.time() - start) / 60:.1f} min: {why}"]
+            done = f"waited {(time.time() - start) / 60:.1f} min: {why}"
+            note(f"{done} (pid {os.getpid()})")
+            return 0, [*lines, done]
         why = now
-    return 0, [*lines, f"still busy after machine.wait_min — running anyway: {why}"]
+    done = f"still busy after machine.wait_min — running anyway: {why}"
+    note(f"{done} (pid {os.getpid()})")
+    return 0, [*lines, done]
 
 
 def agent_room(project: Path) -> tuple[str | None, str | None]:

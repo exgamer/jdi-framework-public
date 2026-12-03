@@ -26,7 +26,7 @@ Our code review (we are the reviewer) — `review.md`; there `--mr` and "Open re
 1. The project's slot table (`slots.py`, above). No `host.mr` or `host.threads` (no hosting module, the operation is missing in it, no CLI or not authorized) — say so and stop.
 2. MR — per slot `host.mr`: number from the link (`<number>`), source branch, target branch, author, last commit, link, title.
 3. `git fetch origin`. Fixes are needed in the MR branch: `git branch --show-current` ≠ source branch → tree clean (`git status --porcelain` empty) — `git switch <source branch>`; dirty — stop and ask, do not `stash`. State the branch and commit the handling runs on; local HEAD behind the MR's last commit — `git pull --ff-only`.
-4. Task key — from the branch name (format — slot `org.git`; without the slot — from the branch or MR description, not found — a question to the user). Artifacts — `docs/tasks/<key>/`: `design.md`, `requirements.md`, `threats.md`, `review.md`, `rules-log.md` exist — read them, comments are checked against them too.
+4. Task key — from the branch name (format — slot `org.git`; without the slot — from the branch or MR description, not found — a question to the user). Artifacts — `{TASKS}/<key>/`: `design.md`, `requirements.md`, `threats.md`, `review.md`, `rules-log.md` exist — read them, comments are checked against them too.
 5. Stack — the slot table header (the stack module chain); stack rules — per its slots; a project on two stacks — per the stack table of the comment's file.
 
 ## Step 2 — Threads
@@ -65,7 +65,7 @@ No rule and the comment repeats (2+ threads with the same essence, or in `review
 
 ## Step 4 — Document and discussing comments (stop 1)
 
-File `docs/tasks/<key>/mr-<number>.md`:
+File `{TASKS}/<key>/mr-<number>.md`:
 
 ```markdown
 # MR <number> — <title>

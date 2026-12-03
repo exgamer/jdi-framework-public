@@ -64,7 +64,7 @@ Flags of `/jdi`: `--step` (pause after each role), `--short` / `--full` (force t
 ## 5. During a task
 
 - **Questions** come once, as a numbered list with a recommendation each. Answer briefly: `1 yes, 2 b, rest as recommended`.
-- **Artifacts** are in `docs/tasks/<key>/`: requirements, design, plan, test cases, review, report.
+- **Artifacts** are in `.jdi/tasks/<key>/`: requirements, design, plan, test cases, review, report.
 - **Project doc** `AGENTS.md` (the agents.md standard: Codex, Cursor, Copilot, opencode and others read it by themselves; Claude Code — through `CLAUDE.md` with `@AGENTS.md`, created for you) — what any AI needs about the project beyond the code: overview, project rules, traps, build and test, structure, glossary, decisions; the first task drafts it, every task keeps it current, it goes into git for the team (`approaches/process/project-doc.md`).
 - **Stops**: commit, push, migrations, DB changes, MR writes ask for your "yes" every time.
 - **Session restarted or context compacted?** Type `continue` — the task resumes from the recorded step.

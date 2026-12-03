@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check of a task plan `docs/tasks/<key>/plan.md` before developers start (`approaches/process/planning.md`, «Waves»).
+"""Check of a task plan `{TASKS}/<key>/plan.md` before developers start (`approaches/process/planning.md`, «Waves»).
 
   plan.py check <plan.md> [--project P]   code 0 — ok, 1 — findings, 2 — no task table
   plan.py check <plan.md> --draft         the architect after writing: no «Now» line required (now=False)
@@ -61,6 +61,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 from journal import NOW_LINE, NOW_RE  # noqa: E402
 from terms import en, is_term, rx, starts, which  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import workdir  # noqa: E402 — the task folder
 
 RANGE = re.compile(r"^([A-Za-z]+)(\d+)\s*[–—-]\s*(?:[A-Za-z]+)?(\d+)$")
 CYR = str.maketrans("ТтАаВЕеКМНОоРрСсХх", "TtAaBEeKMHOoPpCcXx")  # Cyrillic letters that look Latin, in task ids
@@ -893,9 +895,10 @@ def delta_sections(task_dir: Path) -> list[str]:
 
 
 def task_root(path: Path, project: Path | None) -> Path | None:
-    """The project root: given, or `<root>/docs/tasks/<key>/plan.md`."""
+    """The project root: given, or `<root>/{TASKS}/<key>/plan.md` (the old layout's folder too)."""
     r = path.resolve()
-    return project or (r.parents[3] if len(r.parents) > 3 and r.parents[1].name == "tasks" else None)
+    return project or (r.parents[3] if len(r.parents) > 3
+                       and f"{r.parents[2].name}/{r.parents[1].name}/" in workdir.task_prefixes() else None)
 
 
 def problems(path: Path, project: Path | None = None, now: bool = True, skip_done: bool = False) -> list[str]:
@@ -984,7 +987,11 @@ def heavy_notes(path: Path, project: Path, full) -> list[str]:
         return []
     plans = {}
     for k in {k for k, _ in spend}:
-        pf = project / "docs" / "tasks" / k / "plan.md"
+        try:
+            pf = workdir.task_dir(project, k) / "plan.md"
+        except ValueError:  # a journal key no task folder can have
+            plans[k] = {}
+            continue
         plans[k] = {r[0]: row_features(r[1], r[3]) for r in parse(pf.read_text(encoding="utf-8", errors="replace"), full=True)} \
             if pf.is_file() else {}
     past = [f for rows_ in plans.values() for f in rows_.values()]
@@ -1038,11 +1045,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="file overlaps without a dependency, unknown dependencies, cycles, the «Now» line")
-    c.add_argument("plan", help="docs/tasks/<key>/plan.md")
+    c.add_argument("plan", help=f"{workdir.TASKS_REL}/<key>/plan.md")
     c.add_argument("--project", help="project root: with .jdi/models.json — task size by the model card of the code role")
     c.add_argument("--draft", action="store_true", help="the architect after writing: no «Now» line required")
     g = sub.add_parser("groups", help="small rows of one surface and wave to give one agent: a line per group")
-    g.add_argument("plan", help="docs/tasks/<key>/plan.md")
+    g.add_argument("plan", help=f"{workdir.TASKS_REL}/<key>/plan.md")
     a = p.parse_args()
     if a.cmd == "groups":
         gs = groups(Path(a.plan).read_text(encoding="utf-8"))

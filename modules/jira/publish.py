@@ -19,7 +19,7 @@ size, kind), the row's «depends on» — a link from the dependency of type `--
 the site) to that story; `--ai-label NAME` — one more label on each created issue (a model-created mark). Issues are
 created in the initial status, without a sprint and an assignee: people set those.
 `docs/backlog.md --rows B1,B2` — those backlog rows (`tools/backlog/backlog.py`): a row with children (`Part of`) — the
-epic, «Depends on» — links. A result file of `docs/tasks/<key>/` is published as its project backlog rows: with
+epic, «Depends on» — links. A result file of `{TASKS}/<key>/` is published as its project backlog rows: with
 `--apply` it is first imported (slot `backlog.source` — a module of the project reads its form, `product` for these
 two; a renamed item — the same row, the new title), the plan shows the rows the import would give (`new T1` — not in
 the backlog yet). The issue key of each row — in its «Tracker» column, the one place (no `tracker.json`). No duplicates: a row with a key is not created again; every issue gets the labels `jdi-<task key>`
@@ -46,7 +46,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from fetch import Jira, JiraError, env_access  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 ROW = re.compile(r"^\|\s*(T\d+)\s*\|(.+)\|\s*$")
 
@@ -195,7 +197,7 @@ def selected(a, bl):
             return None
         project = path.parents[3] if len(path.parents) > 3 and path.parents[1].name == "tasks" else None
         if project is None:
-            raise LookupError(f"{path}: a result file of docs/tasks/<key>/")
+            raise LookupError(f"{path}: a result file of {workdir.TASKS_REL}/<key>/")
         if a.apply:
             mapped = bl.import_file(project, path)
             if mapped is None:
@@ -207,9 +209,13 @@ def selected(a, bl):
     desc = {}
     for r in picked:
         key, _, item = r["source"].partition("/")
+        try:
+            folder = workdir.task_dir(project, key) if item else None
+        except ValueError:  # a source key that is not a task key — no task folder to read
+            folder = None
         for name in ("task.md", "tech-task.md", "decomposition.md"):
-            f = project / "docs" / "tasks" / key / name
-            if item and f.is_file():
+            f = folder / name if folder else None
+            if f and f.is_file():
                 desc.update({r["id"]: it["description"] for it in items_of(f)[1] if it["id"] == item})
         desc.setdefault(r["id"], wiki(f"*Type:* {r['type']}" + (f"\n*Level:* {r['level']}" if r["level"] else "")
                                       + (f"\n*Source:* {r['source']}" if r["source"] else "")))

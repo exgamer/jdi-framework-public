@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-Checks every form file present in `docs/tasks/<key>/`; the form is the file name:
+Checks every form file present in `{TASKS}/<key>/`; the form is the file name:
 - prd.md — stories `### US-<n>: …` with acceptance list, priority Must/Should/Could/Won't, goal from «Goals»; unique ids;
   a goal has metric, baseline, target, window; sections Problem (`Evidence:`, `Why now:`), Guardrails, Out of scope,
   Analytics, UX (`Design:`), Non-functional, Assumptions & risks, Open questions — not empty
@@ -36,7 +36,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term, starts  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 PRIORITIES = {"Must", "Should", "Could", "Won't"}
 
@@ -581,7 +583,11 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    task = f"docs/tasks/{sys.argv[2]}"
+    try:
+        task = workdir.task_dir(Path(sys.argv[1]), sys.argv[2]).relative_to(Path(sys.argv[1])).as_posix()
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
     found = [f for f in FORMS if (Path(sys.argv[1]) / task / f).is_file()]
     if not found:
         print(f"no form file in {task} ({', '.join(FORMS)}) — nothing to check")

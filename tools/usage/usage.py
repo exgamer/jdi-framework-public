@@ -3,8 +3,9 @@
 
 Source — <config folder>/projects/<project path>/<session>.jsonl (`$CLAUDE_CONFIG_DIR`, `~/.claude`, `~/.claude-*`) (orchestrator) and
 <session>/subagents/agent-*.jsonl + .meta.json (roles). An agent belongs to a task
-if its assignment contains `docs/tasks/<key>` or `Task: <key>` (Russian `Задача:` too).
-Only reads transcripts; writes only `docs/tasks/<key>/usage.md` with --write.
+if its assignment contains the task folder `{TASKS}/<key>` (the old layout too, `workdir.TASK_REF`) or `Task: <key>`
+(Russian `Задача:` too). Only reads transcripts; writes only `{TASKS}/<key>/usage.md` with --write (`workdir.task_dir`;
+a key other than letters, digits, `_`, `.`, `-` — refused before anything is read or written).
 
 Accuracy: input, cache write and cache read are exact. Output is recorded at the start of
 the reply and is understated, thinking text is not saved, so output is a lower bound,
@@ -74,6 +75,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 from terms import en, find, rx  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plan"))
 from plan import row_refs  # noqa: E402 — the one parser of plan row ids in a text (T3, W1, D2)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+from workdir import TASK_REF, check_key, task_dir, task_prefixes  # noqa: E402 — the task folder path
 
 
 
@@ -91,7 +94,8 @@ def project_dirs() -> list[Path]:
 
 
 PROJECTS = project_dirs()
-TASK_RE = re.compile(rf"docs/tasks/([A-Za-z0-9._-]+)|{rx('prompt.task')}\s*([A-Za-z0-9._-]+)")
+TASK_RE = re.compile(rf"{TASK_REF}|{rx('prompt.task')}\s*([A-Za-z0-9._-]+)")
+TASK_PREFIXES = task_prefixes()  # the task folders, new and old: a role's own artifacts, not the project's code
 NA = en("metrics.none")  # no metric: "n/a", not 0
 FIX_RE = re.compile(r"\bR\d+\b|\breview\b|\bL\d+\b|ревью|замечан", re.I)  # a launch to fix review findings or a log line
 LAUNCH_KINDS = ("new", "repeat", "fix", "again", "stopped")
@@ -130,12 +134,13 @@ def recon_call(name, inp) -> bool:
 
 
 def code_edit(inp) -> bool:
-    """An edit of the project's files, not of the role's own artifact (`docs/tasks/`, `.jdi/`): a role writing only its
-    report or design is not «starting the work» by it."""
+    """An edit of the project's files, not of the role's own artifact (a task folder of either layout, `.jdi/`): a role
+    writing only its report or design is not «starting the work» by it."""
     inp = inp if isinstance(inp, dict) else {}
     path = inp.get("file_path") or inp.get("filePath") or inp.get("path") or ""
     paths = [path] if path else PATCH_PATHS.findall(str(inp.get("patch") or inp.get("input") or ""))
-    return any(p and "docs/tasks/" not in p and "/.jdi/" not in p and not p.startswith(".jdi/") for p in paths) or not paths
+    return any(p and not any(t in p for t in TASK_PREFIXES) and "/.jdi/" not in p and not p.startswith(".jdi/")
+               for p in paths) or not paths
 OUTPUT_RATIO = 5  # output price / input price — the one place of the ratio (`models.py` `delegate` imports it)
 READ_PRICE = {"claude-opus-5-5": 0.05, "claude-sonnet-5-5": 0.05, "claude-fable-5-1": 0.025, "claude-mythos-5-1": 0.025}  # others — 0.1
 
@@ -292,7 +297,8 @@ def read_transcript(path: Path):
                     if c.get("type") == "tool_result":
                         body = c.get("content")
                         size = len(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False))
-                        kind = "task documents" if "docs/tasks/" in tool_paths.get(c.get("tool_use_id"), "") else "tool output"
+                        src = tool_paths.get(c.get("tool_use_id"), "")
+                        kind = "task documents" if any(t in src for t in TASK_PREFIXES) else "tool output"
                         events.append((len(usage_by_msg), kind, size))
                         if c.get("tool_use_id") in recon_ids:
                             recon_events.append((len(usage_by_msg), size))
@@ -693,7 +699,7 @@ def code_by(project: Path, key: str) -> str | None:
         from ab import code_arm_of  # noqa: PLC0415
     except Exception:  # noqa: BLE001 — the A/B module unreadable: not in it
         return None
-    d = project / "docs" / "tasks" / key
+    d = task_dir(project, key)
     return None if (d / "plan.md").is_file() else code_arm_of(d)  # moved to the full path — out of the code A/B
 
 
@@ -739,7 +745,7 @@ def journal_task(project: Path, args, agents, orchestrators, extra: dict | None 
                               "cache_pct": NA if (h := hit(o["tokens"])) is None else h, "outcome": en("metrics.result")})
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
     from journal import check_rows  # noqa: PLC0415 — the project's and nested repositories' journals
-    check_sec = metrics.check_seconds(check_rows(project / "docs" / "tasks" / args.task))
+    check_sec = metrics.check_seconds(check_rows(task_dir(project, args.task)))
     every = agents + [o for _, o in orchestrators]
     every_t = dict.fromkeys(FIELDS, 0)
     for a in every:
@@ -758,7 +764,7 @@ def journal_task(project: Path, args, agents, orchestrators, extra: dict | None 
                           "check_minutes": round(check_sec / 60, 1),
                           "cut": sum(a.get("stop") == "max_tokens" for a in agents),
                           "launches": {k: kinds.count(k) for k in LAUNCH_KINDS},
-                          "first_pass": first_pass(project / "docs" / "tasks" / args.task / "review.md"),
+                          "first_pass": first_pass(task_dir(project, args.task) / "review.md"),
                           **({"code_by": c} if (c := code_by(project, args.task)) else {})})
     print(f"metrics journal: {path}")
     print(f"cache hit: {hit_txt(every_t)} (agents + orchestrator)")
@@ -767,8 +773,8 @@ def journal_task(project: Path, args, agents, orchestrators, extra: dict | None 
 def main():
     p = argparse.ArgumentParser(description="Agents and tokens of a /jdi task")
     p.add_argument("--project", default=".", help="project root (default: current directory)")
-    p.add_argument("--task", help="task key (docs/tasks/<key>)")
-    p.add_argument("--write", action="store_true", help="write docs/tasks/<key>/usage.md")
+    p.add_argument("--task", help="task key (the task folder {TASKS}/<key>)")
+    p.add_argument("--write", action="store_true", help="write {TASKS}/<key>/usage.md")
     p.add_argument("--session", help="session ID (.jsonl name in <config folder>/projects/<project>/): all its agents, no task key")
     p.add_argument("--since", help="only agents started not earlier (ISO, e.g. 2026-10-20T13:00)")
     p.add_argument("--match", help="only agents whose description matches the regex")
@@ -785,6 +791,11 @@ def main():
     p.add_argument("--total", action="store_true", help="with --task: one JSON line {\"tokens\": N} — the task's spend so far, nothing written")
     args = p.parse_args()
 
+    if args.task:
+        try:
+            check_key(args.task)
+        except ValueError as e:  # a key that would lead the write out of the task folders
+            sys.exit(str(e))
     if args.recover and not args.task:
         sys.exit("--recover needs --task")
     if args.window:
@@ -878,8 +889,7 @@ def main():
                      {**({"time": when} if when else {}), "recovered": datetime.now().date().isoformat()})
         return
     if args.write:
-        dst = project / "docs" / "tasks" / args.task / "usage.md"
-        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst = task_dir(project, args.task, make=True) / "usage.md"
         dst.write_text(out, encoding="utf-8")
         print(f"written: {dst}")
         journal_task(project, args, mine, orchestrators)

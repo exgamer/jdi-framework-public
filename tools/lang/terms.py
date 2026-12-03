@@ -405,7 +405,7 @@ term("rules.allowed", "allowed", "разрешено",
            "«allowed» is not a violation (lint-rules.py)")
 
 # --- area F: direction verify.py, maintain/tools/ab, probe, real_projects ---
-# business: task result files docs/tasks/<key>/{sources,market,competitors,unit-economics,conclusions}.md
+# business: task result files {TASKS}/<key>/{sources,market,competitors,unit-economics,conclusions}.md
 # (templates modules/business/results/*.md, rules modules/business/results/README.md; modules/business/verify.py,
 # maintain/tools/probe/market/recount.py). Columns are matched by the start of the header, case-insensitive.
 _BCOL = "business table column header, matched as prefix (modules/business/results/README.md, results/*.md templates)"

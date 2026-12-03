@@ -9,7 +9,7 @@ median 45 % of its tokens before its first project edit exploring files, contrac
                                             built here by `pack.py task`; it fails — the row goes as `full`). A code model
                                             with `rules: pack` — line 1 only: its packs follow `models.md`, not the A/B
   ab.py code <project> --task KEY        — who writes the code of a short-path or `/jdi-fix` task: `code: self|agent
-                                            — <reason>`; recorded in `docs/tasks/KEY/ab.json` (`code`) — the task's spend row
+                                            — <reason>`; recorded in `{TASKS}/KEY/ab.json` (`code`) — the task's spend row
                                             carries it (`usage.py`: `code_by`); asked again — the recorded arm
   ab.py report <project> [--json]         — first launches of developers by arm (the metrics fields `context`, `row`):
                                             count, medians of start tokens (before the first edit) and tokens, the share of
@@ -52,12 +52,12 @@ import metrics  # noqa: E402
 from models import ATTEMPT, Models, compact, current_model, journal_rows  # noqa: E402
 from roles import role_key  # noqa: E402
 import settings  # noqa: E402 — `.jdi/settings.json`'s owner (tools/modules)
-from workdir import TASK_TMP, WORK  # noqa: E402 — the task's run files folder (`pack.py task` writes the pack there)
+from workdir import TASK_TMP, WORK, task_dir, tasks_root  # noqa: E402 — the task folder and the task's run files folder
 
 MODES = ("ab", "on", "off")
 MIN, GAIN, WORSE = 8, 0.2, 0.1
 CODE_MIN = 6  # finished tasks an arm of the code A/B (short and fix tasks are fewer than plan rows)
-RECORD = "ab.json"  # docs/tasks/<key>/ab.json — the task's recorded arms
+RECORD = "ab.json"  # {TASKS}/<key>/ab.json — the task's recorded arms
 BUDGET = 40000  # tokens of the pack without a code model card (pack.py task — the card's role_budget otherwise)
 PACK_LINE = (f"Context: {WORK}/{TASK_TMP}/pack-{{tid}}-context.md — start from it; open a file only for what it lacks "
              "(its «do not change the signature» marks are for rules-pack models: you — impact-analysis.md as usual)")
@@ -78,7 +78,7 @@ def code_arm_of(task_dir: Path) -> str | None:
 
 
 def code_arm(project: Path, key: str) -> tuple[str, str]:
-    d = project / "docs" / "tasks" / key
+    d = task_dir(project, key)  # ValueError — not a task key
     if (known := code_arm_of(d)) is not None:
         return known, "recorded in ab.json"
     try:
@@ -109,7 +109,7 @@ def code_report(project: Path) -> dict:
     for r in metrics.project_rows(project):
         if r.get("kind") == "task" and r.get("key"):
             last[r["key"]] = r
-    tasks = project / "docs" / "tasks"
+    tasks = tasks_root(project)
     # still a short or fix task (no plan.md — it did not move to the full path) and finished (result.md)
     last = {k: r for k, r in last.items() if not (tasks / k / "plan.md").is_file() and (tasks / k / "result.md").is_file()}
     out = {}
@@ -169,7 +169,7 @@ def failed_share(project: Path, rows: set[tuple[str, str]], gate_only: bool = Fa
         ids = {key if t == "S" else t for k, t in rows if k == key}  # short path: attempts under the task key (the gate)
         if "S" in {t for k, t in rows if k == key}:
             ids.add("None")  # `/jdi-fix`: no plan or state file — the gate writes id null
-        for r in journal.check_rows(project / "docs" / "tasks" / key):
+        for r in journal.check_rows(tasks_root(project) / key):
             if gate_only and r.get("by") != "selfcheck.py gate":  # the code A/B: the gate is the one check both arms pass
                 continue
             if r.get("mode") == ATTEMPT and r.get("role") == "code" and str(r.get("id")) in ids:
@@ -235,7 +235,11 @@ def main() -> int:
             print(PACK_LINE.format(key=args.task, tid=args.id))
         return 0
     if args.cmd == "code":
-        which, why = code_arm(project, args.task)
+        try:
+            which, why = code_arm(project, args.task)
+        except ValueError as e:
+            print(f"ab.py: --task: {e}")
+            return 2
         print(f"code: {which} — {why}")
         return 0
     rep = report(project)

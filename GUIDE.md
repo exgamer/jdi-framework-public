@@ -50,6 +50,8 @@ Setup — `./install.sh <project>`: a wizard asks the language, environment, dir
 
 `/jdi` picks the route itself: document opinion, short path (small task), full path, bug — `/jdi-fix`; flags and signs — `approaches/process/role-chain.md`, «Request route».
 
+Every route starts with a `git fetch` and a check against `origin/<main branch>`. Behind or not checked — a stop until you choose: update, read origin or go on with local. The session start runs the same check within 3 s (`approaches/process/git.md#start-check`).
+
 The steps below are the development chain (directions Backend, Frontend, Mobile). A direction without code has its own chain from its module, e.g. business analysis: analyst → researcher (data and sources, numbers recounted by script) → fact-checker → critic → review; the questions list, result and deviation log are the same.
 
 1. **Discovery.** Subagents in turn: requirements (`requirements.md`) → design, impact map, plan in waves (`design.md`, `plan.md`) → threat model for sensitive areas (`threats.md`) → test cases before code (`qa.md`). What can be learned from code and rules is learned without questions.
@@ -64,7 +66,7 @@ Between tasks — the project backlog `docs/backlog.md` (any direction): a task 
 
 When the user is needed (questions, the log, the commit, a session restart, a DB action) — `approaches/process/role-chain.md`, "Auto mode". Role order and what each reads — `approaches/process/role-chain.md`.
 
-The project doc for any AI — `AGENTS.md` (the agents.md standard; `approaches/process/project-doc.md`): drafted by `tools/project/doc.py` on the first task, holds the project rules too, each role reads its sections, checked before each result, committed with the code. Task artifacts live in the project, `docs/tasks/<key>/`; task statuses are in `plan.md`, so after a session restart or in a new window "continue" is enough — the hook installed by `install.sh` reminds the session of the unfinished command (`tools/resume/resume.py`). `usage.md` — agent and token usage (`tools/usage/session.py spend`: from the runtime's sessions, slot `runtime.usage`).
+The project doc for any AI — `AGENTS.md` (the agents.md standard; `approaches/process/project-doc.md`): drafted by `tools/project/doc.py` on the first task, holds the project rules too, each role reads its sections, checked before each result, committed with the code. Task artifacts live in the project, `.jdi/tasks/<key>/`; task statuses are in `plan.md`, so after a session restart or in a new window "continue" is enough — the hook installed by `install.sh` reminds the session of the unfinished command (`tools/resume/resume.py`). `usage.md` — agent and token usage (`tools/usage/session.py spend`: from the runtime's sessions, slot `runtime.usage`).
 
 ### Example
 
@@ -121,7 +123,7 @@ Scenarios:
 | incomplete | `checklist`, `structure` | the form is taken from neighbouring project code, «no reference example» in the result | PHP without a framework (`php`): backend architecture and PHP rules apply; no layer tree and paths, reference example or architecture analyzer; Vue without Nuxt (`vue`): rules and analyzer; no own reference example (the Nuxt one is for reading, not in the slot); Python without a framework (`python`): backend architecture, Python rules and analyzer (ruff, mypy strict); no layer tree, reference example or layer contracts |
 | no stack module | — | core and direction checklists, gates — the project's commands | other languages |
 
-- **Legacy refactor:** `/jdi refactor <module>` — `approaches/process/legacy-refactor.md` — one legacy defects policy per task; differences — `docs/tasks/<key>/legacy-diff.md`.
+- **Legacy refactor:** `/jdi refactor <module>` — `approaches/process/legacy-refactor.md` — one legacy defects policy per task; differences — `.jdi/tasks/<key>/legacy-diff.md`.
 - **Migration to another stack:** `/jdi migrate <module> from php to go` — `approaches/process/stack-migration.md`.
 - **Bug:** `/jdi-fix <bug or key>` — `approaches/process/bugfix.md`; `--hotfix` — a hotfix branch per the organization's branch flow (slot `org.git`).
 - **MR review:** `/jdi-review --mr <id>`.
@@ -236,7 +238,7 @@ Real projects the rules came from are only their origin: roles and checks do not
 
 ## How the rules change
 
-1. During a task everything disputable goes into `docs/tasks/<key>/rules-log.md`: dispute, gap, contradiction, decision along the way, style correction, new review comment. Until the review these decisions apply only in this task.
+1. During a task everything disputable goes into `.jdi/tasks/<key>/rules-log.md`: dispute, gap, contradiction, decision along the way, style correction, new review comment. Until the review these decisions apply only in this task.
 2. At the end of the task — log review: per row to the framework / to project rules / leave. "To the framework" rows go to the framework maintainers as a proposal (`core/rules-evolution.md`, «Review at the end of the task»).
 3. Disagree with a rule — do not work around it: propose a change to the maintainers.
 

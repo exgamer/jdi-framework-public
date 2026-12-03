@@ -4,7 +4,7 @@ UI/UX design module (`kind: "design"`, `core/modules.md`): for a task with new o
 
 ## What it does
 
-- **UX designer** (`jdi-ux`) → `docs/tasks/<key>/ux.md`: users and jobs, flows with branches, screens with all states, information architecture, forms, content and microcopy, accessibility (WCAG 2.2 AA), a cognitive walkthrough and a heuristic pass.
+- **UX designer** (`jdi-ux`) → `{TASKS}/<key>/ux.md`: users and jobs, flows with branches, screens with all states, information architecture, forms, content and microcopy, accessibility (WCAG 2.2 AA), a cognitive walkthrough and a heuristic pass.
 - **UI designer** (`jdi-ui`) → `ui.md` and `design/`: the project's visual system extended (or 2–3 directions for a new look), tokens in the W3C DTCG format, components with states, the contrast table, breakpoints, motion, mockups as static HTML pages on the tokens, hand-off for the developer.
 - **Assessment of a built product** (`/jdi-ux assess code|live`, slot `design.assess`, `assess.md`) → `ux-review.md`: in any project, alone or in the `design` dimension of `/jdi-audit` — what matters for the project first, roles and key jobs (confirmed by the user), scenarios step by step, Nielsen's heuristics, WCAG 2.2 AA, visual hierarchy and consistency; aesthetics and comparison — a separate «Opinion»; research with people — a plan, not done. Mode `code` — by the code, `live` — the running app or a stand on the user's «yes» (`approaches/process/ui-view.md`).
 - `verify.py` — program check (slot `design.verify`): mockups for every screen, required states, DTCG tokens and references, contrast recounted from the tokens, no raw colors or px/rem sizes in mockups, alt texts, labels, accessible names.
@@ -17,7 +17,7 @@ UI/UX design module (`kind: "design"`, `core/modules.md`): for a task with new o
 - `ux.md`, `ui.md` — practices (own slots `design.ux`, `design.visual`); `results.md` — result forms (`design.results`).
 - `checklist.md`, `review-tags.md` — for the review of the design results in the design step (own slots `design.checklist`, `design.tags`; not merged into code review).
 - `skills/jdi-ux/`, `skills/jdi-ui/`, `agents/jdi-ux.md`, `agents/jdi-ui.md` — the roles (slot `roles`; order — slot `design.roles`).
-- `examples/` — a whole training task on fictional data: `examples/docs/tasks/UI-1/requirements.md`, `examples/docs/tasks/UI-1/ux.md`, `examples/docs/tasks/UI-1/ui.md`, `examples/docs/tasks/UI-1/design/tokens.json`, `examples/docs/tasks/UI-1/design/tokens.css`, `examples/docs/tasks/UI-1/design/tariffs.html`; an assessment of a built product — `examples/docs/tasks/UX-1/ux-review.md`; a token import — `examples/import/export.tokens.json`, `examples/import/token-map.json`, `examples/import/frame-names.txt` and its result `examples/import/tokens.css`.
+- `examples/` — a whole training task on fictional data: `examples/.jdi/tasks/UI-1/requirements.md`, `examples/.jdi/tasks/UI-1/ux.md`, `examples/.jdi/tasks/UI-1/ui.md`, `examples/.jdi/tasks/UI-1/design/tokens.json`, `examples/.jdi/tasks/UI-1/design/tokens.css`, `examples/.jdi/tasks/UI-1/design/tariffs.html`; an assessment of a built product — `examples/.jdi/tasks/UX-1/ux-review.md`; a token import — `examples/import/export.tokens.json`, `examples/import/token-map.json`, `examples/import/frame-names.txt` and its result `examples/import/tokens.css`.
 
 ## How to connect
 

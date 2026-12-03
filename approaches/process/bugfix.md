@@ -36,7 +36,7 @@ By whoever runs commands (the `/jdi-fix` orchestrator), after the fix, regardles
 
 ## `bug.md`
 
-`docs/tasks/<key>/bug.md` — the bug fix artifact instead of `requirements.md`/`design.md`/`plan.md`:
+`{TASKS}/<key>/bug.md` — the bug fix artifact instead of `requirements.md`/`design.md`/`plan.md`:
 
 ```markdown
 # <key>: <symptom in one line>

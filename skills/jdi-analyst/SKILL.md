@@ -1,14 +1,16 @@
 ---
 name: jdi-analyst
-description: "JDI analyst: turns a task or business text into requirements — actors and permissions, scenarios with negative ones, business rules, acceptance criteria, boundaries, ambiguities → docs/tasks/<key>/requirements.md. First step of /jdi, before the architect"
+description: "JDI analyst: turns a task or business text into requirements — actors and permissions, scenarios with negative ones, business rules, acceptance criteria, boundaries, ambiguities → {TASKS}/<key>/requirements.md. First step of /jdi, before the architect"
 trigger: /jdi-analyst
 ---
 
 # /jdi-analyst
 
-`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ## Step 1 — Rules
+
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 Read `{DF}/approaches/process/analysis.md` (procedure and format), `{DF}/core/principles.md` ("Scope", "Gaps and disputes"), `{DF}/approaches/process/before-start.md` (items 1–3).
 
@@ -18,7 +20,7 @@ Project doc `AGENTS.md` — in your context (the brief line «Project doc»), re
 
 ## Step 3 — Requirements
 
-Go through items 2–9 of `analysis.md` and write `docs/tasks/<key>/requirements.md` in its format. The request holds separate sub-goals — «Parts» under «Boundaries» (item 7): each part's scenarios and AC and what it needs from another part. Rules — verifiable, numbered (R1…); acceptance criteria — "given / when / then" with links to scenarios and rules (AC1…). A technical trifle — two lines.
+Go through items 2–9 of `analysis.md` and write `{TASKS}/<key>/requirements.md` in its format. The request holds separate sub-goals — «Parts» under «Boundaries» (item 7): each part's scenarios and AC and what it needs from another part. Rules — verifiable, numbered (R1…); acceptance criteria — "given / when / then" with links to scenarios and rules (AC1…). A technical trifle — two lines.
 
 Legacy refactor/migration — per `{DF}/approaches/process/legacy-refactor.md`, "What carries over from legacy": legacy rules become business rules without the implementation mechanism ("the user must exist", not "`exists:` in Request"); each legacy finding — "contract" or "implementation (not carried over)".
 
@@ -28,7 +30,7 @@ Everything not derivable from the task and the project — into "Ambiguities": q
 - In the `/jdi` chain you do not ask questions yourself — `/jdi` collects them into the shared list.
 - Standalone — ask the user in one plain-text message, update `requirements.md` from the answers.
 
-A conflict of the task with regulations or framework rules — also a row in `docs/tasks/<key>/rules-log.md` (row format — `{DF}/core/rules-evolution.md`, "Task deviation log").
+A conflict of the task with regulations or framework rules — also a row in `{TASKS}/<key>/rules-log.md` (row format — `{DF}/core/rules-evolution.md`, "Task deviation log").
 
 ## Step 5 — Result
 

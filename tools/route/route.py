@@ -4,7 +4,7 @@
   route.py <project> [--files F ...] [--base REV] [--text TEXT | --text -]   (`-` — the request from stdin)
 
 Files — those the orchestrator found by name (`grep`, no reading) and, with `--base`, the diff since REV (changed and new,
-without `docs/tasks/`, `.jdi/`). Tests (`_test.go`, `*Test.php`, `test_*.py`, `*.spec.*`, `*.test.*`, `tests/`), texts
+without task folders of either layout, `.jdi/`). Tests (`_test.go`, `*Test.php`, `test_*.py`, `*.spec.*`, `*.test.*`, `tests/`), texts
 (`.md`, `.txt`) and dependency manifests do not count as code. Signs — a line each, `ok` or `BROKEN`; `(hard)` — a hard stop: `--short` does not
 override it (migration, sensitive area, approval before code):
 - files: more than 3 code files; none found — broken («search by names first»);
@@ -29,7 +29,7 @@ Not seen by the script (judgment of `/jdi`): a contract change, an owner-scoped 
 developer's «small change» limit. A word match errs on the side of excess: in doubt — the larger route.
 Review depth (`--review --base REV --task KEY [--fix-base FILE --findings F …]`; `core/principles.md#review-depth`): the
 same signs over the task's own diff (since `git merge-base REV HEAD`; tests and texts alone — not a broken `files`) and
-over the task's words — `docs/tasks/KEY/` `requirements.md`, `bug.md`, `state.md` and `--text` (a sensitive area named
+over the task's words — `{TASKS}/KEY/` `requirements.md`, `bug.md`, `state.md` and `--text` (a sensitive area named
 there is a sign, as on the route); `threats.md` of the task — a sign; after a fix — `--fix-base` (the reviewed state: a file
 written by `--save-state FILE` before the fix — hashes of the task's changed and new files) and `--findings` (the
 findings' files): a code file whose content changed since then outside them — a sign
@@ -55,9 +55,12 @@ from fnmatch import fnmatchcase
 from functools import lru_cache
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import workdir  # noqa: E402 — the task folder
+
 TEST =re.compile(r"(_test\.go|Test\.php|(^|/)test_[^/]*\.py|_test\.py|\.(spec|test)\.[jt]sx?)$|(^|/)tests?/", re.I)
 TEXT = re.compile(r"\.(md|txt|rst)$", re.I)
-SKIP = re.compile(r"^(docs/tasks/|\.jdi/|\.claude/|\.opencode/)")
+SKIP = re.compile("^(" + "|".join(map(re.escape, (*workdir.task_prefixes(), ".jdi/", ".claude/", ".opencode/"))) + ")")
 LAYER_DIRS = {"services", "service", "repositories", "repository", "dto", "dtos", "enums", "controllers", "requests", "http",
               "models", "jobs", "events", "listeners", "resources", "entities", "exceptions", "contracts", "interfaces", "src",
               "admin", "api", "v1", "v2", "postgres", "mysql", "rabbit", "consumer", "commands", "queries", "mapper", "mappers", "migrations", "migration",
@@ -312,6 +315,12 @@ def main(argv: list[str]) -> int:
     if (a.fix_base is None) != (a.findings is None):
         print("route.py: --fix-base and --findings go together")
         return 2
+    if a.review:
+        try:
+            task_dir = workdir.task_dir(project, a.task.strip("/"))
+        except ValueError as e:
+            print(f"route.py: --task: {e}")
+            return 2
     try:
         if a.base:
             files += diff_files(project, a.base, merge_base=a.review)
@@ -328,7 +337,6 @@ def main(argv: list[str]) -> int:
         now = state(project, list(before) + files)
         fixed = code_files([f for f in set(before) | set(now) if before.get(f, "-") != now.get(f, "-")], project)
     if a.review:
-        task_dir = project / "docs" / "tasks" / a.task.strip("/")
         for name in ("requirements.md", "bug.md", "state.md"):
             if (task_dir / name).is_file():
                 text += "\n" + (task_dir / name).read_text(encoding="utf-8", errors="replace")
@@ -337,7 +345,7 @@ def main(argv: list[str]) -> int:
         if not code_files(files, project):  # tests or texts alone — the review is still short
             res = [(n, False if n == "files" else b, h, d) for n, b, h, d in res]
         threats = (task_dir / "threats.md").is_file()
-        res.append(("threats", threats, True, f"docs/tasks/{a.task.strip('/')}/threats.md" if threats else ""))
+        res.append(("threats", threats, True, (task_dir / "threats.md").relative_to(project).as_posix() if threats else ""))
         if a.fix_base is not None:
             allowed = {f.strip("/") for f in a.findings}
             outside = [f for f in fixed if f not in allowed]

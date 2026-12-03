@@ -4,12 +4,14 @@ the repositories (a link or a path and a branch); stack, role, trust zone, what 
 detected and confirmed.
 
   manifest.py init <ws> [--system NAME] [--ref REF] [--repo URL|PATH …] [--local-dir DIR]
-      — first run: a wizard of questions on a terminal; with flags or without a terminal — no questions; refuses an existing
+      — a link with credentials is refused before the file is written (SSH or a credential helper); first run: a wizard of questions on a terminal; with flags or without a terminal — no questions; refuses an existing
         file (edits — `add-repo`, `edit`); `--local-dir` (the wizard asks it for links) — a folder with the user's local
         copies: a repository whose copy's `origin` is its link gets `local` (`audit.py pin` clones with `--reference`
         to it — fast, the server stays the source)
   manifest.py add-repo <ws> <url|path> [--ref REF] [--id ID]
   manifest.py edit <ws> KEY=VALUE … [--repo ID] [--remove-repo ID]
+      — the edited record (key) is checked: its errors — nothing is saved, exit 1; errors elsewhere in the file — printed
+        as `elsewhere in system.yaml: …` warnings, saved, exit 0
       — one command per edit: a top-level key, or a key of repository ID (`ref`, `role`, `stack`, `zone`, `front`, `local`,
         `decisions`); `KEY=` removes it; `front=ingress,waf` — a comma list, `front=none` — confirmed nothing in front;
         `decisions=docs/adr,docs/arch` — a comma list
@@ -23,7 +25,9 @@ detected and confirmed.
         `audit.py pin` takes it only with `--allow-local`); decision paths (`check_decisions`): a repository's — relative,
         inside it, its existence checked by `pin` in the clone; a system-wide one — resolved, exists, a folder or a
         document, not the root, the home folder or above it, not the workspace, around it or inside it (a clone too); a
-        secrets file name — an error; a folder without documents or over MAX_FILES of them — a warning
+        secrets file name — an error; a folder without documents or over MAX_FILES of them — a warning; a stack name
+        not in this copy — a warning (connect its pack); a link with credentials (a password in the userinfo, or any
+        userinfo in `http(s)://`) — an error with a mask, never the address
 
 Format — a strict small subset of YAML (block mappings and lists, scalars: plain or quoted strings, numbers, true/false/null,
 `[a, b]` lists of scalars, `#` comments); anything else is an error with its line, never a silent misread. Edits rewrite
@@ -44,8 +48,9 @@ run, read-only, `modules/audit/system-audit.md#decisions`), `links` ([{from, var
 is runtime data, `system.py --targets`), `stand`
 (the URL of a test stand the user named — `core/principles.md#env-runs`), `invariants` ([{id, text}]), `tracker` (a tracker
 module or `none`), `max_agents` (default MAX_AGENTS), `recipients` (who receives the report — names or roles, shown in its
-header under the «confidential» stamp). Detected: stack — the repository's modules (`.jdi/modules.json`, else
-detection, `tools/modules/manifest.py`) in its clone `<ws>/repos/<id>` or local path; role — the stack chain's direction,
+header under the «confidential» stamp). Detected: stack — by detection only (`tools/modules/manifest.py`) in its clone
+`<ws>/repos/<id>` or local path: the repository's own module list is never read (untrusted input); role — the stack
+chain's direction, else the `signs` of the modules (`by_files`: root `package.json` dependencies; two roles — `confirm`),
 else by files; zone — by role; front — by the clone's deploy files (Kubernetes and Helm YAML, Kong, Traefik,
 nginx; `detect_front`); links — `map/system.json` of the latest run (`modules/audit/audit.py map`); tracker — the
 workspace modules. Exit: 0; 1 — check findings, a bad manifest; 2 — bad arguments.
@@ -57,11 +62,14 @@ import importlib.util
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(DF / "tools" / "systems"))
+import repo_url  # noqa: E402
 FILE = "system.yaml"
 LINK_VAR = r"[A-Za-z_]\w*|[\w.-]+(?:/[\w.-]+)+"  # an env variable, or the caller's file (an address from runtime data)
 TOP = ("system", "ref", "repos", "links", "decisions", "stand", "invariants", "tracker", "max_agents", "recipients")
@@ -294,23 +302,22 @@ def local_path(ws: Path, repo: str) -> Path | None:
     return p if p.is_absolute() else (ws / p).resolve()
 
 
-def norm_url(url: str) -> str:
-    """A git URL to compare: no scheme, user, port, `.git` or case — `host/path`."""
-    u = re.sub(r"^[\w.+-]+://", "", url.strip().lower())
-    u = re.sub(r"^[^@/]+@", "", u)
-    u = re.sub(r"^([^/:]+):(\d+/)?", r"\1/", u)
-    return u.removesuffix("/").removesuffix(".git")
-
-
-def local_copies(folder: Path, urls: list[str]) -> dict:
+def local_copies(folder: Path, urls: list[str], notes: list[str] | None = None) -> dict:
     """{url: a folder under `folder` (two levels deep) whose `origin` is that repository} — the local copies to clone
-    from (`audit.py pin` — `--reference`, the server stays the source)."""
-    want = {norm_url(u): u for u in urls if local_path(Path("."), u) is None}
+    from (`audit.py pin` — `--reference`, the server stays the source). A copy whose `origin` carries credentials adds
+    one `credential_note` line to `notes`; the address itself is never returned."""
+    want = {repo_url.norm(u): u for u in urls if local_path(Path("."), u) is None}
     out: dict = {}
     for d in sorted([*folder.glob("*/.git"), *folder.glob("*/*/.git")]):
         r = subprocess.run(["git", "-C", str(d.parent), "config", "--get", "remote.origin.url"], capture_output=True,
                            text=True, check=False)
-        u = want.get(norm_url(r.stdout)) if r.returncode == 0 else None
+        if r.returncode != 0:
+            continue
+        origin = r.stdout.strip()
+        mask = repo_url.split(origin)[1]
+        if mask and notes is not None:
+            notes.append(repo_url.credential_note(str(d.parent), mask))
+        u = want.get(repo_url.norm(origin))
         if u and u not in out:
             out[u] = str(d.parent)
     return out
@@ -320,18 +327,27 @@ def module_names() -> dict:
     return _lib().manifests()
 
 
-def check(ws: Path) -> tuple[list[str], list[str]]:
-    """(errors, warnings) — `system.yaml:N: what`."""
-    try:
-        data, lines = load(ws)
-    except ManifestError as e:
-        return [str(e)], []
+def check(ws: Path, data: dict | None = None, scope: tuple | None = None) -> tuple[list[str], list[str]]:
+    """(errors, warnings) — `system.yaml:N: what`. `data` None — the file on disk; else the manifest in memory (line
+    numbers as if it were saved). `scope` — a path of the edited record (`("repos", i)`, `(key,)`; or a tuple of such
+    paths): errors outside it are warnings `elsewhere in system.yaml: …`. Messages carry a mask of a secret, never an address."""
+    if data is None:
+        try:
+            data, lines = load(ws)
+        except ManifestError as e:
+            return [str(e)], []
+    else:
+        lines = parse(dump(data))[1]
     errs, warns = [], []
+    asked: dict = {}
 
     def at(*path) -> str:
+        want, path = path, tuple(path)
         while path and path not in lines:
             path = path[:-1]
-        return f"{FILE}:{lines.get(path, 1)}"
+        key = f"{FILE}:{lines.get(path, 1)}"
+        asked.setdefault(key, []).append(want)
+        return key
 
     for k in data:
         if k not in TOP:
@@ -361,6 +377,9 @@ def check(ws: Path) -> tuple[list[str], list[str]]:
         elif r["id"] in ids:
             errs.append(f"{at('repos', i)}: id {r['id']} repeated — set id for one of them")
         ids.append(r["id"])
+        mask = repo_url.split(r["repo"])[1]
+        if mask:
+            errs.append(f"{at('repos', i)}: {repo_url.credential_note(r['id'], mask)}")
         if not isinstance(r["ref"], str) or not r["ref"]:
             errs.append(f"{at('repos', i, 'ref')}: ref — a branch or tag name")
         if r.get("role") is not None and r["role"] not in ROLES:
@@ -375,7 +394,12 @@ def check(ws: Path) -> tuple[list[str], list[str]]:
             allm = allm if allm is not None else module_names()
             st = r["stack"] if isinstance(r["stack"], list) else [r["stack"]]
             for s in st:
-                if s != "none" and (s not in allm or allm[s].get("kind") != "stack"):
+                if s == "none":
+                    continue
+                if s not in allm:
+                    warns.append(f"{at('repos', i, 'stack')}: stack {s!r} is not in this copy — connect its pack: "
+                                 f"install.sh --update <ws>")
+                elif allm[s].get("kind") != "stack":
                     errs.append(f"{at('repos', i, 'stack')}: stack {s!r} — no such stack module (or none)")
         if r.get("local") is not None:
             lc = Path(str(r["local"])).expanduser()
@@ -384,7 +408,7 @@ def check(ws: Path) -> tuple[list[str], list[str]]:
         lp = local_path(ws, r["repo"])
         if lp is not None:
             if not (lp / ".git").exists():
-                errs.append(f"{at('repos', i)}: {r['repo']} — not a git repository")
+                errs.append(f"{at('repos', i)}: {repo_url.split(r['repo'])[0]} — not a git repository")
             else:
                 warns.append(f"{at('repos', i)}: {r['id']} is a local path — read as its branch is locally, not fresh from "
                              "the server (core/principles.md#checked-state); give the link for a fresh ref")
@@ -419,6 +443,15 @@ def check(ws: Path) -> tuple[list[str], list[str]]:
     e, w = check_decisions(ws, data, at)
     errs, warns = errs + e, warns + w
     warns += org_hint(ws, data)
+    if scope:
+        scopes = scope if isinstance(scope[0], tuple) else (scope,)
+
+        def own(msg: str) -> bool:
+            paths = asked.get(msg.split(": ", 1)[0], [])
+            return not paths or any(p[:len(s)] == s for p in paths for s in scopes)
+        outside = [m for m in errs if not own(m)]
+        errs = [m for m in errs if own(m)]
+        warns = [f"elsewhere in {FILE}: {m}" for m in outside] + warns
     return errs, warns
 
 
@@ -580,7 +613,7 @@ def detect(path: Path | None) -> dict:
         if role:
             break
     if not role:
-        role, why = by_files(path)
+        role, why = by_files(path, allm)
     full = []
     for s in top:
         full += [m for m in chains[s] if allm.get(m, {}).get("kind") == "stack" and m not in full]
@@ -651,15 +684,100 @@ def detect_front(path: Path) -> tuple[list, list]:
     return [m for m in FRONTS if m in found], files
 
 
-def by_files(path: Path) -> tuple[str, str]:
+PACKAGE_MAX_BYTES = 1_000_000
+_CHECK = None
+
+
+def sign_problem(sign) -> str | None:
+    """`tools/modules/check.py` `sign_problem` — the one rule of a role sign, shared with the module check."""
+    global _CHECK
+    if _CHECK is None:
+        sys.path.insert(0, str(DF / "tools" / "modules"))
+        saved = sys.modules.pop("manifest", None)  # check.py imports `manifest` — the module library, not this file
+        try:
+            spec = importlib.util.spec_from_file_location("jdi_modules_check", DF / "tools" / "modules" / "check.py")
+            _CHECK = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_CHECK)
+        finally:
+            sys.modules.pop("manifest", None)
+            if saved is not None:
+                sys.modules["manifest"] = saved
+    return _CHECK.sign_problem(sign)
+
+
+def package_names(path: Path) -> set | None:
+    """Dependency names of the clone's root `package.json` (`dependencies`, `devDependencies`): None — not readable
+    (a symlink or not a regular file, over PACKAGE_MAX_BYTES, not JSON, deeper than the parser allows, a section that
+    is not a mapping) — the caller takes the plain answer. The file is never followed outside the clone."""
+    p = path / "package.json"
+    try:
+        st = p.lstat()
+        if not stat.S_ISREG(st.st_mode) or st.st_size > PACKAGE_MAX_BYTES:
+            return None
+        with open(p, "rb") as f:
+            raw = f.read(PACKAGE_MAX_BYTES + 1)
+        data = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    names: set = set()
+    for k in ("dependencies", "devDependencies"):
+        sec = data.get(k)
+        if sec is None:
+            continue
+        if not isinstance(sec, dict):
+            return None
+        names |= {n for n in sec if isinstance(n, str)}
+    return names
+
+
+def sign_roles(path: Path, allm: dict, names: set) -> dict:
+    """{role: [dependencies matched]} — the `signs` of every module of the copy that hit this clone. The role is the
+    direction's `ROLE_OF` (a stack's — of its chain); a sign with a problem (`sign_problem`) is skipped; only the
+    declared dependency names are returned, never the file's keys."""
+    lib, found = _lib(), {}
+    for name, m in sorted(allm.items()):
+        signs = m.get("signs")
+        if m.get("kind") not in ("direction", "stack") or not isinstance(signs, list):
+            continue
+        try:
+            links = lib.chain(name, allm)
+        except ValueError:
+            links = [name]
+        role = next((ROLE_OF[x] for x in reversed(links) if allm.get(x, {}).get("kind") == "direction" and x in ROLE_OF),
+                    None)
+        if role is None:
+            continue
+        for s in signs:
+            if sign_problem(s) is not None or s["dependency"] not in names:
+                continue
+            w = s.get("with")
+            if w is not None and not os.path.lexists(path / w):
+                continue
+            if s["dependency"] not in found.setdefault(role, []):
+                found[role].append(s["dependency"])
+    return found
+
+
+def by_files(path: Path, allm: dict | None = None) -> tuple[str, str]:
+    """(role, why) by the clone's root files. `package.json`: the `signs` of the copy's modules — one role matched: it,
+    `files package.json: <dependencies>`; several — `frontend`, `confirm: <dependencies>`; none or unreadable — `frontend`,
+    `files package.json`."""
+    allm = module_names() if allm is None else allm
+
     def has(*names):
         return next((n for n in names if list(path.glob(n))), None)
     f = has("pubspec.yaml", "android/build.gradle*", "ios/*.xcodeproj", "*.xcodeproj")
     if f:
         return "mobile", f"files {f}"
-    f = has("package.json")
-    if f:
-        return "frontend", "files package.json"
+    if os.path.lexists(path / "package.json"):
+        names = package_names(path)
+        found = sign_roles(path, allm, names) if names else {}
+        deps = [d for ds in found.values() for d in ds]
+        if len(found) == 1:
+            return next(iter(found)), f"files package.json: {', '.join(deps)}"
+        return "frontend", f"confirm: {', '.join(deps)}" if found else "files package.json"
     f = has("nginx*.conf", "nginx/*.conf", "conf.d/*.conf", "Caddyfile", "traefik*.y*ml", "envoy*.y*ml", "kong*.y*ml",
             "haproxy.cfg")
     if f:
@@ -712,6 +830,19 @@ def added_modules(ws: Path, r: dict) -> list[str]:
     return [m for m in (direction, *ui, org) if m]
 
 
+_WD = None
+
+
+def _workdir():
+    """`tools/modules/workdir.py` — the one place of the task folders."""
+    global _WD
+    if _WD is None:
+        spec = importlib.util.spec_from_file_location("jdi_workdir", DF / "tools" / "modules" / "workdir.py")
+        _WD = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_WD)
+    return _WD
+
+
 def run_order(p: Path) -> tuple:
     """`system-audit-<date>[-N]` in run order: the date, then N (the first of the day — 1)."""
     m = re.fullmatch(re.escape(RUN_PREFIX) + r"(\d{4}-\d{2}-\d{2})(?:-(\d+))?", p.name)
@@ -720,7 +851,7 @@ def run_order(p: Path) -> tuple:
 
 def runs(ws: Path) -> list[Path]:
     """The runs `system-audit-<date>[-N]`; another folder of that prefix (a copy `…bak-…`) — not a run."""
-    return sorted((p for p in (ws / "docs" / "tasks").glob(RUN_PREFIX + "*")
+    return sorted((p for p in _workdir().tasks_root(ws).glob(RUN_PREFIX + "*")
                    if p.is_dir() and run_order(p)[1]), key=run_order)
 
 
@@ -774,7 +905,10 @@ def wizard(ws: Path, a) -> dict:
 
 def with_local(items: list, folder: Path) -> list:
     """The repository items with `local` — a copy under `folder` whose origin is the link (`local_copies`)."""
-    found = local_copies(folder, [x if isinstance(x, str) else x["repo"] for x in items])
+    notes: list[str] = []
+    found = local_copies(folder, [x if isinstance(x, str) else x["repo"] for x in items], notes)
+    for n in notes:
+        print(n)
     out = []
     for x in items:
         item = {"repo": x} if isinstance(x, str) else dict(x)
@@ -790,6 +924,12 @@ def repo_item(text: str, ref: str):
     return {"repo": parts[0], "ref": parts[1]} if len(parts) > 1 and parts[1] != ref else parts[0]
 
 
+def credential_refusals(data: dict) -> list[str]:
+    """One `credential_note` per repository whose link carries credentials — such a link is never written."""
+    return [repo_url.credential_note(r["id"], mask) for r in repos(data)
+            if isinstance(r.get("repo"), str) and (mask := repo_url.split(r["repo"])[1])]
+
+
 def cmd_init(ws: Path, a) -> int:
     if (ws / FILE).exists():
         print(f"{ws / FILE} exists — edit it: manifest.py add-repo|edit {ws}", file=sys.stderr)
@@ -803,6 +943,10 @@ def cmd_init(ws: Path, a) -> int:
                 "repos": [repo_item(x, a.ref or DEFAULT_REF) for x in (a.repo or [])]}
         if a.local_dir:
             data["repos"] = with_local(data["repos"], Path(a.local_dir).expanduser())
+    refused = credential_refusals(data)
+    if refused:
+        print("\n".join(refused) + f"\nnot written: {ws / FILE}", file=sys.stderr)
+        return 1
     save(ws, data)
     errs, warns = check(ws)
     print(f"written {ws / FILE}: {len(data['repos'])} repositories")
@@ -824,9 +968,19 @@ def cmd_add(ws: Path, a) -> int:
         print(f"id {new_id} exists — give --id", file=sys.stderr)
         return 1
     data.setdefault("repos", []).append(item if len(item) > 1 else a.target)
+    refused = credential_refusals({"repos": [{**item, "id": new_id}]})
+    if refused:
+        print("\n".join(refused) + f"\nnot added: {ws / FILE} is unchanged", file=sys.stderr)
+        return 1
+    errs, warns = check(ws, data, ("repos", len(data["repos"]) - 1))
+    if errs:
+        print("\n".join(errs + warns) + f"\nnot added: {ws / FILE} is unchanged", file=sys.stderr)
+        return 1
     save(ws, data)
     print(f"added {new_id}")
-    return report_check(ws)
+    for m in warns:
+        print(m)
+    return 0
 
 
 def find_repo(data: dict, rid: str) -> int:
@@ -857,11 +1011,13 @@ def value_of(text: str, key: str = ""):
 
 def cmd_edit(ws: Path, a) -> int:
     data, _ = load(ws)
+    scopes: list[tuple] = []
     if a.remove_repo:
         data["repos"].pop(find_repo(data, a.remove_repo))
         links = [x for x in data.pop("links", None) or [] if a.remove_repo not in (x.get("from"), x.get("to"))]
         if links:
             data["links"] = links
+        scopes.append(("links",))
     for pair in a.pairs:
         if "=" not in pair:
             print(f"bad {pair!r}: KEY=VALUE", file=sys.stderr)
@@ -871,7 +1027,9 @@ def cmd_edit(ws: Path, a) -> int:
             if k not in REPO_KEYS:
                 print(f"unknown repository key {k} (keys: {', '.join(REPO_KEYS)})", file=sys.stderr)
                 return 2
-            set_repo_key(data, find_repo(data, a.repo), k, value_of(v, k))
+            i = find_repo(data, a.repo)
+            set_repo_key(data, i, k, value_of(v, k))
+            scopes.append(("repos", i))
         else:
             if k not in TOP or k in ("repos", "links", "invariants"):
                 print(f"{k}: a top-level scalar key ({', '.join(x for x in TOP if x not in ('repos', 'links', 'invariants'))});"
@@ -881,9 +1039,16 @@ def cmd_edit(ws: Path, a) -> int:
                 data.pop(k, None)
             else:
                 data[k] = value_of(v, k)
+            scopes.append((k,))
+    errs, warns = check(ws, data, tuple(dict.fromkeys(scopes)) or None)
+    if errs:
+        print("\n".join(errs + warns) + f"\nnot saved: {ws / FILE} is unchanged", file=sys.stderr)
+        return 1
     save(ws, data)
     print("saved")
-    return report_check(ws)
+    for m in warns:
+        print(m)
+    return 0
 
 
 def report_check(ws: Path) -> int:
@@ -901,14 +1066,17 @@ def cmd_show(ws: Path, a) -> int:
     data, _ = load(ws)
     out = [f"system {data.get('system')} — {ws / FILE}"]
     for r, d in detected_all(ws, data):
-        out.append(f"- {r['id']}: {r['repo']} @ {r['ref']}")
+        out.append(f"- {r['id']}: {repo_url.split(str(r['repo']))[0]} @ {r['ref']}")
         for key, val in (("stack", d["stack"] or ["none"]), ("role", d["role"]), ("zone", d["zone"])):
             if r.get(key) is not None:
                 shown = ", ".join(r[key]) if isinstance(r[key], list) else r[key]
                 out.append(f"    {key}: {shown} (confirmed)")
             elif val:
                 shown = ", ".join(val) if isinstance(val, list) else val
-                out.append(f"    {key}: {shown} — detected ({d['why']}) — confirm")
+                if key == "role" and d["why"].startswith("confirm:"):
+                    out.append(f"    {key}: {shown} — detected — confirm ({d['why']}: the signs of several roles)")
+                else:
+                    out.append(f"    {key}: {shown} — detected ({d['why']}) — confirm")
             else:
                 out.append(f"    {key}: ? — {d['why']}")
         out.append(front_line(r, d))

@@ -3,7 +3,7 @@
 
   verify.py <project root> <task key>
 
-File — `docs/tasks/<key>/research.md`.
+File — `{TASKS}/<key>/research.md`.
 - «## Criteria»: a filled line `Decision rule:`; a table with a «criterion» column and «weight» columns (one per scenario)
   of numbers; each criterion is a row of «Comparison».
 - «## Sources» — lines `- [S<n>] … — YYYY-MM(-DD)` (data date): unique IDs, a date not in the future; older than the
@@ -26,7 +26,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "lang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
 from terms import en, forms, is_term, rx, starts  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 DATE = r"(\d{4})-(\d{2})(?:-(\d{2}))?"
 EMPTY = {"", "—", "-", "–"}
@@ -63,8 +65,13 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    task = Path(sys.argv[1]) / "docs" / "tasks" / sys.argv[2]
-    rel = f"docs/tasks/{sys.argv[2]}/research.md"
+    root = Path(sys.argv[1])
+    try:
+        task = workdir.task_dir(root, sys.argv[2])
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
+    rel = (task / "research.md").relative_to(root).as_posix()
     if not (task / "research.md").is_file():
         print(f"no {rel} — nothing to check")
         return 2

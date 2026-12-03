@@ -1,7 +1,7 @@
 {
   "name": "legal",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Legal documents",
   "description": "Direction «contract review»: contract type, all points with default law, rated risks, redline proposals with fallback, jurisdiction specifics — not a substitute for a lawyer",
@@ -11,7 +11,7 @@
     "legal.result": {
       "kind": "file",
       "assembly": "replace",
-      "about": "result form: contract review `docs/tasks/<key>/legal-review.md`",
+      "about": "result form: contract review `{TASKS}/<key>/legal-review.md`",
       "missing": "above: ask the user for the result form"
     },
     "legal.jurisdiction": {

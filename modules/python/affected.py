@@ -21,7 +21,10 @@ import shlex
 import sys
 from pathlib import Path
 
-SKIP = {".venv", "venv", ".tox", ".nox", "node_modules", "build", "dist", "site-packages", "__pycache__", ".git", ".jdi"}
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "modules"))
+import workdir  # noqa: E402 — the task folders' owner
+
+SKIP ={".venv", "venv", ".tox", ".nox", "node_modules", "build", "dist", "site-packages", "__pycache__", ".git", ".jdi"}
 FULL = re.compile(r"(^|/)(pyproject\.toml|uv\.lock|poetry\.lock|Pipfile(\.lock)?|requirements[^/]*\.txt|setup\.(py|cfg)|"
                   r"conftest\.py|pytest\.ini|tox\.ini|\.python-version)$")
 TEST = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
@@ -106,7 +109,7 @@ def main():
     by_module, trees = {}, {}
     for p in project.rglob("*.py"):
         rel = p.relative_to(project).as_posix()
-        if SKIP & set(rel.split("/")[:-1]) or rel.startswith("docs/tasks/"):
+        if SKIP & set(rel.split("/")[:-1]) or rel.startswith(workdir.task_prefixes()):
             continue
         try:
             trees[rel] = ast.parse(p.read_text(encoding="utf-8", errors="replace"), filename=rel)

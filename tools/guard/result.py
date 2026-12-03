@@ -3,16 +3,16 @@
 a role result»): an empty or failed model answer is an error, not a result.
 
   result.py check <role> <project root> <key> [--answer FILE] [--id T] [--model M] [--dry-run]
-      — the agent's final answer: FILE, `-` or none — stdin; the outcome is an attempt row of `docs/tasks/<key>/checks.jsonl`
+      — the agent's final answer: FILE, `-` or none — stdin; the outcome is an attempt row of `{TASKS}/<key>/checks.jsonl`
         (`--id` — plan task, `--model` — default the role's current model) for `tools/models/models.py next`: the
         orchestrator's acceptance call; a gated role (developer, `program` step performer) passing — no row: its
         acceptance row is written by `selfcheck.py gate --accept` (one acceptance — one row). `--dry-run` — an agent checking its own answer: the same checks, no row; an empty
         answer — a hint to pass it (`--answer FILE` or stdin), not a finding.
       `rules-log.md` format findings — printed (exit 1), not charged to the role: no attempt row of their own
   result.py mr <project root> <key> <number>
-      — `docs/tasks/<key>/mr-<number>.md` of `/jdi-mr` (mr-threads.md, Step 4): `## ` headings only from the template. Exit 1 — fix; 2 — no `mr-<number>.md`
+      — `{TASKS}/<key>/mr-<number>.md` of `/jdi-mr` (mr-threads.md, Step 4): `## ` headings only from the template. Exit 1 — fix; 2 — no `mr-<number>.md`
   result.py final <project root> <key>
-      — the task's final report `docs/tasks/<key>/result.md` (`/jdi` Phase 7, `/jdi-fix`), before the report is shown:
+      — the task's final report `{TASKS}/<key>/result.md` (`/jdi` Phase 7, `/jdi-fix`), before the report is shown:
         written; a «Not checked:» line; usage — `usage.md` or «spend not measured»; a `plan.md` with done rows — none left
         pending, in progress or blocked unless the report says «not finished»; a task handed to `/jdi-parallel` (a report of
         up to 3 lines naming it) — written only. Exit 1 — fix result.md
@@ -22,7 +22,7 @@ passes, for a role with an artifact — the answer was not passed: exit 2, nothi
 the artifact's reason first); cut off — no «Not checked:» line among its last TAIL non-empty lines
 (`core/principles.md#not-checked`); a repeated call on the same answer and artifacts with the same outcome — no second attempt row
 (roles with a mandatory artifact: a new attempt rewrites it); the role's artifact in
-`docs/tasks/<key>/` is missing or empty (ARTIFACTS; `?name` — checked only when present; a role not listed — a module's
+`{TASKS}/<key>/` is missing or empty (ARTIFACTS; `?name` — checked only when present; a role not listed — a module's
 own role — the answer only); the artifact's template (English and Russian forms — `tools/lang/terms.py`): mandatory
 sections (SECTIONS), `## ` headings only from the template (HEADINGS: `design.md` — exact, plus the section a project
 module names by `Section:` in its `design.questions` file (`headings`), `requirements.md` (not in a direction
@@ -65,7 +65,9 @@ from pathlib import Path
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "lang"))
 sys.path.insert(0, str(DF / "tools" / "journal"))
+sys.path.insert(0, str(DF / "tools" / "modules"))
 from journal import LOG_TYPES  # noqa: E402
+from workdir import task_dir  # noqa: E402
 from terms import TERMS, en, forms, is_term, rx, starts, which  # noqa: E402
 
 MIN_CHARS = 20
@@ -884,7 +886,7 @@ def main():
     m.add_argument("number")
     a = ap.parse_args()
     if a.cmd == "mr":
-        path = Path(a.project).resolve() / "docs" / "tasks" / a.key / f"mr-{a.number}.md"
+        path = task_dir(Path(a.project).resolve(), a.key) / f"mr-{a.number}.md"
         if not path.is_file():
             print(f"no {path}")
             return 2
@@ -894,7 +896,7 @@ def main():
         print(f"mr: fix {path.name} and repeat" if found else f"mr: {path.name} accepted by result.py")
         return 1 if found else 0
     if a.cmd == "final":
-        folder = Path(a.project).resolve() / "docs" / "tasks" / a.key
+        folder = task_dir(Path(a.project).resolve(), a.key)
         if not folder.is_dir():
             print(f"no task folder {folder}")
             return 2
@@ -907,7 +909,7 @@ def main():
     if a.role not in roles:
         print(f"unknown role «{a.role}» — roles: {', '.join(roles)} (role-chain.md, «Accepting a role result»)")
         return 2
-    folder = Path(a.project).resolve() / "docs" / "tasks" / a.key
+    folder = task_dir(Path(a.project).resolve(), a.key)
     if not folder.is_dir():
         print(f"no task folder {folder}")
         return 2

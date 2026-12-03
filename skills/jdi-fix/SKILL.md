@@ -6,7 +6,7 @@ trigger: /jdi-fix
 
 # /jdi-fix
 
-`{DF}` — the framework root: `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — the framework root: `.jdi/framework` in the project root; missing — the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ```
 /jdi-fix <bug or task key>            # auto: analysis → test → cause → fix → review → result
@@ -18,13 +18,15 @@ Order, boundaries, `bug.md`, the "test failed before the fix" check — `{DF}/ap
 
 ## Phase 0 — Context
 
-Read `{DF}/core/principles.md`, `{DF}/approaches/process/bugfix.md`, `{DF}/approaches/process/role-chain.md` (sections "Role context" and "Coordinator: resume and restart"). Project doc — as in `/jdi`, Phase 0 («Project doc»), the brief line — the one in Phase 3 below. You are the coordinator, as in `/jdi` (`{DF}/skills/jdi/SKILL.md`, Phase 0): development and review are done by fresh agents `jdi-code` and `jdi-review`, you write no code (except the code A/B — Phase 3); run labels and names — per the `role-chain.md` table. Stack and slot table (into the agents' brief), task key (tracker number or slug), previous session artifacts (`docs/tasks/<key>/`, continue from them) — as in `/jdi`, Phase 0; code navigation and the resume mark — `role-chain.md`, "Code navigation", "Resume mark" (`resume.py set jdi-fix <key>`; flags — `--flags "--step --hotfix"`, whichever are given). The user's answers along the way — straight into `docs/tasks/<key>/answers.md`.
+**Start check** — `{DF}/approaches/process/git.md#start-check`, before anything that gives conclusions.
+
+Read `{DF}/core/principles.md`, `{DF}/approaches/process/bugfix.md`, `{DF}/approaches/process/role-chain.md` (sections "Role context" and "Coordinator: resume and restart"). Project doc — as in `/jdi`, Phase 0 («Project doc»), the brief line — the one in Phase 3 below. You are the coordinator, as in `/jdi` (`{DF}/skills/jdi/SKILL.md`, Phase 0): development and review are done by fresh agents `jdi-code` and `jdi-review`, you write no code (except the code A/B — Phase 3); run labels and names — per the `role-chain.md` table. Stack and slot table (into the agents' brief), task key (tracker number or slug), previous session artifacts (`{TASKS}/<key>/`, continue from them) — as in `/jdi`, Phase 0; code navigation and the resume mark — `role-chain.md`, "Code navigation", "Resume mark" (`resume.py set jdi-fix <key>`; flags — `--flags "--step --hotfix"`, whichever are given). The user's answers along the way — straight into `{TASKS}/<key>/answers.md`.
 
 **Session restart** — `role-chain.md`, "Session restart". At each boundary run `python3 {DF}/tools/usage/session.py context <project root> --task <key>`; «restart: yes» (context over min(250K, 70% of the window) or compacted) or a launch denied with «JDI: restart before the next role» — steps 1–4 of «Session restart» now: everything written down, no agent running, the «Now» line, the reason told to the user; the restart itself — the runtime's operation (slot `runtime.ops`, «restart with resume»). Boundary — after Phase 3 (developer result and the "test failed before the fix" check), after each review round of Phase 4, after Phase 5 before the `rules-log.md` review. The line "Now: Phase N, next step — …" goes into the `bug.md` header (one line, replaces the previous one); a new session resumes from it.
 
 ## Phase 1 — Analysis (no questions to the user)
 
-1. `bugfix.md`, "Steps", item 1 — yourself: symptom, expected behavior and where it comes from, reproduction — from the request, tracker (a key with slot `tracker.issue` — the issue read into `docs/tasks/<key>/issue.md` by that slot first), logs, code (`grep` by error text, route, name) → section "Symptom" of `bug.md`. Read only what the symptom and the boundaries need — the developer looks for the cause.
+1. `bugfix.md`, "Steps", item 1 — yourself: symptom, expected behavior and where it comes from, reproduction — from the request, tracker (a key with slot `tracker.issue` — the issue read into `{TASKS}/<key>/issue.md` by that slot first), logs, code (`grep` by error text, route, name) → section "Symptom" of `bug.md`. Read only what the symptom and the boundaries need — the developer looks for the cause.
 2. Boundaries: the fix is already clearly beyond `bugfix.md`, "Boundaries" — stop, propose `/jdi <key>` with `bug.md` and clear the mark (`resume.py done jdi-fix <key> --note "<reason>"`).
 3. Environment pre-check — tests can be built and run (as in `/jdi`, Phase 1, item 5).
 
@@ -34,11 +36,11 @@ One message, only what blocks the work: unclear expected behavior, no data to re
 
 ## Phase 3 — Fix
 
-Branch per the answer, from the fresh `origin/<base>` after `git fetch` (`{DF}/approaches/process/git.md#sync`); the tree must be clean — `git status --porcelain -- . ':!.jdi' ':!.claude' ':!.opencode' ':!docs/tasks' ':!AGENTS.md' ':!CLAUDE.md'` empty (JDI install files, task artifacts, the project doc and its bridge files do not count; nor do the audit's confirming test files — `{DF}/approaches/process/security-audit.md#confirm-by-test`, as `{DF}/approaches/process/bugfix.md` allows bug tests for `/jdi`), otherwise a question (the check before the fix takes code from `HEAD`). Red base — lazy, as in `/jdi` (`{DF}/approaches/process/self-check.md`, "Running checks"). Who writes the fix — `python3 {DF}/tools/context/ab.py code <project root> --task <key>` (`{DF}/approaches/process/role-chain.md#self-code`): `self` — you, by the same steps and checks (the brief below — not needed); `agent` — a fresh `jdi-code` agent, brief per the template of `role-chain.md`, "Role context", with mode `fix`:
+Branch per the answer, from the fresh `origin/<base>` after `git fetch` (`{DF}/approaches/process/git.md#sync`); the tree must be clean — `git status --porcelain -- . ':!.jdi' ':!.claude' ':!.opencode' ':!AGENTS.md' ':!CLAUDE.md'` empty (JDI install files, task artifacts, the project doc and its bridge files do not count; nor do the audit's confirming test files — `{DF}/approaches/process/security-audit.md#confirm-by-test`, as `{DF}/approaches/process/bugfix.md` allows bug tests for `/jdi`), otherwise a question (the check before the fix takes code from `HEAD`). Red base — lazy, as in `/jdi` (`{DF}/approaches/process/self-check.md`, "Running checks"). Who writes the fix — `python3 {DF}/tools/context/ab.py code <project root> --task <key>` (`{DF}/approaches/process/role-chain.md#self-code`): `self` — you, by the same steps and checks (the brief below — not needed); `agent` — a fresh `jdi-code` agent, brief per the template of `role-chain.md`, "Role context", with mode `fix`:
 
 ```
 Project root: <absolute path>.
-Task: <key>; artifacts: docs/tasks/<key>/bug.md (+ answers.md).
+Task: <key>; artifacts: {TASKS}/<key>/bug.md (+ answers.md).
 Mode: fix — {DF}/approaches/process/bugfix.md, "Steps", items 2–7.
 User answers: <…>. New-questions policy: <a/b>. Permissions: DB — <…>.
 Project doc: AGENTS.md — loaded into your context by the runtime (not there — python3 {DF}/tools/project/doc.py show <project root> --role code); read before exploring; replace its `<!-- fill` markers if any (format — {DF}/approaches/process/project-doc.md, «Format»); you change what it describes — update it.
@@ -60,7 +62,7 @@ Before it — the base signal `python3 {DF}/tools/git/sync.py <project root> --b
 
 First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); the bug came as a tracker key — the result back to its issue, `{DF}/approaches/process/role-chain.md#tracker-result` (its plan — in `result.md` below, the write on «yes» asked in chat); after this phase's own spend line (below) — `python3 {DF}/tools/health/health.py <project root> --task <key> --write` (as `/jdi` Phase 7 «signals»).
 
-Then the list below goes to `docs/tasks/<key>/result.md`; in chat — as in `/jdi`, Phase 7 (`{DF}/core/principles.md#brevity`, «Chat»):
+Then the list below goes to `{TASKS}/<key>/result.md`; in chat — as in `/jdi`, Phase 7 (`{DF}/core/principles.md#brevity`, «Chat»):
 - symptom and cause — one line each; where fixed (files);
 - bug test: path and name; check on the pre-fix copy — fails / not run (why); full run — result;
 - the same defect in neighboring places — fixed / out of scope; impact — what was run;

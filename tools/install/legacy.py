@@ -7,8 +7,8 @@
                                       (only y/yes is a yes); not a terminal without --yes — the list and exit 2
 
 Patterns — exact names at an exact depth, regular files only (not symlinks), never followed through a symlinked folder:
-`docs/tasks/<key>/checks-<kind>-<hash8>.log`, `docs/tasks/<key>/pack-<task>-context.md` (right in the task folder, not
-deeper), `.jdi/logs/<n>.log` (an empty `.jdi/logs/` goes too). A file in git (`git ls-files`: the index — staged files
+`checks-<kind>-<hash8>.log`, `pack-<task>-context.md` right in a task folder `{TASKS}/<key>/` (`workdir.task_dir`; not
+deeper; `install.sh` moves the old layout there first), `.jdi/logs/<n>.log` (an empty `.jdi/logs/` goes too). A file in git (`git ls-files`: the index — staged files
 too) is counted «tracked in git, kept» and never removed; a git failure in a working copy (anything but «not a git
 repository») — nothing removed, the reason in one line. `clean` removes only the paths it printed, each checked again
 right before the unlink.
@@ -26,9 +26,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-TASK_FILES = {  # shown pattern → exact name in docs/tasks/<key>/
-    "docs/tasks/<key>/checks-<kind>-<hash8>.log": re.compile(r"checks-[a-z+-]+-[0-9a-f]{8}\.log"),
-    "docs/tasks/<key>/pack-<task>-context.md": re.compile(r"pack-[A-Za-z0-9]+-context\.md"),
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+from workdir import TASKS_REL, tasks_root  # noqa: E402 — the task folder (the path registry)
+
+TASK_FILES = {  # shown pattern → exact name right in a task folder
+    f"{TASKS_REL}/<key>/checks-<kind>-<hash8>.log": re.compile(r"checks-[a-z+-]+-[0-9a-f]{8}\.log"),
+    f"{TASKS_REL}/<key>/pack-<task>-context.md": re.compile(r"pack-[A-Za-z0-9]+-context\.md"),
 }
 OLD_LOGS = ".jdi/logs/<n>.log"
 LOG_NAME = re.compile(r"[0-9]+\.log")
@@ -60,8 +63,8 @@ def _files(folder: Path, name: re.Pattern) -> list[tuple[Path, int]]:
 def _candidates(project: Path) -> dict[str, list[tuple[Path, int]]]:
     """Pattern → [(path, size)]: only under real folders of the project, the file's real path strictly inside it."""
     found: dict[str, list[tuple[Path, int]]] = {k: [] for k in (*TASK_FILES, OLD_LOGS)}
-    tasks = project / "docs" / "tasks"
-    if _real_dir(project / "docs") and _real_dir(tasks):
+    tasks = tasks_root(project)
+    if _real_dir(tasks.parent) and _real_dir(tasks):
         with os.scandir(tasks) as it:
             keys = sorted(Path(e.path) for e in it if e.is_dir(follow_symlinks=False))
         for key in keys:
@@ -77,7 +80,7 @@ def _candidates(project: Path) -> dict[str, list[tuple[Path, int]]]:
 def _tracked(project: Path) -> set[str]:
     """Project-relative paths git knows (`ls-files`, the index) under the patterns' folders; no git repository — empty."""
     try:
-        r = subprocess.run(["git", "-C", str(project), "ls-files", "-z", "--", "docs/tasks", ".jdi/logs"],
+        r = subprocess.run(["git", "-C", str(project), "ls-files", "-z", "--", TASKS_REL, ".jdi/logs"],
                            capture_output=True, text=True, timeout=60)
     except FileNotFoundError:
         if any((p / ".git").exists() for p in (project, *project.parents)):

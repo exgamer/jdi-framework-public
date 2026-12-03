@@ -7,11 +7,11 @@
 
 Fact: number with unit/currency/% (`12,5 %`, `$3 млн`, `40 000 users`; not after `≥ ≤ < >`), number in a
 cell of a table with a column `source`, past year or date (a future one is a plan), quote «…»/"…" of 6+
-words. Marked line: `S<n>` (snapshot `docs/tasks/<key>/sources/S<n>.md`), `A<n>` (assumption), `calc`,
+words. Marked line: `S<n>` (snapshot `{TASKS}/<key>/sources/S<n>.md`), `A<n>` (assumption), `calc`,
 `script: <path>` (a number a task script prints), `unverified`, `no data`. Skipped: headings, code, URLs, table header rows, sections `Sources`. Russian forms of the
 marks, columns and headings are accepted too (tools/lang/terms.py, `facts.*`). A dir: `*.md` except service files (spec, brief, requirements,
 answers, factcheck, critique, review, state, rules-log, usage, checks, sources.md) and `sources/`. `--changed` — also
-`.md` files changed or new in git outside `docs/tasks/`, `.jdi/`, `.claude/`, `.opencode/` and the project doc `AGENTS.md` with its bridge `CLAUDE.md` (results in project files:
+`.md` files changed or new in git outside task folders (either layout), `.jdi/`, `.claude/`, `.opencode/` and the project doc `AGENTS.md` with its bridge `CLAUDE.md` (results in project files:
 chapters, README).
 
 scan — facts without a mark; in a prose line, a number with its unit that a marked line of the same file holds as the
@@ -36,7 +36,7 @@ after `factcheck.md` changes records hashes of the cited lines (`.jdi/state/fact
 `factcheck` again on those lines. No `factcheck.md` — 0.
 
 Output: `file:line: message`, at most --limit (20) lines, the rest as a count. Example:
-  docs/tasks/T1/report.md:12: 4,2, 2025 — no source mark (S<n>, A<n>, calc)
+  {TASKS}/T1/report.md:12: 4,2, 2025 — no source mark (S<n>, A<n>, calc)
 Nothing found — a line «facts: 0 findings». Exit: 0 — clean (scan: no unmarked facts / no facts with --any); 1 — findings;
 2 — path or task missing.
 """
@@ -56,12 +56,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 from terms import forms, rx  # noqa: E402
-from workdir import state_path  # noqa: E402
+from workdir import TASKS_REL, state_path, task_dir, task_prefixes  # noqa: E402
 
 SERVICE = {"spec.md", "brief.md", "requirements.md", "answers.md", "factcheck.md", "critique.md", "review.md", "state.md",
            "rules-log.md", "usage.md", "sources.md", "checks.md"}
 LIMIT = 20  # findings printed (`--limit`); the rest — a count
-OUTSIDE = ("docs/tasks/", ".jdi/", ".claude/", ".opencode/", "AGENTS.md", "CLAUDE.md")  # the project doc and its bridge — not a result
+OUTSIDE = (*task_prefixes(), ".jdi/", ".claude/", ".opencode/", "AGENTS.md", "CLAUDE.md")  # the project doc and its bridge — not a result
 SOURCE_SECTION = re.compile(rf"^#{{1,6}}\s*{rx('facts.sources-section')}\b", re.I)
 SID = re.compile(r"\bS(\d+)\b")
 SCRIPT = re.compile(rf"\b{rx('facts.script')}:\s*`?([\w./-]+)", re.I)
@@ -338,11 +338,20 @@ def changed_since(task: Path, project: Path, key: str, fc: Path) -> list[str]:
     return out
 
 
+def task_folder(project: Path, key: str) -> Path | None:
+    """The task folder of the key; not a task key or no folder — None."""
+    try:
+        task = task_dir(project, key)
+    except ValueError:
+        return None
+    return task if task.is_dir() else None
+
+
 def verdict(project: Path, key: str) -> list[str] | None:
     """[finding] when the last verdict line of factcheck.md is NOT VERIFIED or a cited result line changed after it;
     [] — final or no file; None — no task."""
-    task = project / "docs" / "tasks" / key
-    if not task.is_dir():
+    task = task_folder(project, key)
+    if task is None:
         return None
     path = task / "factcheck.md"
     if not path.is_file():
@@ -425,8 +434,8 @@ def stale(task: Path, project: Path, snaps: dict, results: list[Path]) -> list[s
 
 
 def check(project: Path, key: str, online: bool, more: list[Path] = ()) -> tuple[list[str], list[str]] | None:
-    task = project / "docs" / "tasks" / key
-    if not task.is_dir():
+    task = task_folder(project, key)
+    if task is None:
         return None
     snaps_dir, out, warn, snaps = task / "sources", [], [], {}
     for p in sorted(snaps_dir.glob("S*.md")) if snaps_dir.is_dir() else []:
@@ -505,12 +514,12 @@ def main() -> int:
     elif a.cmd == "verdict":
         found = verdict(Path(a.project), a.key)
         if found is None:
-            print(f"docs/tasks/{a.key}/ not found in {a.project}")
+            print(f"{TASKS_REL}/{a.key}/ not found in {a.project}")
             return 2
     else:
         res = check(Path(a.project), a.key, a.online, changed(Path(a.project)) if a.changed else [])
         if res is None:
-            print(f"docs/tasks/{a.key}/ not found in {a.project}")
+            print(f"{TASKS_REL}/{a.key}/ not found in {a.project}")
             return 2
         found, warn = res
     shown = found + warn

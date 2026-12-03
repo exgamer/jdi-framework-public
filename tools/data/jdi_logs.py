@@ -14,6 +14,8 @@ from pathlib import Path
 from jdi_state import is_temp, locked, state_dir
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
 from journal import framework_log_rows  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+from workdir import TASKS_REL  # noqa: E402 — the one source of the task folder path
 
 FILES = {"changes": "changes.jsonl", "feedback": "feedback.jsonl"}
 DEFAULT_LIMIT = 30
@@ -108,7 +110,7 @@ def task_feedback(project, key, usage_failed=False):
     """Index framework-scoped signals by task and row; source text stays in the project."""
     if not VALID_TASK.fullmatch(key) or key in {".", ".."}:
         return 0
-    source = Path("docs") / "tasks" / key / "rules-log.md"
+    source = Path(TASKS_REL) / key / "rules-log.md"
     base = {**metadata(project), "task": key}
     rows = [{**base, "kind": kind, "artifact": source.as_posix(), "row": rid}
             for rid, kind in framework_log_rows(project / source)]

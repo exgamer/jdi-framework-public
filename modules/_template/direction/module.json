@@ -1,7 +1,7 @@
 {
   "name": "area",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Area",
   "description": "Direction <area>: what all tasks of the area have in common",

@@ -42,7 +42,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-SKIP = ["*/vendor/*", "*/node_modules/*", "*/storage/*", "*/.git/*", "*/.jdi/*", "*/.venv/*", "*/__pycache__/*"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import workdir  # noqa: E402 — the task folder prefixes
+
+SKIP =["*/vendor/*", "*/node_modules/*", "*/storage/*", "*/.git/*", "*/.jdi/*", "*/.venv/*", "*/__pycache__/*"]
 BLADE = "*.blade.php"  # a template, not PHP code: only a row whose `include` names it reads it
 
 
@@ -67,7 +70,7 @@ def matches(rel: str, globs: list[str]) -> bool:
 
 def changed(project: Path, sub: str, base: str) -> list[str]:
     """Files of the subproject (`.` — whole project) changed against `base` plus new ones not in git — paths from the project root;
-    task artifacts and scripts (`docs/tasks/`) are not product code."""
+    task artifacts and scripts (task folders of either layout) are not product code."""
     # `-z`: names as they are (a space, non-ASCII — git quotes them otherwise)
     diff = subprocess.check_output(["git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base, "--", sub, ":!.jdi"],
                                    cwd=project).decode("utf-8", "replace").split("\0")
@@ -75,7 +78,7 @@ def changed(project: Path, sub: str, base: str) -> list[str]:
                                   cwd=project).decode("utf-8", "replace").split("\0")
     prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=project, capture_output=True, text=True).stdout.strip()
     return sorted(f for f in {f.removeprefix(prefix) for f in diff} | set(new)
-                  if f and not f.startswith("docs/tasks/"))
+                  if f and not f.startswith(workdir.task_prefixes()))
 
 
 def _all(root: Path) -> list[str]:

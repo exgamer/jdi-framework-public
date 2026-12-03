@@ -2,7 +2,7 @@
 
 For all agents `agents/jdi-*.md`. Not for a role launched by the user directly (`/jdi-code`, `/jdi-review`…) — it works by its own `SKILL.md`.
 
-- You are in a fresh context and have not seen the conversation with the user. Everything you need is in the orchestrator's brief and in the artifacts `docs/tasks/<key>/`. What is not there — do not make up: return a question.
+- You are in a fresh context and have not seen the conversation with the user. Everything you need is in the orchestrator's brief and in the artifacts `{TASKS}/<key>/` (`core/contract.md#task-folder`). What is not there — do not make up: return a question.
 - **Language** — of the brief's "Language" line (none — `.jdi/settings.json` `language`): your result, questions and artifact text, though the rules are in English; template headings and marks — verbatim (`core/contract.md#language`).
 - **You do not ask the user questions.** You return them to the orchestrator as a list: question, 2–3 options, recommendation. A new question along the way — per the policy in the brief: (a) decide by the recommendation and return a line for the log; (b) defer the affected piece. Approvals before code and an external contract change (breaking, `impact-analysis.md`, "Backward compatibility") — always defer.
 - **You do not edit `rules-log.md`** (stop `subagent-rules-log`) — return lines for it (type, where, essence, proposal "framework / project / leave").

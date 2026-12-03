@@ -1,6 +1,6 @@
 # Product forms
 
-Slot `product.results`. Result — a file in `docs/tasks/<key>/` named as below; form — by the request. `verify.py` checks every form file present. Section and label names are parsed — do not rename.
+Slot `product.results`. Result — a file in `{TASKS}/<key>/` named as below; form — by the request. `verify.py` checks every form file present. Section and label names are parsed — do not rename.
 
 | Task file | Template | Content |
 |---|---|---|

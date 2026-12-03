@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project task journal between tasks: the status of each `docs/tasks/<key>/` is derived from its artifacts, nobody keeps
+"""Project task journal between tasks: the status of each `{TASKS}/<key>/` is derived from its artifacts, nobody keeps
 the journal by hand. Decisions between tasks are not stored here — they go to «Project rules» of `AGENTS.md` through Phase 8.
 
   journal.py status <project>   — project summary (`/jdi` without a task): the backlog (open rows by level, top 5), tasks
@@ -43,7 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "resume"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 import resume  # noqa: E402 — resume puts tools/modules (workdir) on the path
 from terms import en, forms, rx, starts  # noqa: E402
-from workdir import journal_row, journal_text, work_path  # noqa: E402
+from workdir import (TASK_REF, TASKS_REL, journal_row, journal_text, old_tasks_line, repo_roots, task_dir as folder_of,  # noqa: E402
+                     tasks_root, work_path)
 
 PHASE, STEP = rx("now.phase"), rx("now.step")
 NOW_RE = re.compile(rf"{rx('now.label')}: ({PHASE} [0-8]|(?i:{STEP}) [\w-]+), {rx('now.next')} — (\S.*)")
@@ -213,7 +214,7 @@ def append_log_row(path: Path, cells: list[str], once: str | None = None) -> str
     """Append a row `| L<n> | <cells> |` to the log table of `rules-log.md` (core/rules-evolution.md, entry format) right
     after its last row — text after the table (the review line) stays below; no file — the header first. `once` — a mark
     already in the file: nothing is written. Returns the new row id or None. The log is committed: every cell goes through
-    `workdir.journal_text` (the project root of `<project>/docs/tasks/<key>/rules-log.md` → `.`, temp and home folders)."""
+    `workdir.journal_text` (the project root of `<project>/{TASKS}/<key>/rules-log.md` → `.`, temp and home folders)."""
     up = Path(os.path.abspath(path)).parents
     cells = [journal_text(up[3] if len(up) > 3 else path.parent, c) for c in cells]
     text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
@@ -286,7 +287,7 @@ def check_path(task_dir: Path) -> Path:
 
 def check_row(task_dir: Path, row: dict) -> dict:
     """The row as `append_check` writes it — the check journal is committed: every text through `workdir.journal_row` (the
-    project root of `<project>/docs/tasks/<key>` → `.`, temp and home folders), the reason fields cut to `CHECK_FIELD_MAX`
+    project root of `<project>/{TASKS}/<key>` → `.`, temp and home folders), the reason fields cut to `CHECK_FIELD_MAX`
     after the replacement — callers do not cut; a caller comparing with a written row compares with this form."""
     up = Path(os.path.abspath(task_dir)).parents  # the given form, not resolved: `journal_text` adds the resolved one
     return journal_row(up[2] if len(up) > 2 else task_dir, row, dict.fromkeys(CHECK_CUT_FIELDS, CHECK_FIELD_MAX))
@@ -307,19 +308,16 @@ def append_check(task_dir: Path, row: dict) -> bool:
 
 
 def project_check_journals(tasks_dir: Path) -> list[Path]:
-    """Every task's own check journal under a `docs/tasks` folder."""
+    """Every task's own check journal under a `{TASKS}` folder."""
     return sorted(tasks_dir.glob(f"*/{CHECKS}"))
 
 
 def check_journals(task_dir: Path) -> list[Path]:
-    """`checks.jsonl` of a task: in the project's `docs/tasks/<key>/` and — a project of several repositories (its folder is
-    not one, up to 3 levels deep) — in each nested repository's `docs/tasks/<key>/`: `selfcheck.py` runs from the service
-    repository and writes there, role acceptance — at the project root."""
-    project, key = task_dir.parents[2], task_dir.name  # <project>/docs/tasks/<key>
-    out = [check_path(task_dir)]
-    if not (project / ".git").exists():
-        for depth in ("*/.git", "*/*/.git", "*/*/*/.git"):
-            out += [check_path(g.parent / "docs" / "tasks" / key) for g in sorted(project.glob(depth)) if ".jdi" not in g.parts]
+    """`checks.jsonl` of a task: in the project's `{TASKS}/<key>/` and — a project of several repositories (its folder is
+    not one, up to 3 levels deep, `workdir.repo_roots`) — in each nested repository's `{TASKS}/<key>/`: `selfcheck.py`
+    runs from the service repository and writes there, role acceptance — at the project root."""
+    project, key = task_dir.parents[2], task_dir.name  # <project>/{TASKS}/<key>
+    out = [check_path(task_dir)] + [check_path(folder_of(r, key)) for r in repo_roots(project)]
     return [p for p in dict.fromkeys(out) if p.is_file()]
 
 
@@ -357,7 +355,7 @@ def red_base(task_dir: Path) -> str:
 
 
 def mark_key(task: str) -> str:
-    m = re.search(r"docs/tasks/([^/]+)/", task)
+    m = re.search(TASK_REF + "/", task)  # both layouts
     return m.group(1) if m else task
 
 
@@ -413,7 +411,7 @@ def task_info(task_dir: Path, marks: dict, cut: set) -> dict:
 
 
 def collect(project: Path) -> list[dict]:
-    root = project / "docs" / "tasks"
+    root = tasks_root(project)
     if not root.is_dir():
         return []
     marks = {}  # task key → commands; for `/jdi-mr` — "jdi-mr" → MR numbers
@@ -461,8 +459,11 @@ def cmd_status(args):
     done = [t["key"] for t in tasks if t["status"] == DONE and t["mtime"] >= week]
     print("\n".join(backlog_lines(project)))
     print(f"done in 14 days: {', '.join(done[:10]) + (f' … +{len(done) - 10}' if len(done) > 10 else '') if done else 'none'}\n")
+    old = old_tasks_line(project)
+    if old:
+        print(old + "\n")
     if not tasks:
-        print("no tasks in docs/tasks/")
+        print(f"no tasks in {TASKS_REL}/")
         return
     print("| task | status | where | red | date |\n|---|---|---|---|---|")
     for t in tasks[:STATUS_MAX]:

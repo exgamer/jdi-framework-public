@@ -91,7 +91,7 @@
   "include": [
    "*.php"
   ],
-  "regex": "^[ \\t]*(?://|#|/?\\*)[^\\n]*?(?:design §|docs/tasks/|(?<![\\w`.-])(?:R|AC|T|Th|RV|RF|QA-)[0-9]+[a-z]?(?=$|[\\s),:;/]|\\.(?:\\s|$)))"
+  "regex": "^[ \\t]*(?://|#|/?\\*)[^\\n]*?(?:design §|(?:\\.jdi|docs)/tasks/|(?<![\\w`.-])(?:R|AC|T|Th|RV|RF|QA-)[0-9]+[a-z]?(?=$|[\\s),:;/]|\\.(?:\\s|$)))"
  },
  {
   "id": "file-abstraction",
@@ -129,6 +129,7 @@
    "*.md"
   ],
   "exclude": [
+   "*/.jdi/tasks/*",
    "*/docs/tasks/*"
   ],
   "regex": "(?i)(?:co-authored-by:[^\\n]*(?:claude|anthropic|chatgpt|openai|copilot)|claude-session:|generated (?:with|by) (?:\\[?claude|chatgpt|gpt-?\\d|copilot|an? ai\\b|ai\\b|llm)|@author\\s+(?:claude|chatgpt|gpt|copilot|ai)\\b|written by (?:claude|chatgpt|copilot|an? ai\\b|ai\\b)|(?:сгенерирован\\w*|написан\\w*) (?:с помощью )?(?:ии\\b|нейросет\\w*|claude|chatgpt))"

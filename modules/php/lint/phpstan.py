@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "lint"))
 import lint  # noqa: E402  — core dispatcher: parallelism
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "modules"))
+import workdir  # noqa: E402  — the framework's own place in the project (own_dir)
 
 PHP_TOOLS = "/tmp/df-lint"  # inside the throwaway php-tools image (`docker run --rm`), not a user container
 TOOLS_REL = ".jdi/state/php-tools"  # project container: tools cache, relative to the project (mounted)
@@ -81,10 +83,14 @@ def is_stand_copy(project: Path) -> bool:
 
 
 def tools_and_work(project: Path, cpath: str, tag: str) -> tuple[str, str]:
-    """Tools dir and work dir in the container: a real mounted project (Q12 (a)) — its own `.jdi/state/php-tools` and
-    `.jdi/tmp/php-lint/<tag>`; a stand copy — the shared `PHP_TOOLS` and `PHP_TOOLS/<name>-<tag>`."""
+    """Tools dir and work dir in the container: a real mounted project — its own `.jdi/state/php-tools` and
+    `.jdi/tmp/php-lint/<tag>`, made on the host by `workdir.own_dir` before any write in the container (a project without
+    the framework — under a `.gitignore` of its own, its git status unchanged); a stand copy — the shared `PHP_TOOLS` and
+    `PHP_TOOLS/<name>-<tag>`, nothing made in the project. No own place — OSError from `own_dir` (the engine: did not run)."""
     if is_stand_copy(project):
         return PHP_TOOLS, f"{PHP_TOOLS}/{project.name}-{tag}"
+    workdir.own_dir(project, TOOLS_REL)
+    workdir.own_dir(project, f"{WORK_REL}/{tag}")
     return f"{cpath}/{TOOLS_REL}", f"{cpath}/{WORK_REL}/{tag}"
 
 

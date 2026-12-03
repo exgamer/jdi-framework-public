@@ -1,6 +1,6 @@
 # Form: status
 
-File `docs/tasks/<key>/status.md`.
+File `{TASKS}/<key>/status.md`.
 
 ```markdown
 # Status: <scope>, <date>

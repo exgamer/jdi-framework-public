@@ -1,13 +1,13 @@
 # Result → Jira issues
 
-Slot `tracker.publish`: a ready result file of any direction becomes tracker issues. Forms it takes: `task.md`, `tech-task.md` (one issue each) and `decomposition.md` (an epic with its header and an issue per row) of the `product` direction, and rows of the project backlog `docs/backlog.md` (`--rows B1,B2`; written by `{DF}/tools/backlog/backlog.py`). A result file of `docs/tasks/<key>/` is published as its backlog rows: with `--apply` imported first (slot `backlog.source` — the project connects a module that reads the form, `product` for these; else exit 2), the plan writes nothing and shows `new T1` for an item not yet in the backlog; a renamed item stays the same row and issue (`update` sends the new title). The issue key — in the row's «Tracker» column. Another form — exit 2: the result stays a file the user passes on.
+Slot `tracker.publish`: a ready result file of any direction becomes tracker issues. Forms it takes: `task.md`, `tech-task.md` (one issue each) and `decomposition.md` (an epic with its header and an issue per row) of the `product` direction, and rows of the project backlog `docs/backlog.md` (`--rows B1,B2`; written by `{DF}/tools/backlog/backlog.py`). A result file of `{TASKS}/<key>/` is published as its backlog rows: with `--apply` imported first (slot `backlog.source` — the project connects a module that reads the form, `product` for these; else exit 2), the plan writes nothing and shows `new T1` for an item not yet in the backlog; a renamed item stays the same row and issue (`update` sends the new title). The issue key — in the row's «Tracker» column. Another form — exit 2: the result stays a file the user passes on.
 
 ```
-python3 {DF}/modules/jira/publish.py create docs/tasks/<key>/decomposition.md --project ABC [--type Task] [--parent ABC-1] [--epic-field customfield_N] [--field NAME=VALUE] [--link-type Blocks] [--story ABC-5 [--story-link Implements]] [--ai-label NAME]
-python3 {DF}/modules/jira/publish.py update docs/tasks/<key>/task.md
+python3 {DF}/modules/jira/publish.py create {TASKS}/<key>/decomposition.md --project ABC [--type Task] [--parent ABC-1] [--epic-field customfield_N] [--field NAME=VALUE] [--link-type Blocks] [--story ABC-5 [--story-link Implements]] [--ai-label NAME]
+python3 {DF}/modules/jira/publish.py update {TASKS}/<key>/task.md
 python3 {DF}/modules/jira/publish.py create docs/backlog.md --rows B4,B7 --project ABC
 python3 {DF}/modules/jira/publish.py link ABC-11 ABC-12 [--type Blocks]
-python3 {DF}/modules/jira/publish.py result ABC-123 docs/tasks/ABC-123/tracker-comment.md [--to "Code review"]
+python3 {DF}/modules/jira/publish.py result ABC-123 {TASKS}/ABC-123/tracker-comment.md [--to "Code review"]
 ```
 
 1. Ask the user for the project key and the issue type when not named (the plan needs `--project`).

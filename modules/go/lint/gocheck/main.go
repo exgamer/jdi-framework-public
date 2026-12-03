@@ -30,18 +30,18 @@ import (
 )
 
 // Ссылки на артефакты задачи (core/style.md, «Комментарии»): ID пунктов design/плана/QA (R15, AC2, T3a), раздел
-// design, путь docs/tasks/. Путь и раздел — в любом комментарии и строке. ID в комментарии — отдельным словом: до
+// design, путь папки задач (.jdi/tasks/ и старой раскладки docs/tasks/). Путь и раздел — в любом комментарии и строке. ID в комментарии — отдельным словом: до
 // него начало, пробел, «(», «,» или «/», после — конец, пробел, «)», «,», «:», «;», «/» или точка в конце фразы;
 // код в обратных кавычках — ссылка на код, не на артефакт. ID в строке (данные тестов и сообщения полны кодов —
 // ключи JSON, имена полей, адреса ячеек, модели) — только в позиции метки: в начале перед «:» или тире
 // (t.Run("T3: …"), "R15 — …") и в скобках после пробела (" (AC2)"); сырые строки `…` (SQL, JSON, исходники) — только путь
 // и раздел.
-// К префиксам фреймворка добавляются префиксы, под которыми артефакты проекта в docs/tasks/ определяют пункты
+// К префиксам фреймворка добавляются префиксы, под которыми артефакты проекта в .jdi/tasks/ определяют пункты
 // (E6 вызова оператора, K11 решения, ORD-13 кейса) — taskPrefixes. В тестовом коде ID — не ссылка, если тестовый код
 // того же пакета держит его как фикстуру (спринт S1 заглушки, ключ задачи DEF-5) — fixtureIDs.
 var artifactPrefixes = []string{"A", "L", "T", "R", "AC", "C", "Th", "RV", "RF", "N", "W", "F", "P", "Q"}
 
-var artifactRefPath = regexp.MustCompile(`design §|docs/tasks/`)
+var artifactRefPath = regexp.MustCompile(`design §|(?:\.jdi|docs)/tasks/`)
 
 // artifactRefFile — имя артефакта задачи в комментарии (и в обратных кавычках): «см. design.md»; путь каталога перед
 // именем (`docs/arch/design.md`) — документ репозитория, не артефакт задачи.
@@ -89,8 +89,8 @@ func setArtifactPrefixes(prefixes []string) {
 	artifactIDExact, artifactIDInName = artifactIDRegexps(prefixes)
 }
 
-// taskPrefixes — префиксы пунктов, определённых в docs/tasks/ ближайшего к root каталога вверх (сервис бывает
-// вложенным репозиторием проекта); docs/tasks/ без .md (логи проверок у сервиса) пропускается; префикс считается,
+// taskPrefixes — префиксы пунктов, определённых в .jdi/tasks/ ближайшего к root каталога вверх (сервис бывает
+// вложенным репозиторием проекта); .jdi/tasks/ без .md (логи проверок у сервиса) пропускается; префикс считается,
 // если под ним определены хотя бы два пункта.
 func taskPrefixes(root string) []string {
 	dir, err := filepath.Abs(root)
@@ -98,7 +98,7 @@ func taskPrefixes(root string) []string {
 		return nil
 	}
 	for {
-		tasks := filepath.Join(dir, "docs", "tasks")
+		tasks := filepath.Join(dir, ".jdi", "tasks")
 		if st, err := os.Stat(tasks); err == nil && st.IsDir() {
 			count, docs := map[string]int{}, 0
 			_ = filepath.WalkDir(tasks, func(path string, d os.DirEntry, err error) error {

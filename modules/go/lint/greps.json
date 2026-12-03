@@ -22,6 +22,7 @@
       "*.md"
     ],
     "exclude": [
+      "*/.jdi/tasks/*",
       "*/docs/tasks/*"
     ],
     "regex": "(?i)(?:co-authored-by:[^\\n]*(?:claude|anthropic|chatgpt|openai|copilot)|claude-session:|generated (?:with|by) (?:\\[?claude|chatgpt|gpt-?\\d|copilot|an? ai\\b|ai\\b|llm)|@author\\s+(?:claude|chatgpt|gpt|copilot|ai)\\b|written by (?:claude|chatgpt|copilot|an? ai\\b|ai\\b)|(?:сгенерирован\\w*|написан\\w*) (?:с помощью )?(?:ии\\b|нейросет\\w*|claude|chatgpt))"

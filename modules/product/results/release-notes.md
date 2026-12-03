@@ -1,6 +1,6 @@
 # Form: release notes
 
-File `docs/tasks/<key>/release-notes.md`. Only done tasks; each item — change for the user.
+File `{TASKS}/<key>/release-notes.md`. Only done tasks; each item — change for the user.
 
 ```markdown
 # Release notes: <version>

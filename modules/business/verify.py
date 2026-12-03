@@ -30,7 +30,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "lang"))
+sys.path.insert(0, str(HERE.parents[1] / "tools" / "modules"))
 from terms import en, forms, is_term, rx, starts  # noqa: E402
+import workdir  # noqa: E402 — the task folder
 
 TABLE_FILES = ("market.md", "competitors.md", "unit-economics.md")
 URL = re.compile(r"https?://[\w.-]+\.[a-z]{2,}(?:[/?#]\S*)?", re.I)
@@ -462,7 +464,11 @@ def main():
         print(__doc__)
         return 2
     root = Path(sys.argv[1]).resolve()
-    task = root / "docs" / "tasks" / sys.argv[2]
+    try:
+        task = workdir.task_dir(root, sys.argv[2])
+    except ValueError as e:
+        print(f"verify.py: {e}")
+        return 2
     rel = lambda p: p.relative_to(root).as_posix()  # noqa: E731
     files = [task / f for f in TABLE_FILES if (task / f).is_file()]
     if not files:

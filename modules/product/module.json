@@ -1,7 +1,7 @@
 {
   "name": "product",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Product (requirements)",
   "description": "Direction «product»: PRD, story, technical task, bug report, decomposition, estimate, prioritization, release, status, meeting, roadmap",
@@ -11,7 +11,7 @@
     "product.results": {
       "kind": "file",
       "assembly": "replace",
-      "about": "product result forms: files in docs/tasks/<key>/ (results/README.md)",
+      "about": "product result forms: files in {TASKS}/<key>/ (results/README.md)",
       "missing": "above: ask the user for the result form"
     },
     "task.ready": {

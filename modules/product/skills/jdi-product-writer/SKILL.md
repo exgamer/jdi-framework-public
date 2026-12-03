@@ -1,20 +1,22 @@
 ---
 name: jdi-product-writer
-description: "JDI product document writer (product module): requirements → docs/tasks/<key>/<form>.md per the direction forms"
+description: "JDI product document writer (product module): requirements → {TASKS}/<key>/<form>.md per the direction forms"
 trigger: /jdi-product-writer
 ---
 
 # /jdi-product-writer
 
-`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop.
+`{DF}` — `.jdi/framework` in the project root; if missing, the framework is not installed in the project: tell the user `install.sh <project>` and stop. `{TASKS}` — `.jdi/tasks` there, the task folders (`core/contract.md#task-folder`).
 
 ## Step 1 — Rules
+
+**Start check:** run directly — `{DF}/core/principles.md#start-check`; in a chain — the commit of the brief's «Checked state».
 
 Direction checklist (slot `checklist`), tags (slot `review.tags`), result forms (slot `product.results`) — slot table from the brief; without a brief — `python3 {DF}/tools/modules/slots.py --project <project root>`. Also `{DF}/core/principles.md`: «Gaps and disputes», «Honest result». The project rules («Project rules» of `AGENTS.md`) take precedence (except what is not overridable — `core/contract.md`, «Rule override»).
 
 ## Step 2 — Source
 
-`docs/tasks/<key>/requirements.md` and `answers.md`; without them — the user's task text. What is missing — a question in the result, not an invention.
+`{TASKS}/<key>/requirements.md` and `answers.md`; without them — the user's task text. What is missing — a question in the result, not an invention.
 
 ## Step 3 — Result
 

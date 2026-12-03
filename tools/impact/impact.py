@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usages of what the diff changed (`approaches/process/impact-analysis.md`, «Implicit», «Tests, Swagger, config»), any stack.
 
-  impact.py <project> --base REV [--sub DIR]     (DIR — only files under it; `docs/tasks/`, `.jdi/`, `vendor/` — never)
+  impact.py <project> --base REV [--sub DIR]     (DIR — only files under it; task folders of either layout, `.jdi/`, `vendor/` — never)
 
 From the diff since REV (changed and new files):
 - enum value (a string in a `*enum*` file: Go `X = "v"`, PHP `case X = 'v'`): removed — each remaining use of «v» outside
@@ -34,8 +34,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import workdir  # noqa: E402 — the task folder prefixes
+
 SHOW_MAX = 60  # finding and candidate lines printed (findings first); the rest — a count
-SKIP = re.compile(r"(^|/)(vendor|node_modules|\.git|\.jdi|storage)/|^docs/tasks/")
+SKIP = re.compile(r"(^|/)(vendor|node_modules|\.git|\.jdi|storage)/|^(?:"
+                  + "|".join(map(re.escape, workdir.task_prefixes())) + ")")
 SOURCE = re.compile(r"\.(go|php|py|ts|tsx|js|jsx|vue|kt|swift|java|ya?ml|json)$")
 ENUM_FILE = re.compile(r"enum", re.I)
 ENUM_VALUE = re.compile(r"""^\s*(?:case\s+\w+\s*=\s*|\w+\s+(?:\w+\s+)?=\s*|const\s+\w+\s*=\s*)["']([\w.:-]+)["']""")

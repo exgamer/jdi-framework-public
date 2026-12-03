@@ -13,7 +13,8 @@
 # and roles is the human's call (not ignored by the project's git — a short hint).
 # Does not remove others' files: a target exists and is not from a JDI installation — skipped with a message.
 # Moving from the old names: `.claude/df-*`, `.claude/dev-rules.md`, `.claude/models/` — into `.jdi/` (if the new ones do not
-# exist yet); removes symlinks of old commands and agents (`.claude/skills/dev*`, `.claude/agents/df-*.md`) and old hooks.
+# exist yet); task folders and /jdi-parallel programs of the old layout — into `.jdi/` (tools/install/move_tasks.py);
+# removes symlinks of old commands and agents (`.claude/skills/dev*`, `.claude/agents/df-*.md`) and old hooks.
 #   ./install.sh [--link | --maintainer] <project folder>   — in a terminal: setup wizard (tools/install/wizard.py)
 #   ./install.sh --yes [--lang L] [--runtime a,b|all] [--directions a,b] [--stack x,y] [--extras a,b] [--org NAME|none]
 #                [--model N --model-url U] <folder>
@@ -197,6 +198,8 @@ if [ -f "$WORK/models.json" ] && grep -q '\.claude/models/' "$WORK/models.json";
   sed -i.bak 's#\.claude/models/#.jdi/models/#g' "$WORK/models.json" && rm -f "$WORK/models.json.bak"
   echo "moved   card paths in $WORK/models.json: .claude/models/ -> .jdi/models/"
 fi
+# task folders and /jdi-parallel programs of the old layout — into .jdi/ (tools/install/move_tasks.py; a failure does not stop the install)
+python3 "$DF_SRC/tools/install/move_tasks.py" "$PROJECT" || echo "warning: task folders not moved — run install.sh --update again"
 # the old in-project location (.claude/dev-framework) linking to this repository — remove it: the location is now .jdi/framework
 if [ -L "$PROJECT/.claude/dev-framework" ] && [ "$(cd "$PROJECT/.claude/dev-framework" 2>/dev/null && pwd -P)" = "$DF_SRC" ]; then
   rm "$PROJECT/.claude/dev-framework"; echo "removed $PROJECT/.claude/dev-framework — the location is now .jdi/framework"

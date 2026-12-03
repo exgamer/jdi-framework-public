@@ -44,24 +44,14 @@ sys.path.insert(0, str(HERE))
 import containers  # noqa: E402 — the one `docker` caller
 import jdi_machine  # noqa: E402 — the registry owner
 import machine  # noqa: E402 — thresholds of the settings section `machine`
+import proc  # noqa: E402 — start time and liveness of a pid
 import workdir  # noqa: E402 — the `.jdi/` names
 
 DROP_S = 120  # a handler's time limit
-START_SLACK_S = 2  # `ps -o lstart` has a one-second step
 CONTAINER = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")
 SHARED_PROJECT = "jdi"  # the compose project of the shared services
 KINDS_PATH = ("dir", "file")
 _own_runs: set = set()  # run keys this process asked an owner for: an unknown task ends only these
-
-
-def _started(pid: int) -> float | None:
-    """The process start (epoch seconds, one-second step) — `ps -o lstart=`; unknown — None."""
-    try:
-        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5,
-                             env={**os.environ, "LC_ALL": "C"}).stdout.strip()
-        return time.mktime(time.strptime(out, "%a %b %d %H:%M:%S %Y")) if out else None
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
 
 
 def _resume():
@@ -100,7 +90,7 @@ def owner(project, task: str | None = None, run: str | None = None, pid: int | N
     if run:
         _own_runs.add(run)
     return {"task": key or None, "project": proj, "session": _session(proj), "run": run, "pid": pid,
-            "pid_start": _started(pid)}
+            "pid_start": proc.started(pid)}
 
 
 def _is_link(p: Path) -> bool:
@@ -328,20 +318,7 @@ def end_task(project, task: str | None) -> list[str]:
 
 def _run_dead(o: dict) -> bool:
     """Dead only on ESRCH or another start time of the pid; no way to tell (Windows, no pid) — alive."""
-    pid = o.get("pid")
-    if sys.platform == "win32" or not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    except OSError:
-        return False  # EPERM: a process of another user is alive
-    start = o.get("pid_start")
-    if isinstance(start, (int, float)) and not isinstance(start, bool) and start > 0:
-        now_start = _started(pid)
-        return now_start is not None and abs(now_start - float(start)) > START_SLACK_S
-    return False
+    return proc.same(o.get("pid"), o.get("pid_start")) is False
 
 
 def _session_dead(project, sid: str) -> bool:

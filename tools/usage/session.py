@@ -17,7 +17,7 @@
         `update «Now» before restart: <key> (<file>)`.
   session.py spend <project root> --task KEY [--task-kind KIND] [--size S] [--route R] [--outcome O]
       — the `runtime.usage` slot command (`<key>` substituted, `--task-kind`, `--size` appended): writes
-        `docs/tasks/<key>/usage.md` and metrics journal rows; no slot or the command failed — «spend not measured».
+        `{TASKS}/<key>/usage.md` and metrics journal rows; no slot or the command failed — «spend not measured».
         Then one line into the shared task statistics (`tools/metrics/stats.py`; route — default by `plan.md`/`state.md`
         and the `chain` slot, outcome — default `done`; no journal task row — from the artifacts, tokens n/a) and one
         `stats: …` line always; no folder set or not writable — nothing written.
@@ -29,8 +29,8 @@
         `parallel.py restart-request`; under a self-restarting runtime (env JDI_RUN_SIGNAL) — `resume.py ready`; else
         «/clear» by the user. A runtime module calls it from its pre-action hook (`runtime.ops`, «restart with resume»).
   library `compact_stop` — for a runtime's pre-action hook on any action of a session compacted while a framework command
-        ran (none started since; no resume mark needed): only reading, editing the task records (`docs/tasks/<key>/*.md`,
-        `docs/parallel/<name>/*.md`, `maintain/backlog.md`, `rules-log.md`) and one call of the framework's `resume.py`,
+        ran (none started since; no resume mark needed): only reading, editing the task records (`{TASKS}/<key>/*.md`,
+        `*.md` of the program folder `workdir.parallel_dir`, `maintain/backlog.md`, `rules-log.md`) and one call of the framework's `resume.py`,
         `session.py`, `result.py`, `journal.py`, `selfcheck.py gate`, `parallel.py restart-request|mark|status` — else the deny
         reason.
 Exit code: 0 (a failing slot is not an error: the fallback is printed); restart-stop — 1 when the launch must wait.
@@ -53,7 +53,7 @@ sys.path.insert(0, str(DF / "tools" / "data"))
 from jdi_logs import task_feedback  # noqa: E402
 from manifest import ROOT, manifests, project_modules  # noqa: E402
 from terms import forms  # noqa: E402
-from workdir import state_path, work_path  # noqa: E402
+from workdir import PARALLEL_REL, TASKS_REL, check_key, state_path, task_dir, work_path  # noqa: E402
 from stats import share  # noqa: E402
 
 LIMIT = 250_000  # context above it — each step re-reads too much
@@ -192,7 +192,8 @@ def framework_commands() -> tuple[str, ...]:
 # after compaction — only what the restart steps need (`role-chain.md`, «Session restart», steps 1–4): the task records
 # (the «Now» line, answers, role results and statuses — task artifacts, not code), the resume, context, stage-restart,
 # role-result and journal scripts
-NOW_FILES = re.compile(r"(^|/)(maintain/backlog\.md|rules-log\.md|docs/tasks/[^/]+/[^/]+\.md|docs/parallel/[^/]+/[^/]+\.md)$")
+NOW_FILES = re.compile(rf"(^|/)(maintain/backlog\.md|rules-log\.md|{re.escape(TASKS_REL)}/[^/]+/[^/]+\.md"
+                       rf"|{re.escape(PARALLEL_REL)}/[^/]+/[^/]+\.md)$")
 RESTART_SCRIPTS = {"tools/resume/resume.py": None, "tools/usage/session.py": None,
                    "tools/parallel/parallel.py": ("restart-request", "mark", "status"), "tools/guard/result.py": None,
                    "tools/journal/journal.py": None, "tools/selfcheck/selfcheck.py": ("gate",)}  # None — any subcommand
@@ -250,7 +251,7 @@ def compact_stop(commands, kind: str, target) -> str | None:
     cmds = ", ".join(f"/{c}" for c in commands)
     return (f"JDI: this session was compacted while a framework command was running ({cmds}): the rules are held as a "
             "retelling — nothing but the restart runs until a new session. Allowed: reading; editing the task records — the "
-            "«Now» line, answers, role results (docs/tasks/<key>/*.md, docs/parallel/<name>/*.md, maintain/backlog.md, "
+            f"«Now» line, answers, role results ({TASKS_REL}/<key>/*.md, {PARALLEL_REL}/<name>/*.md, maintain/backlog.md, "
             "rules-log.md); resume.py, session.py, result.py, journal.py, selfcheck.py gate, parallel.py restart-request|mark|status "
             "of the framework "
             "— one call, nothing chained. Do role-chain.md, "
@@ -272,7 +273,7 @@ def stage_of(project: Path) -> tuple[str, str, str] | None:
             continue
     if not m:
         return None
-    dec = Path(m.group(2).strip())  # <main copy>/docs/parallel/<program>/decisions.md
+    dec = Path(m.group(2).strip())  # the program folder's decisions.md: <main copy>/<parallel_dir>/decisions.md, 3 levels
     if len(dec.parents) <= 3:
         return None
     try:  # a stage still in the program: its row in program.md is not merged/stopped (a former stage copy is a project)
@@ -330,7 +331,7 @@ KIND_SIZE = re.compile(r"(?:task kind|вид задачи)\s*:\s*`?(\w+)`?\s*[;,
 def upper_estimate(project: Path, key: str) -> tuple[int | None, str]:
     """(upper token estimate in K, where from): the `estimate:` line of the task's state file header (the architect
     writes it), else `tools/metrics/estimate.py` by the header's task kind and size; none — (None, why)."""
-    tdir = project / "docs" / "tasks" / key
+    tdir = task_dir(project, key)
     text = "\n".join((tdir / f).read_text(encoding="utf-8", errors="replace")[:4000] for f in STATE_FILES if (tdir / f).is_file())
     m = EST_TOK.search(text)
     if m:
@@ -378,7 +379,10 @@ def stale_now(project: Path) -> list[str]:
     marks = raw_marks(project)
     out = []
     for key in dict.fromkeys(e.get("task") for e in marks if isinstance(e, dict) and isinstance(e.get("task"), str)):
-        folder = project / "docs" / "tasks" / key
+        try:
+            folder = task_dir(project, key)
+        except ValueError:  # a mark that is not a task key (a hand-edited file) — no folder of its own
+            continue
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "journal"))
         from journal import check_journals  # noqa: PLC0415 — the project's and nested repositories' journals
         js = check_journals(folder)
@@ -435,6 +439,11 @@ def main():
     ap.add_argument("--outcome", help="spend: done (default), stopped, escalated, …")
     a = ap.parse_args()
     project = Path(a.project).expanduser().resolve()
+    if a.task:
+        try:
+            check_key(a.task)
+        except ValueError as e:  # a key that would lead the slot's write out of the task folders
+            ap.error(str(e))
     if a.what == "restart-stop":
         why = restart_stop(project, lambda: a.tokens, lambda: a.compacted, started=lambda: a.started)
         if why:

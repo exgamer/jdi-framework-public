@@ -1,6 +1,6 @@
 # Form: analysis report
 
-Report — `docs/tasks/<key>/data-analysis.md`, scripts — `docs/tasks/<key>/analysis/` (`.py` or `.sh`; SQL — inside a wrapper). A script runs from its own directory and prints lines `<metric>: <value>`; `verify.py` matches them against the tables.
+Report — `{TASKS}/<key>/data-analysis.md`, scripts — `{TASKS}/<key>/analysis/` (`.py` or `.sh`; SQL — inside a wrapper). A script runs from its own directory and prints lines `<metric>: <value>`; `verify.py` matches them against the tables.
 
 A report kind — analysis that answers a question, on the base of slot `report.base` (layers, numbers, language, limits): the header lines below are its main part, the findings — no urgency levels. The source — this Markdown, checked by `verify.py`; a PDF for people (the user asks, or the task names readers outside the team) — a spec of the same text built by slot `pdf.render`, its numbers — from the tables, not retyped.
 

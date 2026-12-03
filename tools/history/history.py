@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How similar work was done before: a local search over the project's past tasks — `docs/tasks/*/`
+"""How similar work was done before: a local search over the project's past tasks — `{TASKS}/*/`
 requirements, design, threats, answers, rules-log, result — by the words of the new task. Prints links, not retellings:
 the analyst and the architect read the sections they need instead of exploring the code again. Read-only, no external
 services, nothing kept outside the repository.
@@ -11,7 +11,7 @@ services, nothing kept outside the repository.
 artifact with its text, a long one — in pieces of 30 lines; score — distinct query words found in it (a word — 4+ letters, matched by its first 5 letters, a
 4-letter word with a Russian ending vowel by 3: «тариф» ≈ «тарифы», «цена» ≈ «цены»; generic words of any task do not count), a heading match counts
 twice; one task — at most 3 sections. Output, best first:
-`docs/tasks/<key>/<file>:<line> «<heading>» — <date> — <words>`; the date — the file's last commit (`git log`), no
+`{TASKS}/<key>/<file>:<line> «<heading>» — <date> — <words>`; the date — the file's last commit (`git log`), no
 git — its modification date. Nothing found — one line. Exit 0; 2 — bad arguments.
 """
 from __future__ import annotations
@@ -23,7 +23,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-FILES = ("requirements.md", "design.md", "threats.md", "answers.md", "rules-log.md", "result.md")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import workdir  # noqa: E402 — the task folder
+
+FILES =("requirements.md", "design.md", "threats.md", "answers.md", "rules-log.md", "result.md")
 WORD = re.compile(r"[^\W\d_]{4,}", re.U)
 HEADING = re.compile(r"^(#{2,3})\s+(.+?)\s*$")
 STOP = {stem for w in (  # generic words of any task — by stem, so every form counts
@@ -88,7 +91,7 @@ def search(project: Path, text: str, task: str | None, limit: int, files=FILES) 
     if not query:
         return []
     found = []
-    for task_dir in sorted((project / "docs" / "tasks").glob("*/")):
+    for task_dir in sorted(workdir.tasks_root(project).glob("*/")):
         if task_dir.name == task:
             continue
         for name in files:
@@ -127,7 +130,7 @@ def main(argv: list[str]) -> int:
         return 2
     text = sys.stdin.read() if a.text == "-" else a.text
     rows = search(project, text, a.task.strip("/") if a.task else None, a.limit, tuple(a.file or FILES))
-    print("\n".join(rows) if rows else "history: no similar past tasks (docs/tasks/*)")
+    print("\n".join(rows) if rows else f"history: no similar past tasks ({workdir.TASKS_REL}/*)")
     return 0
 
 

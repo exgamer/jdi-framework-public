@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The machine registry: one file `machine.json` in the JDI local state folder (`JDI_HOME`), shared by every session, task and project
-of the machine. Sections: `docker_dir`, `infra`, `services`, `tools`, `created` (what a run made and left behind).
+of the machine. Sections: `docker_dir`, `infra`, `services`, `tools`, `created` (what a run made and left behind),
+`runs` (live lock holders and waiters; the functions read raw records, `show` drops false ones by the lock module's check).
 Next to it: `infra.md` and `sources.json` (the infrastructure summary and its source hashes, moved from `~/.config/jdi` once),
 `machine.lock` (the lock). Reads take a shared `flock`, `update(fn)` — an exclusive one with an atomic replace, so parallel runs
 lose no row. A broken file is kept as `machine.json.broken-<time>` and a new one starts. A password is never printed (`***`) and
 not stored for a service of the user.
 
-  jdi_machine.py show [services|tools|created]   the registry as JSON, bounded, passwords masked
+  jdi_machine.py show [services|tools|created|runs]  the registry as JSON, bounded, passwords masked
   jdi_machine.py migrate                         move the old machine files from JDI_CONFIG_DIR (once)
 """
 from __future__ import annotations
@@ -42,7 +43,7 @@ def _old_dir() -> Path:
 
 
 def _defaults() -> dict:
-    return {"version": 1, "docker_dir": None, "infra": None, "services": {}, "tools": {}, "created": []}
+    return {"version": 1, "docker_dir": None, "infra": None, "services": {}, "tools": {}, "created": [], "runs": []}
 
 
 def _say(text: str) -> None:
@@ -72,8 +73,9 @@ def _fill(data: Any) -> Optional[dict]:
     for k in ("services", "tools"):
         if not isinstance(out[k], dict):
             return None
-    if not isinstance(out["created"], list):
-        return None
+    for k in ("created", "runs"):
+        if not isinstance(out[k], list):
+            return None
     return out
 
 
@@ -275,6 +277,47 @@ def created(task: Optional[str] = None, project: Optional[str] = None, service: 
     return out
 
 
+def put_run(rec: dict) -> str:
+    """Add a run record or replace the one with the same `id` (one `update`); `since` is set when missing; returns the id."""
+    rec = copy.deepcopy(rec)
+    rid = rec["id"]
+    rec.setdefault("since", time.time())
+
+    def fn(d):
+        d["runs"] = [r for r in d["runs"] if not (isinstance(r, dict) and r.get("id") == rid)]
+        d["runs"].append(rec)
+    update(fn)
+    return rid
+
+
+def drop_runs(ids: list) -> None:
+    gone = set(ids)
+
+    def fn(d):
+        d["runs"] = [r for r in d["runs"] if not (isinstance(r, dict) and r.get("id") in gone)]
+    update(fn)
+
+
+def _real(path: Any) -> Optional[str]:
+    try:
+        return os.path.realpath(path) if isinstance(path, str) and path else None
+    except OSError:
+        return None
+
+
+def runs(project: Optional[str] = None) -> list:
+    """Raw run records; `project` — by its real path, matched against the record's `project` or `copy`. No reality check here."""
+    want = _real(project) if project is not None else None
+    out = []
+    for r in load()["runs"]:
+        if not isinstance(r, dict):
+            continue
+        if project is not None and want not in (_real(r.get("project")), _real(r.get("copy"))):
+            continue
+        out.append(copy.deepcopy(r))
+    return out
+
+
 def docker_dir() -> Optional[Path]:
     v = load().get("docker_dir")
     return Path(v) if isinstance(v, str) and v else None
@@ -330,10 +373,11 @@ def _mask(d: Any) -> Any:
 
 def _bounded(d: dict) -> dict:
     out = _mask(d)
-    rows = out.get("created")
-    if isinstance(rows, list) and len(rows) > SHOW_LIMIT:
-        out["created"] = rows[-SHOW_LIMIT:]
-        out["created_more"] = len(rows) - SHOW_LIMIT
+    for k in ("created", "runs"):
+        rows = out.get(k)
+        if isinstance(rows, list) and len(rows) > SHOW_LIMIT:
+            out[k] = rows[-SHOW_LIMIT:]
+            out[k + "_more"] = len(rows) - SHOW_LIMIT
     return out
 
 
@@ -341,15 +385,27 @@ def main(argv: Optional[list] = None) -> int:
     ap = argparse.ArgumentParser(description="the machine registry (JDI_HOME/machine.json)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sh = sub.add_parser("show")
-    sh.add_argument("section", nargs="?", choices=["services", "tools", "created"])
+    sh.add_argument("section", nargs="?", choices=["services", "tools", "created", "runs"])
     sub.add_parser("migrate")
     a = ap.parse_args(argv)
     if a.cmd == "migrate":
         print(migrate() or "machine registry: nothing to move")
         return 0
-    data = _bounded(load())
+    data = load()
+    if a.section in (None, "runs"):
+        data["runs"] = _verified_runs(data["runs"])
+    data = _bounded(data)
     print(json.dumps(data[a.section] if a.section else data, ensure_ascii=False, indent=1))
     return 0
+
+
+def _verified_runs(rows: list) -> list:
+    """`runs` without false records, by the lock module's one check (dropped from the file, a line each to stderr).
+    Only this command imports it: the module's own functions stay raw and `lock` imports this module, never back."""
+    sys.modules.setdefault("jdi_machine", sys.modules[__name__])  # run as a script: `lock` shares this module
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "machine"))
+    import lock  # noqa: E402 — the reality check of a run record: process, its start, the flock
+    return lock.verified(rows, note=sys.stderr)
 
 
 if __name__ == "__main__":

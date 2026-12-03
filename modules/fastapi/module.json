@@ -1,7 +1,7 @@
 {
   "name": "fastapi",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "stack",
   "description": "FastAPI — Python web framework (Pydantic v2, SQLAlchemy 2, Alembic)",
   "requires": [

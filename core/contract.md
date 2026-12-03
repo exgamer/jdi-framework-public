@@ -50,6 +50,17 @@ Project rules («Project rules» of `AGENTS.md`, `/jdi-config rule`) override an
 
 <a id="chain"></a>The `chain` slot of a direction module: steps in order, each `role` or `role:level`. Core roles: `analyst`, `architect`, `security`, `qa-cases`, `code`, `qa-tests`, `review`, `factcheck`, `critic` — `/jdi` steps (Phases 1, 4–6) and checking a result without code: checking facts against sources and critiquing conclusions (`approaches/process/sources.md`); a module's own role — from the `roles` slot. Levels of checking a step result: `program` — «verified by program» (`selfcheck.py` gates, `verify.commands`), `critic` — «verified by critic» (the step is an independent role: no context of previous steps, edits nothing, report only), `none` — «not verified»; the step's level goes into the task result. No slot — the whole `/jdi` chain (`approaches/process/role-chain.md`, «Direction chain»).
 
+## Task folder
+
+<a id="task-folder"></a>The artifacts of a task (`requirements.md`, `design.md`, `plan.md`, `qa.md`, `rules-log.md`…) live in one folder per task: `{TASKS}/<key>/`. `{TASKS}` is a notation for rule text — `.jdi/tasks` from the root of the repository the task runs in. It is defined here and in the role header line (`` `{TASKS}` — `.jdi/tasks` there, the task folders ``); rules, templates and slots name the folder only as `{TASKS}/<key>/`, they do not repeat the literal. A nested repository of a multi-repository project has its own `.jdi/tasks/<key>/`.
+
+- **Code source** — `tools/modules/workdir.py` (`TASKS_REL`, `task_dir(root, key)`, `check_key`): a script never builds the path by hand. The workshop check `onesource.py` finds a literal.
+- **Stops** are the exception: `core/guard.json` and a module's `guard.json` are static data and keep the literal path (`.jdi/tasks`, `.jdi/parallel`). The format and the contract version do not change; a module's own `guard.json` with the old path `docs/tasks` stops matching and must be moved to the new one.
+- **Programs of `/jdi-parallel`** — `.jdi/parallel/<name>/` of the main copy, from the same source (`PARALLEL_REL`, `parallel_dir`); written out as a literal in rule text.
+- **Old layout** — `docs/tasks/<key>/` and `docs/parallel/<name>/`. `install.sh` (install and `--update`) moves the folders that carry a JDI sign (`move_tasks.py`); a folder without one stays. After the move only the new place is read; a task or program left in the old place is named in the session hint and by `journal.py status`.
+- **Not merged** — `.jdi/tmp/tasks/<key>/` (run logs) stays a separate folder.
+- **`task_artifacts`** — `local` hides `{TASKS}` through the line `/tasks/` of `.jdi/.gitignore`; `committed` leaves it tracked. Program folders are not hidden by either mode.
+
 ## Stops before action
 
 A "not without a yes" or "never" rule that is visible from the action itself (shell command, edited path) does not rest only on the role text: a **stop** catches it before execution — a runtime hook (`runtime.ops`, line "hook"). The rule text stays in the core or module; the stop backs it up, not replaces it; a rule not visible from the action relies on the role text and review.

@@ -1,7 +1,7 @@
 {
   "name": "jira",
   "version": "0.3.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "tracker",
   "title": "Jira",
   "description": "Jira task tracker for any direction: access and REST API (Cloud and Data Center), issue model, a task read by key, a result file published as issues, read-only board snapshot; writes only on the user's «yes»",

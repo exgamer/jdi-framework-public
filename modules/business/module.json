@@ -1,7 +1,7 @@
 {
   "name": "business",
   "version": "0.1.0",
-  "contract": "0.31",
+  "contract": "0.32",
   "kind": "direction",
   "title": "Business analysis",
   "description": "Direction «business analysis»: market, competitors, unit economics, conclusions and recommendations — figures with sources and dates, recomputed by a program, checked by a fact-checker and a critic",
@@ -11,7 +11,7 @@
     "business.results": {
       "kind": "file",
       "assembly": "replace",
-      "about": "business analysis result forms: files in docs/tasks/<key>/, agreed table columns that verify.py computes by",
+      "about": "business analysis result forms: files in {TASKS}/<key>/, agreed table columns that verify.py computes by",
       "missing": "above: ask the user for the result form; without agreed columns there is no program recount — «not checked»"
     },
     "business.sources": {
@@ -37,7 +37,7 @@
     "business.sources": "sources.md",
     "verify.commands": [
       "python3 {DF}/modules/business/verify.py <project root> <key>",
-      "python3 {DF}/tools/facts/facts.py scan docs/tasks/<key>/ --changed",
+      "python3 {DF}/tools/facts/facts.py scan {TASKS}/<key>/ --changed",
       "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"
     ],
     "verify.failures": [
