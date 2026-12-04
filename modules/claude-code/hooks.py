@@ -100,6 +100,7 @@ OLD_READ_DENY = ("Read(.env.*)", "Read(!.env.example)", "Read(!.env.dist)", "Rea
 AGENT_TOOLS = ("Agent", "Task")  # launching a role: the orchestrator restart check
 TAIL = 4 << 20  # bytes from the transcript end searched for the last reply
 PATH_KEYS = ("file_path", "notebook_path", "filePath", "pathInProject", "path", "files")  # files — a list
+TEXT_KEYS = ("new_string", "content", "newText", "text")  # the text an edit tool writes; MultiEdit — edits[].new_string
 # secret files for the Read tool only (core/principles.md, «Secrets stay out of context»); a deny rule has no exceptions
 # («Read(!x)» does not lift «Read(.env.*)»), so the variants are named and the templates (.env.example, .env.dist,
 # .env.sample) stay readable
@@ -126,7 +127,7 @@ def claude_json() -> Path:
 
 sys.path.insert(0, str(DF / "tools" / "guard"))
 from guard import (autonomy, bash_subjects, cwd_subject, decide_items, edit_subjects, fail_open, patch_paths,  # noqa: E402
-                   record)
+                   patch_texts, record, text_subjects)
 
 
 def edit_paths(tool, tool_input):
@@ -140,6 +141,18 @@ def edit_paths(tool, tool_input):
     return raw
 
 
+def edit_texts(tool, tool_input, paths) -> dict:
+    """{path: the text the edit writes} — for a stop `check` (`guard.text_subjects`): the patch's «+» lines, else
+    TEXT_KEYS and `edits[].new_string` given to each of the tool's paths."""
+    if tool in PATCH_TOOLS:
+        return patch_texts(tool_input.get("input") or tool_input.get("patch") or "")
+    parts = [v for v in (tool_input.get(k) for k in TEXT_KEYS) if isinstance(v, str) and v]
+    edits = tool_input.get("edits")
+    parts += [e["new_string"] for e in edits if isinstance(e, dict) and isinstance(e.get("new_string"), str)] \
+        if isinstance(edits, list) else []
+    return {p: "\n".join(parts) for p in paths} if parts else {}
+
+
 def subjects(tool, tool_input, project):
     """[(stop kind, rule field, string)] for the tool; empty — the tool is not checked by stops."""
     if tool in BASH_TOOLS:
@@ -148,7 +161,8 @@ def subjects(tool, tool_input, project):
     if tool in SQL_TOOLS:
         return [("Sql", "query", tool_input.get("queryText"))]
     if tool in PATCH_TOOLS or (isinstance(tool, str) and EDIT_TOOLS.match(tool)):
-        return edit_subjects(edit_paths(tool, tool_input), project)
+        paths = edit_paths(tool, tool_input)
+        return edit_subjects(paths, project) + text_subjects(edit_texts(tool, tool_input, paths), project)
     return []
 
 

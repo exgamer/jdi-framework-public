@@ -105,8 +105,8 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   (`#decisions`); the perimeter — the infrastructure summary the run records (`audit.py pin`), judged by
   `approaches/process/security.md#front` (`modules/audit/skills/jdi-audit/SKILL.md`, Phase 5).
 - **Component security** — the method of `approaches/process/security-audit.md` (B–D) on the component's clone, not a copy of it: the
-  perimeter — the clone, scanners — done (phase 2), the report — `<id>/security.md` of the run instead of
-  `review_result/`.
+  perimeter — the clone, scanners — done (phase 2), the report — `<id>/security.md` of the run, not a task folder of
+  the component.
 - **Component quality, tests, performance** — a review without a diff (`approaches/process/review.md`, `--all`): levels by the rules, no
   «inherited»; performance — slot `patterns` (`code-performance`, `performance`) of the component's stack; the
   patterns its code calls for — by its file names (`audit.py` `features`: money — `payments`, `idempotency`,

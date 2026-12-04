@@ -88,7 +88,7 @@ Safety:
 - Secrets and personal data are never printed (`core/principles.md`, "Secrets stay out of context", `#live-data`).
 
 Who and cost:
-- In the audit — a `jdi-qa` agent per area (mode `tests`, brief: task key `audit-<YYYY-MM-DD>` — the date in the report name, its artifacts and tests list in `{TASKS}/audit-<YYYY-MM-DD>/`, the same key for `selfcheck.py --task`; the findings with `file:line` and scenario), up to 3 in parallel. It writes only tests, no fix.
+- In the audit — a `jdi-qa` agent per area (mode `tests`, brief: the audit's task key (E), its artifacts and tests list in `{TASKS}/<key>/`, the same key for `selfcheck.py --task`; the findings with `file:line` and scenario), up to 3 in parallel. It writes only tests, no fix.
 - Only [SECURITY] findings, by priority. Cap — 10 per audit; the rest — «not confirmed — over the cap». Say the cap in the report.
 - A [WARNING] security finding (`security.md#unconfirmed`) — tested only within the cap. A failing test makes it [SECURITY].
 
@@ -105,8 +105,9 @@ In a fix (`/jdi-fix`, review fixes): a «not confirmed» [SECURITY] finding — 
 
 ### E — Report
 
-Format — as "Report" / "Persistence" in `review.md` (table "🔴 Security" with column "Confirmation" — status from D1, "Summary by category"), but with file type
-`security-audit`: `review_result/{datetime}_security-audit.md`; in a system audit — `<id>/security.md` of the run with the last column «Fix» (the audit direction, «Findings»). If the user asks for a table/Excel —
+Format — as "Report" / "Persistence" in `review.md` (table "🔴 Security" with column "Confirmation" — status from D1, "Summary by category"), with `Type: security-audit`.
+The audit is a task: key `audit-<YYYY-MM-DD>[-N]` (that folder exists — the first free `-2`, `-3`…), folder — `workdir.task_dir`;
+report — `{TASKS}/<key>/security-audit.md`, deviation log — `{TASKS}/<key>/rules-log.md`; in a system audit — `<id>/security.md` of the run with the last column «Fix» (the audit direction, «Findings»). If the user asks for a table/Excel —
 use the `xlsx` skill, columns # / Area / Problem / Description / Code location / Priority / Fix,
 rows sorted by priority, plus column Confirmation.
 

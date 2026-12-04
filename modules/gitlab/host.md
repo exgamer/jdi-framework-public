@@ -1,6 +1,6 @@
 # GitLab operations
 
-Hosting operations for `/jdi-review --mr` and `/jdi-mr` via CLI `glab`. What to do with the result — in the core: `approaches/process/review.md` (`--mr`) and `approaches/process/mr-threads.md`; here only how to get and send data.
+Hosting operations for `/jdi-review --mr`, `/jdi-mr` and the MR at the end of a route via CLI `glab`. What to do with the result — in the core: `approaches/process/review.md` (`--mr`), `approaches/process/mr-threads.md` and `approaches/process/git.md` («MR»); here only how to get and send data.
 
 No `glab` or not authorized (`glab auth status`) — no operation: the role follows the "no slot" column of the `host.*` slot (`core/modules.md`, «Slots») and tells the user.
 
@@ -43,3 +43,13 @@ python3 {DF}/modules/gitlab/review_post.py <iid> --findings <file.json> --projec
 ```
 
 File — a JSON list `{"id", "level", "file", "line" or "old_line", "text", "prefix"}` (fields, prefix choice, repeat rules — the script header). Without `--post` — the plan, nothing written: per finding `thread <file:line>` (a line of the MR diff), `general` (one general MR comment; a deleted line — `old line N`) or `posted <id>` (own earlier thread — root author is the current `glab` user — with the same text on the same line, or in the same file before a new push). `--post` — literal, not abbreviated, not through a variable, `-m` or `-c` (stop `gitlab-review-post`) — writes, prints thread and note ids; `@name` in texts is quieted. Exit 1 — a finding is malformed or its prefix does not match the level, nothing written; 2 — no `glab` or not authorized.
+
+## <a id="open"></a>Open the MR
+
+The task's MR at the end of a route (`approaches/process/git.md`, «MR»). Only on the user's «yes» to «open the MR?», after the branch is pushed (stop `gitlab-write` asks):
+
+```
+glab mr create --draft --yes --source-branch <task branch> --target-branch <base> --title "<title>" --description "<description>"
+```
+
+Title and description — the MR draft in `result.md`, literal in the command, not from a file, a variable or `--description-file` (stop `mr-attribution` checks the text). The output's MR link — to the user and into `result.md`. Exit not 0 (no `glab`, not authorized, the branch not on `origin`, an MR already open): the draft stays in `result.md`. The reason — to the user.

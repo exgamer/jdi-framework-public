@@ -16,7 +16,7 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 for name in ("guard", "resume", "usage", "install", "models", "machine"):
     sys.path.insert(0, str(DF / "tools" / name))
-from guard import decide_items, edit_subjects, fail_open, patch_paths, request_items  # noqa: E402
+from guard import decide_items, edit_subjects, fail_open, patch_paths, patch_texts, request_items, text_subjects  # noqa: E402
 from install import role_sources, selected  # noqa: E402
 from models import Models  # noqa: E402
 from stage import event_state, stage_alive, stage_state  # noqa: E402
@@ -210,8 +210,9 @@ def pre_tool(data, project):
         request["bash"] = inputs.get("command")
     items = request_items(request, cwd)
     if name == "apply_patch":
-        paths = patch_paths(inputs.get("command", inputs.get("patch")))
-        items += edit_subjects([str(cwd / path) for path in paths], project)
+        patch = inputs.get("command", inputs.get("patch"))
+        items += edit_subjects([str(cwd / path) for path in patch_paths(patch)], project)
+        items += text_subjects({str(cwd / path): text for path, text in patch_texts(patch).items()}, project)
     decision = decide_items(project, data.get("agent_type"), items)
     if decision and decision[0] == "deny":
         return hook_output(event, permissionDecision="deny", permissionDecisionReason=decision[1])

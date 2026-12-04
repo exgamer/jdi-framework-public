@@ -61,7 +61,7 @@ sys.path.insert(0, str(DF / "tools" / "lang"))
 from terms import TERMS, en, forms, rx, which  # noqa: E402
 
 sys.path.insert(0, str(DF / "tools" / "modules"))
-from workdir import TASKS_REL, task_dir, task_tmp  # noqa: E402 — the task folder; the run files folder: packs are generated, never committed
+from workdir import TASKS_REL, repo_roots, task_dir, task_tmp  # noqa: E402 — the task folder; the run files folder: packs are generated, never committed
 
 CONFIG_ROLE = {"qa": "qa-tests"}  # recipe role → models config role
 ITEM_RE = re.compile(r"^(?:-|\d+[a-zа-я]?\.)\s")
@@ -240,13 +240,9 @@ PATHS_FROM = re.compile(r"^\s*\**(?:Paths from|Пути от)\**\s*:\s*`?([^`\s]
 
 
 def nested_repos(project: Path) -> list[str]:
-    """Folders of git repositories inside a project folder that is not one itself (a multi-repo project), up to 3 levels."""
-    if (project / ".git").exists():
-        return []
-    out = []
-    for depth in ("*/.git", "*/*/.git", "*/*/*/.git"):
-        out += [g.parent.relative_to(project).as_posix() for g in project.glob(depth) if ".jdi" not in g.parts]
-    return sorted(set(out))
+    """Folders of git repositories inside a project folder that is not one itself (a multi-repo project), up to 3 levels:
+    `workdir.repo_roots` without the project itself (its filters: no `vendor/`, `node_modules/`, hidden folders)."""
+    return [r.relative_to(project).as_posix() for r in repo_roots(project)[1:]]
 
 
 def plan_row(project: Path, task: str, tid: str) -> dict | None:

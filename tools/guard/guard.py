@@ -4,8 +4,11 @@ core/modules.md, «Stops file»). A runtime turns a call of its tool into stop s
 text, SQL) and gets a decision; runtime hooks and plugins are thin wrappers over this.
 
   guard.py decide   — stdin: {"project": <root>, "agent": <subagent name or null>, "bash": <command>,
-                      "edit": [<path>, …], "patch": <patch text>, "sql": <query>} (any of the fields; with
-                      "bash" — "cwd": the folder it runs in, `git add` paths are resolved from it; none — the root);
+                      "edit": [<path>, …], "text": {<path>: <text the edit writes>}, "patch": <patch text>,
+                      "sql": <query>} (any of the fields; with "bash" — "cwd": the folder it runs in, `git add` paths
+                      are resolved from it; none — the root); "text" and the «+» lines of "patch" — subjects
+                      ("Edit", "text", "<path from the root>\n<text>") for a stop `check` only (no regular expression over
+                      them; never logged or put into a reason);
                       stdout: {"decision": "ask"|"deny", "reason": "… [stop <id>, <where>]"} or {} — no stop
   guard.py autonomy [<project>] — `.jdi/settings.json` «autonomy»: «permissions: full|ask» (full — `ask` stops pass except
                       the «ask» list, default network-upload, db-volume; a runtime also skips its own prompt) and
@@ -265,8 +268,9 @@ def commands(line, depth=0):
 
 def load_rules(project):
     """([(rule, source, module folder)], [what was not parsed]): stops of the core and the project modules; a module
-    stops file or the module list not parsed — named in the second list (`decide_items` asks on a commit)."""
-    files, failed = [(DF / "core" / "guard.json", "core", DF / "core")], []
+    stops file or the module list not parsed — named in the second list (`decide_items` asks on a commit). The folder of
+    the core stops — the framework root (a core `check` path starts there, core/modules.md, «Stops file»)."""
+    files, failed = [(DF / "core" / "guard.json", "core", DF)], []
     try:
         sys.path.insert(0, str(DF / "tools" / "modules"))
         from manifest import project_slot_entries
@@ -357,7 +361,7 @@ def applies(r, agent, project, items, module_dir=None):
     if "check" not in r:
         return True
     try:
-        got = load_check(r["check"], module_dir or DF / "core")(Path(project), items)
+        got = load_check(r["check"], module_dir or DF)(Path(project), items)
     except Exception as e:  # noqa: BLE001 — a broken check asks, it neither passes silently nor locks the work
         fail_open(project, f"stop {r.get('id')}: check {r.get('check')} failed — {type(e).__name__}: {e}")
         return NotChecked(f"{type(e).__name__}")
@@ -429,7 +433,7 @@ def clone_edit(project, items) -> str | None:
     if clone is not None:
         forms = {str(clone), str(clone).replace(str(Path.home()), "~", 1), str(clone).replace(str(Path.home()), "$HOME", 1)}
         for kind, field, subject in items:
-            if kind == "Edit":
+            if kind == "Edit" and field == "path":
                 path = Path(os.path.normpath(project / os.path.expanduser(subject)))
                 if path == clone or clone in path.parents:
                     return CLONE_WRITE_REASON
@@ -598,6 +602,38 @@ def edit_subjects(raw, project):
     return out
 
 
+def patch_texts(patch) -> dict:
+    """Patch text → {path: its added lines («+» without the mark), one per line}: unified diff (`+++ b/<path>` right
+    after `--- `) and the «*** Add/Update File:» format; a deleted file and removed lines — nothing."""
+    out: dict = {}
+    if not isinstance(patch, str):
+        return out
+    current, prev = None, ""
+    for line in patch.splitlines():
+        m = PATCH_PATHS.match(line)
+        if m and line.startswith("--- "):
+            m = None  # the old side of a unified diff: the path comes with the `+++` line after it
+        elif m and line.startswith("+++ ") and not prev.startswith("--- "):
+            m = None  # an added line «++ …» inside a hunk, not a file header
+        if m:
+            deleted = m.group(1) == "/dev/null" or line.startswith("*** Delete File: ")
+            current = None if deleted else m.group(1)
+        elif current is not None and line.startswith("+"):
+            out.setdefault(current, []).append(line[1:])
+        prev = line
+    return {p: "\n".join(lines) for p, lines in out.items()}
+
+
+def text_subjects(texts, project) -> list:
+    """{path: text an edit writes} → [("Edit", "text", "<path from the project root or absolute>\n<text>")] — for a stop
+    `check` only (no stop has a regular expression over them); a non-text value — skipped."""
+    out = []
+    for path, text in (texts.items() if isinstance(texts, dict) else ()):
+        if isinstance(text, str) and text:
+            out += [("Edit", "text", f"{p}\n{text}") for _, _, p in edit_subjects([path], project)]
+    return out
+
+
 def file_heredoc_head(cmd):
     """`cat > file <<EOF … EOF` (also `>>`, the redirect after the marker) — without the body: it is text written to a
     file, not a read; a heredoc fed to anything else (an interpreter, a pipe) stays whole. `cmd` — a simple command as
@@ -761,8 +797,8 @@ def decide_items(project, agent, items):
     global DEADLINE
     DEADLINE = time.monotonic() + HOOK_SECONDS
     found = []
-    if any(kind == "Edit" and framework_copy(Path(os.path.normpath(project / subject)), project)
-           for kind, _, subject in items):
+    if any(kind == "Edit" and field == "path" and framework_copy(Path(os.path.normpath(project / subject)), project)
+           for kind, field, subject in items):
         found.append(("deny", "The framework copy in the project (.jdi/framework) is derived and not edited from the project: "
                               "a project rule — «Project rules» of `AGENTS.md`, a project SDK reference — `.jdi/sdk-ref/`, a framework gap — "
                               "a line in the task rules-log and a word to the user (core/principles.md, «Gaps and disputes»)."))
@@ -865,6 +901,7 @@ def request_items(data, project):
     raw = [edit] if isinstance(edit, str) else edit if isinstance(edit, list) else []
     raw += patch_paths(data.get("patch"))
     items += edit_subjects(raw, project)
+    items += text_subjects(data.get("text"), project) + text_subjects(patch_texts(data.get("patch")), project)
     if isinstance(data.get("sql"), str):
         items.append(("Sql", "query", data["sql"]))
     if isinstance(data.get("tool"), str):

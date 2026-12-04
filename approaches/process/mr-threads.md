@@ -25,7 +25,7 @@ Our code review (we are the reviewer) — `review.md`; there `--mr` and "Open re
 
 1. The project's slot table (`slots.py`, above). No `host.mr` or `host.threads` (no hosting module, the operation is missing in it, no CLI or not authorized) — say so and stop.
 2. MR — per slot `host.mr`: number from the link (`<number>`), source branch, target branch, author, last commit, link, title.
-3. `git fetch origin`. Fixes are needed in the MR branch: `git branch --show-current` ≠ source branch → tree clean (`git status --porcelain` empty) — `git switch <source branch>`; dirty — stop and ask, do not `stash`. State the branch and commit the handling runs on; local HEAD behind the MR's last commit — `git pull --ff-only`.
+3. `git fetch origin`. Switch to the source branch first (`review.md#fix-branch`: clean tree — `git switch`, dirty — stop). State the branch and commit the handling runs on. Local HEAD behind the MR's last commit — `git pull --ff-only` on its own «yes».
 4. Task key — from the branch name (format — slot `org.git`; without the slot — from the branch or MR description, not found — a question to the user). Artifacts — `{TASKS}/<key>/`: `design.md`, `requirements.md`, `threats.md`, `review.md`, `rules-log.md` exist — read them, comments are checked against them too.
 5. Stack — the slot table header (the stack module chain); stack rules — per its slots; a project on two stacks — per the stack table of the comment's file.
 
@@ -110,7 +110,7 @@ From the `fix` decisions — the "Fix plan" section:
 - order: security → blocking → accepted suggestions; dependent fixes — together;
 - each: thread(s), files, what changes, tests to add/fix, whether it touches `design.md`/`threats.md`/Swagger/migrations (update them too);
 - what is not fixed here: "to /jdi" fixes — a separate list with the reason;
-- checks after: `selfcheck.py` gates over changed files and self-check (`self-check.md`, "Running checks");
+- checks after: `selfcheck.py` gates over changed files with `--accept` (Step 6) and self-check (`self-check.md`, "Running checks");
 - **reply texts** for each thread (section "Thread replies", below) and the publication moment: "after 'yes'" for refusals, questions and what is already done in HEAD; "after push" for fixes.
 
 Show the plan with reply texts, discuss, get a "yes". "Yes" to the plan = permission to publish these texts at the stated moments (without `--no-post`). The plan changes — the document changes.
@@ -119,6 +119,9 @@ Show the plan with reply texts, discuss, get a "yes". "Yes" to the plan = permis
 
 - Fixes — per the stack developer's rules: `skills/jdi-code/SKILL.md`, Steps "Rules", "What the SDK already has", "Sample", "Code" (checklist, SDK/core version and slot `sdk.capabilities`, reference example, code with unit tests). Only files from the plan. Same violation in neighboring code outside the threads — not fixed silently: a finding in "Result".
 - After each fix — tests of the affected package; at the end — a full run of the stack's tests and linter.
+- **Accepting the fixes:** `python3 {DF}/tools/selfcheck/selfcheck.py gate <project root> --task <key> --files <fix files> --accept`; red — fix before the next step.
+- **Review of the fixes** — when an accepted thread is [SECURITY] or blocking: before the commit, a repeat round of `/jdi-review` on the delta (`review.md`, "Repeat round"). State ref — the last MR commit before the fixes; previous findings — those accepted threads; files — the fix files. Findings of the round — fixed or sent to the user before the commit.
+- **Before the push question** — `python3 {DF}/tools/git/sync.py <project root> --base <MR target branch> --task <key>`; the verdict goes into the question (`git.md#sync`).
 - **Thread replies** — a text for each thread in the "Thread replies" section, per "How to write a reply" below. Publishing — per slot `host.reply`; no slot — replies stay drafts, list them in "Result".
   - Right after "yes" to the plan: refusals, answers to questions, "already done in HEAD".
   - After pushing fixes (push — by its own "yes"): "fixed" replies with the hash. No push in this session — these replies stay drafts, list them in "Result".

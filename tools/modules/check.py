@@ -702,7 +702,7 @@ def main(argv=None):
             fill = [n for n in defaults if slot in allm[n].get("slots", {})]
             if asm == REPLACE and len(fill) > 1:
                 problems.append(f"«{REPLACE}» slot {slot} in several default modules: {', '.join(fill)}")
-        problems += [f"core/guard.json: {p}" for p in check_guard(ROOT / "core" / "guard.json")]
+        problems += [f"core/guard.json: {p}" for p in check_guard(ROOT / "core" / "guard.json", ROOT)]
         for rel in ("core/tools.json", "maintain/tools.json"):
             f = ROOT / rel
             if f.is_file():

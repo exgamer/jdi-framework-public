@@ -1,7 +1,7 @@
 {
   "name": "report",
   "version": "0.1.0",
-  "contract": "0.32",
+  "contract": "0.33",
   "kind": "tool",
   "title": "Reports",
   "description": "The base of any report for people: layers (main part, body, appendices), the main part's order, numbers, the traffic light, language and limits, the result as a spec built by pdf; report kinds (assessment with findings, analysis, periodic) add their parts on top",

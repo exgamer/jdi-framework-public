@@ -26,27 +26,29 @@ Read `{DF}/core/principles.md`, `{DF}/approaches/process/bugfix.md`, `{DF}/appro
 
 ## Phase 1 — Analysis (no questions to the user)
 
+0. Backlog start — `{DF}/approaches/process/role-chain.md#backlog`, «Start» (`backlog.py list --grep`). `/jdi-fix B7` — the row is the task text; run `set --status taken --task <key>`. Matching rows go into the developer's brief as «Known in the backlog».
+
 1. `bugfix.md`, "Steps", item 1 — yourself: symptom, expected behavior and where it comes from, reproduction — from the request, tracker (a key with slot `tracker.issue` — the issue read into `{TASKS}/<key>/issue.md` by that slot first), logs, code (`grep` by error text, route, name) → section "Symptom" of `bug.md`. Read only what the symptom and the boundaries need — the developer looks for the cause.
-2. Boundaries: the fix is already clearly beyond `bugfix.md`, "Boundaries" — stop, propose `/jdi <key>` with `bug.md` and clear the mark (`resume.py done jdi-fix <key> --note "<reason>"`).
+2. Boundaries: the fix is already clearly beyond `bugfix.md`, "Boundaries" — stop, propose `/jdi <key>` with `bug.md`; a stop without a fix — `stop-exit` below.
 3. Environment pre-check — tests can be built and run (as in `/jdi`, Phase 1, item 5).
+
+**`stop-exit`** — every exit without a fix (beyond the boundaries, "does not reproduce", "out of scope", the user drops the bug): `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --task-kind fix --route fix --outcome stopped` (`role-chain.md`, «usage»), then `resume.py done jdi-fix <key> --note "<reason>"`.
 
 ## Phase 2 — Questions
 
-One message, only what blocks the work: unclear expected behavior, no data to reproduce, environment. Each — options and a recommendation. Working branch: "I'll create `<branch>` from `<base>` — ok?" — name and base per the organization's branch flow (slot `org.git`; with `--hotfix` — the hotfix base from the same place), no slot — `{DF}/approaches/process/git.md`, "Branches"; a library package — from `main`. Last item — the new-questions policy, as in `/jdi`, Phase 2. No questions — straight to Phase 3, saying what will be done. Autonomy «questions: recommended» (`guard.py autonomy`) — no message: recommendations taken (`role-chain.md#autonomy`).
+One message, only what blocks the work: unclear expected behavior, no data to reproduce, environment. Each — options and a recommendation. Working branch: "I'll create `<branch>` from `<base>` — ok?". Name and base — per slot `org.git`; no slot — `{DF}/approaches/process/git.md`, "Branches"; a library package — from `main`. With `--hotfix` the base is the hotfix base of `org.git`. Absent in `origin` or no slot — stop and ask with options (`git.md#fallback`); no quiet `main`. Last item — the new-questions policy, as in `/jdi`, Phase 2. No questions — straight to Phase 3, saying what will be done. Autonomy «questions: recommended» (`guard.py autonomy`) — no message: recommendations taken (`role-chain.md#autonomy`).
 
 ## Phase 3 — Fix
 
-Branch per the answer, from the fresh `origin/<base>` after `git fetch` (`{DF}/approaches/process/git.md#sync`); the tree must be clean — `git status --porcelain -- . ':!.jdi' ':!.claude' ':!.opencode' ':!AGENTS.md' ':!CLAUDE.md'` empty (JDI install files, task artifacts, the project doc and its bridge files do not count; nor do the audit's confirming test files — `{DF}/approaches/process/security-audit.md#confirm-by-test`, as `{DF}/approaches/process/bugfix.md` allows bug tests for `/jdi`), otherwise a question (the check before the fix takes code from `HEAD`). Red base — lazy, as in `/jdi` (`{DF}/approaches/process/self-check.md`, "Running checks"). Who writes the fix — `python3 {DF}/tools/context/ab.py code <project root> --task <key>` (`{DF}/approaches/process/role-chain.md#self-code`): `self` — you, by the same steps and checks (the brief below — not needed); `agent` — a fresh `jdi-code` agent, brief per the template of `role-chain.md`, "Role context", with mode `fix`:
+Branch per the answer, from the fresh `origin/<base>` after `git fetch` (`{DF}/approaches/process/git.md#sync`); the tree must be clean — `git status --porcelain -- . ':!.jdi' ':!.claude' ':!.opencode' ':!AGENTS.md' ':!CLAUDE.md'` empty (JDI install files, task artifacts, the project doc and its bridge files do not count; nor do the audit's confirming test files — `{DF}/approaches/process/security-audit.md#confirm-by-test`, as `{DF}/approaches/process/bugfix.md` allows bug tests for `/jdi`), otherwise a question (the check before the fix takes code from `HEAD`). Red base — lazy, as in `/jdi` (`{DF}/approaches/process/self-check.md`, "Running checks"). Who writes the fix — `python3 {DF}/tools/context/ab.py code <project root> --task <key>` (`{DF}/approaches/process/role-chain.md#self-code`): `self` — you, by the same steps and checks (the brief below — not needed); `agent` — a fresh `jdi-code` agent, brief per `role-chain.md#brief` (artifacts — `bug.md` (+ `answers.md`); Language, Checked state, Slot table, Done when, Check, Handoff, Project doc — as in that template) with the additions of mode `fix`:
 
 ```
-Project root: <absolute path>.
-Task: <key>; artifacts: {TASKS}/<key>/bug.md (+ answers.md).
 Mode: fix — {DF}/approaches/process/bugfix.md, "Steps", items 2–7.
-User answers: <…>. New-questions policy: <a/b>. Permissions: DB — <…>.
-Project doc: AGENTS.md — loaded into your context by the runtime (not there — python3 {DF}/tools/project/doc.py show <project root> --role code); read before exploring; replace its `<!-- fill` markers if any (format — {DF}/approaches/process/project-doc.md, «Format»); you change what it describes — update it.
+Base branch: <base> (with --hotfix — the hotfix base).
+Done when: the bug test fails before the fix and passes after; result — per `bugfix.md`.
 ```
 
-Developer result — per `bugfix.md`: "Test", "Cause", "Fix", "Corrupted data", "Out of scope" are written in `bug.md`; returned "does not reproduce" or "out of scope" — stop, show the user (`bugfix.md`) — no code change without a "yes"; the user moves to `/jdi` (the bug test stays in the tree and joins the plan — `bugfix.md`, "Boundaries") or drops the bug — clear the mark (`resume.py done jdi-fix <key> --note "<reason>"`).
+Developer result — per `bugfix.md`: "Test", "Cause", "Fix", "Corrupted data", "Out of scope" are written in `bug.md`; returned "does not reproduce" or "out of scope" — stop, show the user (`bugfix.md`) — no code change without a "yes"; the user moves to `/jdi` (the bug test stays in the tree and joins the plan — `bugfix.md`, "Boundaries") or drops the bug — `stop-exit` (Phase 1).
 
 After the result:
 1. `git status` — only files named in `bug.md` changed (and `AGENTS.md` with its bridge files — `{DF}/approaches/process/project-doc.md`); role gates — `selfcheck.py gate … --accept` (`{DF}/approaches/process/self-check.md`, "Running checks").
@@ -60,7 +62,7 @@ Before it — the base signal `python3 {DF}/tools/git/sync.py <project root> --b
 
 ## Phase 5 — Result
 
-First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); the bug came as a tracker key — the result back to its issue, `{DF}/approaches/process/role-chain.md#tracker-result` (its plan — in `result.md` below, the write on «yes» asked in chat); after this phase's own spend line (below) — `python3 {DF}/tools/health/health.py <project root> --task <key> --write` (as `/jdi` Phase 7 «signals»).
+First the sync with the base and the full run — as in `/jdi`, Phase 7 («Sync with the base», «Full run»): `sync.py` exit 0 — `selfcheck.py … --full` now, once, after the review and fixes; behind — the full run after the commit and the merge; red — as in `/jdi`, Phase 7. Then the project doc check — as in `/jdi`, Phase 7; the project backlog — the End step of `{DF}/approaches/process/role-chain.md#backlog` (found outside the change, the defect in neighboring places left out of scope); the bug came as a tracker key — the result back to its issue, `{DF}/approaches/process/role-chain.md#tracker-result` (its plan — in `result.md` below, the write on «yes» asked in chat); a project linked to an audit — `systems.py audit-event` (`role-chain.md#systems`, «End»); the order of the end — `role-chain.md#route-end`: spend line, `result.md`, `health.py --write`, `result.py final`.
 
 Then the list below goes to `{TASKS}/<key>/result.md`; in chat — as in `/jdi`, Phase 7 (`{DF}/core/principles.md#brevity`, «Chat»):
 - symptom and cause — one line each; where fixed (files);
@@ -69,10 +71,10 @@ Then the list below goes to `{TASKS}/<key>/result.md`; in chat — as in `/jdi`,
 - corrupted data — what the bug could write, how to find it, how to restore (`bug.md`, "Corrupted data"): on stage/prod — a ready command for a human, locally — the question "run it?", on "yes" you run it yourself, each operation separately (`bugfix.md`, "Steps", item 7);
 - the verdict of the independent AI review (`/jdi`, Phase 7: "independent AI review", not "review passed"); out of scope — what is proposed separately;
 - the line `Not checked: <what and the risk>` (`{DF}/core/principles.md#not-checked`);
-- `--hotfix` — branch from the hotfix base and a line about carrying the fix over per the organization's branch flow (slot `org.git`); no slot `org.git` or a library package — `--hotfix` does not apply, branch from `main` (`{DF}/approaches/process/git.md`, "Branches");
+- `--hotfix` — branch from the hotfix base and a line about carrying the fix over per the organization's branch flow (slot `org.git`); no slot or no base — Phase 2 (`git.md#fallback`); a library package — `--hotfix` does not apply, branch from `main`;
 - usage — `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --task-kind fix --route fix` (slot `runtime.usage`; none — "spend not measured"), a line in the result;
-- ready to commit: branch and message per `{DF}/approaches/process/git.md` and slot `org.git` (task artifacts — `git.md`, "Commits"), no Claude/AI signatures (`{DF}/core/principles.md`, "Git"). **Commit and push — only after an explicit "yes".**
+- ready to commit: branch and message per `{DF}/approaches/process/git.md` and slot `org.git` (task artifacts — `git.md`, "Commits"), no Claude/AI signatures (`{DF}/core/principles.md`, "Git"). **Commit and push — only after an explicit "yes"**; the MR — `git.md#mr-open` (a question only with slot `host.open`, else the draft stays in `result.md`).
 
-`result.md` written — `python3 {DF}/tools/guard/result.py final <project root> <key>` before the message: exit 1 — fix `result.md` and repeat.
+`result.md` written — `health.py --write`, then `python3 {DF}/tools/guard/result.py final <project root> <key>` before the message (`role-chain.md#route-end`): exit 1 — fix `result.md` and repeat.
 
 Then — the `rules-log.md` review, as in `/jdi`, Phase 8 (mark — `resume.py done jdi-fix <key> --note "<commit or decision>"`). A bug whose class a rule can catch — a row in `rules-log.md` proposing "framework: a tag in the catalog and a checklist item (core or stack)" (`{DF}/core/rules-evolution.md`, "When to add").

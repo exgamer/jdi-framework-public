@@ -7,7 +7,8 @@ framework parts that stopped working. Read-only, except `--write`.
   health.py <project> --task KEY --write      — also writes them: `result.md` section «Signals» replaced (none — removed);
                                                 each `broken` signal of the task (not log-unreviewed, log-framework-open, guard-fail-open,
                                                 checks-not-run — for the user) — a `rules-log.md` row, type `framework`,
-                                                once per fingerprint (skills/jdi Phase 7, skills/jdi-fix Phase 5)
+                                                once per fingerprint (skills/jdi Phase 7, skills/jdi-fix Phase 5); no `result.md` —
+                                                the line «result.md missing — Signals not written», exit as before
 
 Kinds: `spend` — the task's spend out of line; `note` — information, nothing stopped working; `broken` — a framework part that did not do its job (a candidate for the
 framework: a rules-log row, `skills/jdi/SKILL.md` Phase 7). With `--task` — that task's signals and the project's
@@ -379,6 +380,15 @@ def broken_project(project: Path) -> list[tuple[str, str, str, str]]:
             if n:
                 out.append(("log-framework-open", f"{d.name}: {n} open rules-log row(s) for the framework older than {STALE} days — review it: "
                             "core/rules-evolution.md, «Review at the end of the task»", d.name))
+    try:
+        sys.path.insert(0, str(DF / "tools" / "backlog"))
+        from refine import unrefined  # noqa: PLC0415 — the one reader of the refinement mark
+        raw = unrefined(project)
+    except Exception:  # noqa: BLE001 — a backlog that does not read is no signal
+        raw = None
+    if raw:
+        since = "never refined" if raw[1] == "never" else f"not refined since {raw[1]}"
+        notes.append(("note", "backlog-unrefined", f"backlog {since}: {raw[0]} new rows — backlog.py refine", "project"))
     return [("broken", i, t, subj) for i, t, subj in out] + notes
 
 
@@ -470,6 +480,7 @@ def main() -> int:
             print(f"health.py: --task: {e}")
             return 2
     sig = collect(project, a.task)
+    no_result = a.write and not (task_dir(project, a.task) / "result.md").is_file()
     added = write(project, a.task, sig) if a.write else []
     if a.write:
         try:
@@ -483,8 +494,10 @@ def main() -> int:
         print(line(s, bool(a.task)))
     if not sig:
         print("health: no signals")
+    if no_result:
+        print("result.md missing — Signals not written")
     if a.write:
-        print(f"written: result.md «Signals»; rules-log.md rows: {', '.join(added) or 'none new'}")
+        print(f"written: {'' if no_result else 'result.md «Signals»; '}rules-log.md rows: {', '.join(added) or 'none new'}")
     return 0
 
 

@@ -123,6 +123,7 @@
         "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "slot:ui.look": "the UI check procedure — reading screenshots and look.py --last, read in place",
         "skills/jdi-review/SKILL.md": "the role reads it itself; the pack replaces only Steps 1–2",
+        "core/rules-evolution.md": "direct run — the log review at the end (Step 4), read in place; in the /jdi chain — the orchestrator's",
         "skills/jdi-security/SKILL.md": "--security-audit — another role",
         "approaches/process/bugfix.md": "fix mode — bug-fix review, full path",
         "approaches/process/code-navigation.md": "navigation — a tool",
@@ -246,6 +247,7 @@
       "not_in_pack": {
         "approaches/process/systems.md": "only when the brief has «System context» — the #context section, read in place",
         "skills/jdi-security/SKILL.md": "the role reads it itself; the pack replaces only Step 1",
+        "approaches/process/role-chain.md": "audit mode — «Session restart» only on «restart: yes», read in place",
         "approaches/process/legacy-refactor.md": "legacy measure — full path",
         "approaches/process/review.md": "audit mode — not via the agent",
         "approaches/process/security-audit.md": "audit mode — not via the agent",

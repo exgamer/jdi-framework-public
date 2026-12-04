@@ -331,7 +331,9 @@ method changed and a finding gone with the scope — quote them in the result, n
    component's project see the system context after `systems.py link-audit <project> <workspace>`; the last line —
    the team's answer to the report goes in by `/jdi-audit respond <answer>`.
 6. `audit.py clean <workspace>` — the clones are deleted. The user asked to keep them — `--keep` (all) or `--keep <id> …`.
-   `audit.py mark <workspace> result`; clear the mark — `resume.py done jdi-audit <key> --project <workspace>`. Commits —
+   `audit.py mark <workspace> result`. Rows in `{TASKS}/<key>/rules-log.md` — the log review per
+   `{DF}/core/rules-evolution.md`, «Review at the end of the task», before the mark is cleared; then clear the mark —
+   `resume.py done jdi-audit <key> --project <workspace>`. Commits —
    none: the workspace and the clones are local.
 
 ## Respond

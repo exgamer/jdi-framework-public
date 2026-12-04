@@ -1,6 +1,6 @@
 # Code review
 
-Procedure for `/jdi-review` (Go and PHP). Stack parts live in stack modules, taken via slots (`core/contract.md`); what to load — `skills/jdi-review/SKILL.md`, Step 2.
+Procedure for `/jdi-review`. Stack parts live in stack modules, taken via slots (`core/contract.md`); what to load — `skills/jdi-review/SKILL.md`, Step 2.
 
 ---
 
@@ -17,14 +17,14 @@ Procedure for `/jdi-review` (Go and PHP). Stack parts live in stack modules, tak
 /jdi-review --security-audit [path] # = /jdi-security audit [path] — see approaches/process/security-audit.md
 ```
 
-Stack files: Go — `*.go` (without `vendor/`), PHP — `*.php` (without `vendor/`, `node_modules/`).
+Files under review — every changed file of any type, except `vendor/`, `node_modules/`, lock files (`go.sum`, `composer.lock`, `package-lock.json`…; their drift — «Beyond the diff», item 7) and names of slot `structure.rebuildable`. Rules for a file — by its stack or direction (the slot table of its module); a file no module covers — by core rules, said in the report.
 
 **`--mr <id-or-url>`** (MR — merge request, in GitHub — PR; hosting operations — slots `host.*`, `core/modules.md`, "Hosting module"):
 1. MR — per slot `host.mr`: number from the link, source branch (`<source>`) and target branch (`<target>`).
 2. No slot (no hosting module, no CLI or not authorized) — say so, ask for the MR branch and its target branch (not named — per the organization's branch flow, slot `org.git`; no slot — the main branch).
 3. `git fetch origin`.
-4. `git diff origin/<target>...origin/<source> --name-only -- '*.<ext>'`.
-5. **Local HEAD is not necessarily the MR.** Compare `git branch --show-current` with the source branch; say what is being checked.
+4. `git diff origin/<target>...origin/<source> --name-only`, filtered as «Files under review» above.
+5. **Local HEAD is not necessarily the MR.** Compare `git branch --show-current` with the source branch; say what is being checked. Fixes — only on the source branch (`#fix-branch`).
 6. **Base — this MR's target branch**, not the default (slot `org.git`).
 7. **Open threads** — per slot `host.threads` (fields — `mr-threads.md`, "Thread"; no slot — the block is skipped, noted in the result); comment prefix — per the review agreement (slot `org.review`; no slot — by content, `mr-threads.md`, "Prefix"). Do not duplicate what reviewers already wrote; check **whether the comment is resolved in the current HEAD** — unresolved ones in a separate block "Open reviewer comments" (prefix, file, essence). Handling others' threads — `/jdi-mr` (`mr-threads.md`), not here.
 8. After the report — «Publishing to the MR» (without `--no-post`).
@@ -123,18 +123,19 @@ In the `/jdi` chain, round 2+ (the brief has "round N", the previous round's fin
 
 ## Persistence
 
-Create the file `review_result/{datetime}_{type}.md` at the project root (in the `/jdi` chain — `{TASKS}/<key>/review.md`; design review — `review-design.md`, a subtask — `<key>/<sub>/review.md`). Deviation log ("Order", item 9): in a task — `{TASKS}/<key>/rules-log.md`, a direct run — `{TASKS}/<date>-review/rules-log.md`.
+The report — `{TASKS}/<key>/review.md` (design review — `review-design.md`, a subtask — `<key>/<sub>/review.md`); deviation log ("Order", item 9) — `{TASKS}/<key>/rules-log.md` of the same folder. The folder — `workdir.task_dir` (`tools/modules/workdir.py`).
 
-**File name:**
-- `datetime` — current date and time as `YYYY-MM-DD_HH-MM`
-- `type` — review type: `all`, `staged`, `diff`, `path`, `module`, `mr-<number>`, `security-audit`
+- In the `/jdi` chain — the task's key from the brief.
+- A direct run — its own task: key `review-<YYYY-MM-DD>[-N]` (today's date; that folder exists — the first free `-2`, `-3`…). A report outside the task folder is not written.
 
-Example: `review_result/2026-05-19_14-30_all.md`
+**Type** — the line `Type: <type>` under the title: `all`, `staged`, `diff`, `path`, `module`, `mr-<number>`.
 
 **File format:**
 
 ```markdown
-# {Go|PHP} Review — {type} [{datetime}]
+# {stack or direction} Review — {type} [{YYYY-MM-DD HH:MM}]
+
+Type: {type}
 
 ## Summary
 
@@ -208,9 +209,9 @@ Also checked (a direct run): what was checked without findings — items, comman
 
 A component review of a system audit (`/jdi-audit`) — one more last column «Fix» in each finding table: how to fix, one line (the audit direction, «Findings»).
 
-After writing, report the path `review_result/{datetime}_{type}.md`.
+After writing, report the report's path (`{TASKS}/<key>/review.md`).
 
-If the review surfaced comments absent from the checklists and tag catalogs — a `review` line in the task's `rules-log.md` (with a quote and the MR number) proposing "framework: a tag in the catalog and a checklist item — core (`approaches/process/review-tags.md`, `core/checklist.md`) or stack (slots `review.tags`, `checklist`)". Decided at the log review.
+If the review surfaced comments absent from the checklists and tag catalogs — a `review` line in the task's `rules-log.md` (with a quote and the MR number) proposing "framework: a tag in the catalog and a checklist item — core (`approaches/process/review-tags.md`, `core/checklist.md`) or stack (slots `review.tags`, `checklist`)". Decided at the log review: in the `/jdi` chain — at the task's end; a direct run — at its end (`skills/jdi-review/SKILL.md`, Step 4).
 
 ---
 
@@ -218,7 +219,7 @@ If the review surfaced comments absent from the checklists and tag catalogs — 
 
 Only on a direct `/jdi-review` run; not in the `/jdi` chain — there the orchestrator assigns fixes.
 
-After the report ask: "Fix the **[ERRORS]** automatically? I can apply all at once or specific ones — tell me which." On consent — edits via Edit, a short confirmation after each file. Commit — only on a separate confirmation.
+After the report ask: "Fix the **[ERRORS]** automatically? I can apply all at once or specific ones — tell me which." On consent — edits via Edit, a short confirmation after each file. <a id="fix-branch"></a>Edits — only on the reviewed branch (`--mr` — the source branch): HEAD is another branch → tree clean — `git switch <branch>`; dirty — stop and ask, do not `stash`. Commit — only on a separate confirmation.
 
 ---
 

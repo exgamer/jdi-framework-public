@@ -1,7 +1,7 @@
 {
   "name": "codex",
   "version": "0.1.0",
-  "contract": "0.32",
+  "contract": "0.33",
   "kind": "runtime",
   "title": "Codex",
   "description": "Role runtime — Codex project skills",

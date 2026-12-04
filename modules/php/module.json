@@ -1,7 +1,7 @@
 {
   "name": "php",
   "version": "0.1.0",
-  "contract": "0.32",
+  "contract": "0.33",
   "kind": "stack",
   "description": "PHP — language without a framework",
   "requires": [

@@ -103,7 +103,7 @@
     {
       "id": "git-merge-rebase",
       "tool": "Bash",
-      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(merge|rebase|cherry-pick|am|pull(?![\\s\\S]*\\s--ff-only\\b))(?![\\w-])(?!\\s+--(abort|quit)\\b)",
+      "command": "^git(?:\\s+(?:-[cC]\\s+(?:'[^']*'|(?!-)\\S+)|--(?:git-dir|work-tree|namespace|exec-path)\\s+(?:'[^']*'|(?!-)\\S+)|-[pP]\\b|--[\\w-]+(?:=\\S+)?))*\\s+(merge|rebase|cherry-pick|am|pull)(?![\\w-])(?!\\s+--(abort|quit)\\b)",
       "decision": "ask",
       "reason": "git merge / rebase / cherry-pick / am / pull change branch history — only on the user's «yes», each time; an «ok» to a list of commands is not permission for each (core/principles.md, «Git»)."
     },
@@ -283,6 +283,14 @@
       "command": "^(?:sed\\b[\\s\\S]*\\s(?:(?-i:-[a-zA-Z]*i[a-zA-Z]*)\\b|--in-place)|perl\\b[\\s\\S]*\\s(?-i:-[pn]?i)(?:\\s|\\.|$))[\\s\\S]*\\.jdi/parallel/[^/\\s'\\\"]+/(?:decisions\\.md|questions/[^/\\s'\\\"]+\\.md)(?=$|[\\s'\\\"])",
       "decision": "deny",
       "reason": "Only `parallel.py <cmd>` writes a /jdi-parallel program's decisions.md, questions/ and another copy's program.md (approaches/process/parallel.md)."
+    },
+    {
+      "id": "backlog-hand-row",
+      "tool": "Edit",
+      "path": "(?:^|/)backlog\\.md$",
+      "check": "tools/backlog/write.py:hand_row",
+      "decision": "deny",
+      "reason": "A backlog row is added only by `backlog.py add` (it checks related rows first) and grown by `backlog.py extend` (approaches/process/role-chain.md, «Backlog»); an edit of an existing row stays by hand."
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "name": "legal",
   "version": "0.1.0",
-  "contract": "0.32",
+  "contract": "0.33",
   "kind": "direction",
   "title": "Legal documents",
   "description": "Direction «contract review»: contract type, all points with default law, rated risks, redline proposals with fallback, jurisdiction specifics — not a substitute for a lawyer",

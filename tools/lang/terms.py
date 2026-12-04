@@ -41,10 +41,12 @@ def forms(key: str) -> tuple:
     return (t.en,) + t.ru
 
 
-def rx(*keys: str) -> str:
-    """Non-capturing regex alternation of all forms of the terms (escaped, longest first)."""
+def rx(*keys: str, word: bool = False) -> str:
+    """Non-capturing regex alternation of all forms of the terms (escaped, longest first); `word` — only a whole word
+    (a mark «closed» is not a part of «закрыть» or «незакрытый»)."""
     alts = sorted({f for k in keys for f in forms(k)}, key=len, reverse=True)
-    return "(?:" + "|".join(re.escape(a) for a in alts) + ")"
+    body = "(?:" + "|".join(re.escape(a) for a in alts) + ")"
+    return rf"(?<!\w){body}(?!\w)" if word else body
 
 
 def is_term(s: str, *keys: str) -> bool:
@@ -319,6 +321,8 @@ term("examples.good", "good", "хорошо", "правильно", where=_EX)
 # D2: tables.py — journals stay Russian; English accepted
 term("tables.date", "Date", "Дата", where="maintain/decisions-log.md table header, first column (journal stays Russian)")
 term("tables.order", "**Order", "**Порядок", where="maintain/backlog.md paragraph «**Порядок…» listing open rows (journal stays Russian)")
+term("tables.closed", "closed", "закрыт", "закрыта", "закрыто", "закрыты",
+     where="maintain/backlog.md paragraph «**Порядок…»: the mark of an id with no row left (journal stays Russian)")
 # D2: limits.py — phrases matched by the regexes of maintain/tools/check/limits.json (the number is the checked value);
 # translators: keep the English phrase exactly (number and wording), otherwise the registry reports the source as rewritten
 _LIM = "phrase matched by maintain/tools/check/limits.json; "

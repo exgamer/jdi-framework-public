@@ -10,7 +10,8 @@ trigger: /jdi-security
 
 ```
 /jdi-security design [<task key>]   # threat model from design.md → {TASKS}/<key>/threats.md
-/jdi-security audit [path]          # deep audit of the repository/path → review_result/{datetime}_security-audit.md
+/jdi-security audit [path]          # deep audit of the repository/path → {TASKS}/audit-<YYYY-MM-DD>[-N]/security-audit.md
+/jdi-security audit <key>           # resume an unfinished audit (its folder {TASKS}/<key>/ exists)
 ```
 
 Mode not given: `{TASKS}/<key>/design.md` exists without `threats.md` → `design`; a request to "check the service for holes/vulnerabilities", an audit for security people → `audit`; otherwise ask one question.
@@ -32,7 +33,11 @@ Read `{DF}/approaches/process/security.md` — sensitive areas, threat model que
 
 ## Step 2b — `audit`
 
-Follow `{DF}/approaches/process/security-audit.md`: perimeter (project map index — `python3 {DF}/tools/map/map.py index <project root>`; the file is the truth) → context → 2–8 parallel read-only agents (count — same file, C) (`Explore`) in one message with targeted briefs → merge (dedup, tags, priority) → confirmation of [SECURITY] findings by a test (same file, D1: `jdi-qa` agents write only tests) → report `review_result/{YYYY-MM-DD_HH-MM}_security-audit.md` (format — `{DF}/approaches/process/review.md`; table/Excel — on request). No fixes "in bulk": some findings are product decisions.
+1. **Task** — the argument is a key whose folder `{TASKS}/<key>/` exists — resume: the «Now» line of `{TASKS}/<key>/state.md`, the path from there. Otherwise a new key `audit-<YYYY-MM-DD>[-N]` (`security-audit.md`, E); `state.md` with the path and «Now: Phase A, next step — …».
+2. **Resume mark** — `python3 {DF}/tools/resume/resume.py set jdi-security <key> --flags audit` once the key is known.
+3. **Session restart** — After steps B, D and D1 run `python3 {DF}/tools/usage/session.py context <project root> --task <key>`; «restart: yes» — steps 1–4 of «Session restart» (`role-chain.md`, «Session restart»).
+4. Follow `{DF}/approaches/process/security-audit.md`, in order. Perimeter (`python3 {DF}/tools/map/map.py index <project root>`; the file is the truth). Context. 2–8 parallel read-only `Explore` agents (count — same file, C), one message, targeted briefs. Merge (dedup, tags, priority). Confirm [SECURITY] findings by a test (D1: `jdi-qa` agents write only tests). Report `{TASKS}/<key>/security-audit.md` (format — `{DF}/approaches/process/review.md`; table/Excel — on request). No fixes "in bulk": some findings are product decisions.
+5. **End** — usage `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --task-kind audit --size <S|M|L>`; rows in `{TASKS}/<key>/rules-log.md` (Step 3) — the log review per `{DF}/core/rules-evolution.md`, «Review at the end of the task»; then the mark cleared — `resume.py done jdi-security <key>`.
 
 ## Step 3 — Result
 

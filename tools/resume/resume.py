@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resume a framework command after a session restart — without typing "/jdi <key>" again.
 
-The coordinator (/jdi, /jdi-fix, /jdi-mr, /jdi-parallel, /jdi-audit) sets a mark once it has determined the task
+The coordinator (/jdi, /jdi-fix, /jdi-mr, /jdi-parallel, /jdi-audit, /jdi-security audit) sets a mark once it has determined the task
 and removes it when done. The mark is <project>/.jdi/resume.json (personal, not in git: install.sh puts it in .git/info/exclude).
 The SessionStart hook (startup|clear) hands unfinished commands to the new session: the user writes "continue" — the
 session calls the same skill with the same arguments and goes through its Phase 0 again.
@@ -68,7 +68,7 @@ HOOK_CMD = ('f="$CLAUDE_PROJECT_DIR/.jdi/framework/tools/resume/resume.py"; '
 # hook of the previous install (/dev* commands): install.sh <project> moves the project to JDI — removed
 OLD_HOOK_CMD = ('f="$HOME/.claude/dev-framework/tools/resume/resume.py"; '
                 '[ ! -f "$f" ] || python3 "$f" hook')
-COMMANDS = ("jdi", "jdi-fix", "jdi-mr", "jdi-parallel", "jdi-audit")
+COMMANDS = ("jdi", "jdi-fix", "jdi-mr", "jdi-parallel", "jdi-audit", "jdi-security")
 # marks of a previous install and of removed commands
 OLD_COMMANDS = {"dev": "jdi", "dev-fix": "jdi-fix", "dev-mr": "jdi-mr", "dev-rule": "jdi", "jdi-rule": "jdi"}
 
@@ -428,6 +428,7 @@ PROJECT_DOC = "AGENTS.md"  # approaches/process/project-doc.md
 
 
 HEALTH_SHOWN = 3  # broken-part signals named at a session start
+START_NOTES = ("backlog-unrefined",)  # `note` signals also named at a start
 
 
 def health_lines(project: Path) -> list[str]:
@@ -438,7 +439,7 @@ def health_lines(project: Path) -> list[str]:
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "health"))
         from health import collect, recent  # noqa: PLC0415
-        bad = [s for s in recent(project, collect(project)) if s.get("kind") == "broken"]
+        bad = [s for s in recent(project, collect(project)) if s.get("kind") == "broken" or (s.get("kind") == "note" and s.get("id") in START_NOTES)]
     except Exception:  # noqa: BLE001 — the hook must not fail
         return []
     return [f"- {s['id']}: " + (f"{s['task']}: " if s.get("task") else "") + s["text"] for s in bad[:HEALTH_SHOWN]] + \

@@ -26,7 +26,7 @@ the `model.cards` and `model.default` slots are not printed in the table — tha
 `ab.task` — run from the framework repository, may point into `{DF}/maintain/`, absent from a project copy) — neither.
 Exit code: 0; 1 — the project list names a module missing from modules/, a cycle or a missing dependency in a chain,
 a «replace» slot in two unrelated modules of one table (incl. two hosting modules), two organization modules;
-2 — --org is not an organization module.
+2 — --org is not an organization module, or --project is not an existing folder (the line `slots: <P> — no such folder`, no table).
 """
 import argparse
 import json
@@ -90,6 +90,9 @@ def main():
     ap.add_argument("--org", help="with --write: organization module (kind=org) to add to the list")
     ap.add_argument("--add", action="append", default=[], help="without --write: a module added to the found ones")
     a = ap.parse_args()
+    if not Path(a.project).is_dir():
+        print(f"slots: {a.project} — no such folder")
+        return 2
     _, slots = contract()
     allm = manifests()
     names, how = project_modules(a.project, allm)  # adds the project's own modules to allm

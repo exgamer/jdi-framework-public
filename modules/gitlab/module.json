@@ -1,7 +1,7 @@
 {
   "name": "gitlab",
   "version": "0.1.0",
-  "contract": "0.32",
+  "contract": "0.33",
   "kind": "host",
   "description": "GitLab hosting: MRs, threads and replies via glab",
   "requires": [],
@@ -16,7 +16,8 @@
     "guard": "guard.json",
     "host.mr": "host.md#mr",
     "host.threads": "host.md#threads",
-    "host.reply": "host.md#reply"
+    "host.reply": "host.md#reply",
+    "host.open": "host.md#open"
   },
   "overrides": {},
   "ab": {

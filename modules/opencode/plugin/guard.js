@@ -66,7 +66,10 @@ function request1(t, args) {
       if (typeof v === "string" && v) raw.push(v)
       else if (Array.isArray(v)) raw.push(...v.filter((x) => typeof x === "string" && x))
     }
-    return raw.length ? { edit: raw } : null
+    if (!raw.length) return null
+    // the text the edit writes — for a stop `check` (guard.py «text»): in stdin only, never logged
+    const text = [args.newString, args.content].filter((x) => typeof x === "string" && x).join("\n")
+    return text ? { edit: raw, text: Object.fromEntries(raw.map((p) => [p, text])) } : { edit: raw }
   }
   return null
 }

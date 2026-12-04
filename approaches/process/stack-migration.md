@@ -4,6 +4,7 @@ E.g. a Laravel subproject module to a Go service on Go SDK, or back.
 
 ## Order
 
+<a id="target-table"></a>0. **Slot table of the target stack** (Phase 0, before the spec). `python3 {DF}/tools/modules/slots.py --project <project root> --add <target stack>` — the table without writing the project list; it goes into `brief.md` next to the source table. The target stack module is not in the project copy — `install.sh --update <project> --stack <source>,<target>` on the user's «yes».
 1. **Behavior spec and impact map of the source** (`impact-analysis.md`: who calls, who listens, who reads the data — all moves or is kept) (`/jdi-architect`, migrate mode): endpoints (URL, methods, request/response, error codes), events and queues, DB schema, cron/console, business rules and validations (from services, validators, FormRequest), integrations. This is `design.md`. Read the code, not the docs.
 2. **Mapping to the target stack** by the stack mapping table (slot `structure.migration-map`). Anything not in the table (Laravel magic, a trait, middleware with side logic) — an open question to the user.
 3. **Structure — by the target stack's rules**, not a copy of the source; violations are not carried over: `design.md` has a separate list "violates the rules in the source, done by the rules in the new one".

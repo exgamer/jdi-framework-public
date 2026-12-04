@@ -298,14 +298,15 @@ def old_tasks_line(root):
     return f"old layout: {' and '.join(parts)} \u2014 move them: install.sh --update <project>"
 
 
-def repo_roots(project) -> list:
-    """The project and its nested repositories (`*/.git` … `*/*/*/.git`; not under `.jdi`, `vendor/`, `node_modules/` or a
-    hidden folder) — only when the project is not itself a repository (the rule of the journal reader)."""
+def repo_roots(project, depth: int = 3) -> list:
+    """The project and its nested repositories (`*/.git` … down to `depth` levels, default 3; not under `.jdi`, `vendor/`,
+    `node_modules/` or a hidden folder) — only when the project is not itself a repository (the rule of the journal
+    reader). The one source of nested repositories: `pack.nested_repos`, the start check (`depth=1`)."""
     project = Path(project)
     out = [project]
     if not (project / ".git").exists():
-        for depth in ("*/.git", "*/*/.git", "*/*/*/.git"):
-            for g in sorted(project.glob(depth)):
+        for level in range(1, depth + 1):
+            for g in sorted(project.glob("*/" * level + ".git")):
                 rel = g.parent.relative_to(project).parts
                 if any(x.startswith(".") or x in SKIP_DIRS for x in rel) or g.parent.is_symlink():
                     continue

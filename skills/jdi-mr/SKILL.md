@@ -35,7 +35,7 @@ The stack and "slot X" — the stack slot table (`{DF}/core/contract.md`): from 
 
 1. Document `{TASKS}/<key>/mr-<number>.md` with the comment table → discussion with the user: questions and options as text in one list, a recommendation per row; then — only per their decisions.
 2. Change plan together with the thread reply texts (per "How to write a reply" of `mr-threads.md`: to the point, 1–3 sentences, no thanks or bureaucratese, no mention of the framework) → discussion → "yes". This "yes" allows posting the replies: rejections and answers to questions — right away, "fixed" with a hash — after the push. The text changed — show it and get a "yes" again.
-3. Commit and push — each on a separate "yes"; no Claude signatures or trailers in the commit and thread replies (`{DF}/core/principles.md`, "Git"). Do not resolve threads, do not edit framework rules (rows in `rules-log.md`, review — at the end of the task, `{DF}/core/rules-evolution.md`, "Review at the end of the task").
+3. The gate accepts fixes with `--accept`. A [SECURITY] or blocking fix is reviewed as a repeat round. `sync.py` runs before the push question (`mr-threads.md`, Step 6). Commit and push — each on a separate "yes". No Claude signatures or trailers in the commit and thread replies (`{DF}/core/principles.md`, "Git"). Do not resolve threads. Do not edit framework rules: rows go to `rules-log.md`, reviewed at the end of the task (`{DF}/core/rules-evolution.md`, "Review at the end of the task").
 
 ## Result
 

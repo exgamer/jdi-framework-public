@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "0.1.0",
-  "contract": "0.32",
+  "contract": "0.33",
   "kind": "direction",
   "title": "Backend development",
   "description": "Backend direction: service architecture, server patterns, security measures, checklist items and tags (sits on software)",

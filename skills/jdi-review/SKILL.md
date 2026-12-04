@@ -45,8 +45,8 @@ Code navigation (signatures, declarations, checks beyond the diff) — `{DF}/app
 
 ## Step 3 — Review, report, persistence
 
-Per `review.md`: "Order", "Beyond the diff", "Tags", "Report", "Persistence". `--mr` without `--no-post` — then "Publishing to the MR": the plan, the user's «yes», only then the write.
+Per `review.md`: "Order", "Beyond the diff", "Tags", "Report", "Persistence" (a direct run — key `review-<YYYY-MM-DD>[-N]`, report and log in its task folder). `--mr` without `--no-post` — then "Publishing to the MR": the plan, the user's «yes», only then the write.
 
 ## Step 4 — Result
 
-Per `review.md`, "Report" and "Fixes". Commit/push — only on explicit confirmation.
+Per `review.md`, "Report" and "Fixes" (edits — only on the reviewed branch). A direct run with rows in `{TASKS}/<key>/rules-log.md` (the block «Not covered by rules», new comments) — the log review at the end, per `{DF}/core/rules-evolution.md`, «Review at the end of the task»; in the `/jdi` chain — the orchestrator's. Commit/push — only on explicit confirmation.

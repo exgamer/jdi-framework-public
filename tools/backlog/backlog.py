@@ -31,13 +31,27 @@ the same item — its title and level follow the file, no second row.
 Related rows (`match`, the «related:» line of `add`) — over `items`: the first module of slot `backlog.form` giving rows
 (`rows(project) -> list[dict] | None`: `id`, `text`, `where` — paths, `batch` — a batch of its order or ""), else the open
 rows of `docs/backlog.md` (paths — of the title). Paths of a text — `paths`: in backticks or with `/` and an extension,
-`:line` dropped. A folder — at least two levels (`tools/guard/`); a module — `modules/<x>/`, `tools/<x>/`.
-Exit: 0 — done; 1 — no such row, nothing imported; 2 — usage.
+`:line` dropped. A folder — at least two levels (`tools/guard/`); a module — `modules/<x>/`, `tools/<x>/`. The node rule
+(`write.HUB`): a file, folder or module named in more than `HUB` open rows relates only with a shared backticked term.
+Writing — `write.py` (one entry for every form): `add` checks the candidates first (a shared file or term, `HUB` rule) and
+writes only with `--merge ID` (the text goes into that row) or `--new "WHY"` (WHY goes into the source); `extend`, `merge`,
+`close`, `epic`, `order place` — under the repository lock, with the form's checks after the write and a rollback.
+  backlog.py add <project> --type T --title T [--what W] [--where P] [--epic NAME | --before ID | --after ID]
+                 [--merge ID | --new WHY]      (`--type` — `TYPES` of the form; the project form — as above)
+  backlog.py extend <project> <id> --text T [--here WHY | --to ID]
+  backlog.py merge <project> <from> <into>   |   backlog.py close <project> <id> --task KEY [--why T] [--where W]
+  backlog.py epic <project> NAME --add ID… [--after EPIC|ID] [--move]   |   backlog.py order <project> place <id> (--epic NAME | --after ID) [--move]
+  backlog.py refine <project> [--done]    — regular refinement (`refine.py`): proposals by group (duplicates, rows on a shared
+                 file outside one epic, no place, bad epics, missing paths, long rows) — nothing is written; `--done` writes
+                 the date of the refinement and the highest numbers (the mark `Refined:`; the signal counts rows after it)
+The project form (this file): `ROW_ID`, `TYPES`, `rows`, `files`, `insert`, `append`, `merge`, `close`, `place`, `epic`,
+`epics`, `refined`, `mark_refined`, `checks` — the contract of slot `backlog.form`; the writers take no lock of their own.
+Exit: 0 — done; 1 — no such row, nothing imported, a check after the write is red (files rolled back); 2 — usage,
+candidates without a decision, no place.
 """
 from __future__ import annotations
 
 import argparse
-import fcntl
 import os
 import importlib.util
 import json
@@ -48,6 +62,7 @@ from pathlib import Path
 
 DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "modules"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # `write` — the lock and the write protocol
 
 COLUMNS = ("ID", "Type", "Level", "Title", "Part of", "Depends on", "Source", "Tracker", "Status", "Date")
 KEYS = ("id", "type", "level", "title", "part_of", "depends", "source", "tracker", "status", "date")
@@ -58,6 +73,15 @@ HEADER = ("# Backlog\n\nOne queue of the project's work between tasks. Written o
           "`.jdi/framework/tools/backlog/backlog.py` — do not edit the table by hand; order of rows = priority.\n\n")
 EMPTY = "—"
 LIMIT = 20  # rows `list` prints by default
+ROW_ID = r"^\|\s*(B\d+)\s*\|"  # the id at the start of a table row (re.M), one group — slot `backlog.form`
+REFINED = re.compile(r"^Refined: (\d{4}-\d\d-\d\d) \(to ([^)]*)\)[ \t]*$", re.M)
+NOT_DUP = "not a duplicate of"  # `add --new`: «<source>; not a duplicate of <ids>: <why>» in the source of the row
+
+
+def source_of(source: str) -> str:
+    """The source a row was added with — without the `--new` note (a repeat of `add` compares this)."""
+    i = source.find(NOT_DUP)
+    return source if i < 0 else source[:i].rstrip().rstrip(";").rstrip()
 
 
 def path_of(project: Path) -> Path:
@@ -69,7 +93,8 @@ def _cell(v) -> str:
     return v.replace("|", "\\|") or EMPTY
 
 
-def _split(line: str) -> list[str]:
+def cells(line: str) -> list[str]:
+    """Cells of a table row, trimmed, `\\|` unescaped — the one cell reader of backlog tables."""
     return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
@@ -80,9 +105,9 @@ def load(project: Path) -> list[dict]:
         return []
     out = []
     for ln in p.read_text(encoding="utf-8").splitlines():
-        if not re.match(r"^\|\s*B\d+\s*\|", ln):
+        if not re.match(ROW_ID, ln):
             continue
-        c = _split(ln) + [EMPTY] * len(KEYS)
+        c = cells(ln) + [EMPTY] * len(KEYS)
         r = dict(zip(KEYS, c[:len(KEYS)]))
         r = {k: ("" if v == EMPTY else v) for k, v in r.items()}
         r["depends"] = re.findall(r"B\d+", r["depends"])
@@ -90,32 +115,35 @@ def load(project: Path) -> list[dict]:
     return out
 
 
-def save(project: Path, rows: list[dict]) -> None:
+def save(project: Path, rows: list[dict], refined: str | None = None) -> None:
+    """The table, header and the `Refined:` line (kept from the file; `refined` — a new one)."""
     p = path_of(project)
     p.parent.mkdir(parents=True, exist_ok=True)
+    if refined is None and p.is_file():
+        m = REFINED.search(p.read_text(encoding="utf-8"))
+        refined = m.group(0).strip() if m else None
+    head = HEADER[:-1] + refined + "\n\n" if refined else HEADER
     lines = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
     lines += ["| " + " | ".join(_cell(r.get(k)) for k in KEYS) + " |" for r in rows]
     tmp = p.with_name(p.name + ".tmp")  # a reader without the lock never sees a half-written file
-    tmp.write_text(HEADER + "\n".join(lines) + "\n", encoding="utf-8")
+    tmp.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
     os.replace(tmp, p)
 
 
 class Locked:
-    """The backlog under an exclusive lock: parallel tasks append without losing rows."""
+    """The backlog under the repository lock (`write.lock`): parallel tasks append without losing rows."""
 
     def __init__(self, project: Path):
         self.project = project
 
     def __enter__(self):
-        lock = self.project / ".jdi" / "tmp" / "backlog.lock"
-        lock.parent.mkdir(parents=True, exist_ok=True)
-        self.fh = lock.open("w")
-        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        import write  # noqa: PLC0415 — write.py imports this module
+        self.cm = write.lock(self.project)
+        self.cm.__enter__()
         return load(self.project)
 
     def __exit__(self, *exc):
-        fcntl.flock(self.fh, fcntl.LOCK_UN)
-        self.fh.close()
+        return self.cm.__exit__(*exc)
 
 
 def _rank(r: dict) -> int:
@@ -152,27 +180,187 @@ def level_of(v: str | None) -> str:
 def add(project: Path, type_: str, title: str, level: str = "", source: str = "", part_of: str = "",
         depends=(), before: str | None = None, after: str | None = None) -> tuple[str, bool]:
     """(id, created): a row in its place; the same source and title already open or taken — its id, not created."""
+    with Locked(project) as rows:
+        nid, made = _add_row(rows, type_, title, level, source, part_of, depends, before, after)
+        if made:
+            save(project, rows)
+    return nid, made
+
+
+def _same(rows: list[dict], source: str, title: str) -> dict | None:
+    """The open or taken row with this source and title (case-insensitive) — a repeat of `add`."""
+    title, source = " ".join(title.split()).casefold(), source_of(source)
+    return next((r for r in rows if source_of(r["source"]) == source and r["title"].casefold() == title
+                 and not r["status"].startswith(("done", "dropped"))), None)
+
+
+def _add_row(rows: list[dict], type_: str, title: str, level: str, source: str, part_of: str, depends,
+             before: str | None, after: str | None) -> tuple[str, bool]:
+    """Puts the row into `rows` (not saved); the same source and title already open or taken — its id, not created."""
     if type_ not in TYPES:
         raise ValueError(f"type {type_}: one of {', '.join(TYPES)}")
     level = level_of(level)
     title = " ".join(title.split())
     if not title or title == EMPTY:
         raise ValueError("--title: empty")
-    with Locked(project) as rows:
-        same = next((r for r in rows if r["source"] == source and r["title"].casefold() == title.strip().casefold()
-                     and not r["status"].startswith(("done", "dropped"))), None)
-        if same:
-            return same["id"], False
-        ids = {r["id"] for r in rows}
-        for d in [*depends, part_of]:
-            if d and d not in ids:
-                raise LookupError(f"no row {d}")
-        nid = f"B{max([int(r['id'][1:]) for r in rows] or [0]) + 1}"
-        new = {"id": nid, "type": type_, "level": level, "title": title.strip(), "part_of": part_of,
-               "depends": list(depends), "source": source, "tracker": "", "status": "open", "date": date.today().isoformat()}
-        rows.insert(_place(rows, new, before, after), new)
-        save(project, rows)
+    same = _same(rows, source, title)
+    if same:
+        return same["id"], False
+    ids = {r["id"] for r in rows}
+    for d in [*depends, part_of]:
+        if d and d not in ids:
+            raise LookupError(f"no row {d}")
+    nid = f"B{max([int(r['id'][1:]) for r in rows] or [0]) + 1}"
+    new = {"id": nid, "type": type_, "level": level, "title": title.strip(), "part_of": part_of,
+           "depends": list(depends), "source": source, "tracker": "", "status": "open", "date": date.today().isoformat()}
+    rows.insert(_place(rows, new, before, after), new)
     return nid, True
+
+
+# --- the project form of slot `backlog.form` (contract 0.33): no lock of its own, `write.py` holds it ---
+
+def where_list(where) -> list[str]:
+    """Paths of a `--where` value: words split by space and comma, backticks dropped."""
+    return [w for w in (x.strip("`;") for x in re.split(r"[\s,]+", str(where or ""))) if w]
+
+
+def compose(fields: dict) -> str:
+    """Text of a new row (the project's Title): title, `— what`, the `where` paths the text does not name."""
+    text = " ".join(str(fields.get("title") or "").split())
+    what = " ".join(str(fields.get("what") or "").split())
+    if what:
+        text += f" — {what}"
+    named = set(paths(text))
+    miss = [p for p in where_list(fields.get("where")) if p not in named]
+    return text + (" (" + ", ".join(f"`{p}`" for p in miss) + ")" if miss else "")
+
+
+def rows(project: Path) -> list[dict] | None:
+    """Rows `{id, text, where, batch, level, open}`; batch — `Part of`, or its own id when it has children; no file — None."""
+    if not path_of(project).is_file():
+        return None
+    all_ = load(project)
+    parents = {r["part_of"] for r in all_ if r["part_of"]}
+    return [{"id": r["id"], "text": r["title"], "where": paths(r["title"]),
+             "batch": r["part_of"] or (r["id"] if r["id"] in parents else ""), "level": r["level"], "open": _is_open(r)}
+            for r in all_]
+
+
+def files(project: Path) -> list[Path]:
+    return [path_of(project)]
+
+
+def insert(project: Path, fields: dict, place: dict) -> str:
+    rs = load(project)
+    nid, made = _add_row(rs, fields["type"], compose(fields), fields.get("level") or "", fields.get("source") or "",
+                         fields.get("part_of") or place.get("epic") or "", list(fields.get("depends") or []),
+                         place.get("before"), place.get("after"))
+    if made:
+        save(project, rs)
+    return nid
+
+
+def same(project: Path, fields: dict) -> str | None:
+    """The id of the open row with the source and the text of `fields` — `add` repeated returns it (`write.add`)."""
+    r = _same(load(project), fields.get("source") or "", compose(fields))
+    return r["id"] if r else None
+
+
+def _row(rs: list[dict], rid: str) -> dict:
+    r = next((x for x in rs if x["id"] == rid), None)
+    if r is None:
+        raise LookupError(f"no row {rid}")
+    return r
+
+
+def append(project: Path, rid: str, text: str, day: str) -> None:
+    rs = load(project)
+    r = _row(rs, rid)
+    r["title"] = f"{r['title']} ({day}) {' '.join(text.split())}"
+    save(project, rs)
+
+
+def merge(project: Path, src: str, dst: str, day: str) -> None:
+    """The text of `src` goes into `dst`, `src` — `dropped: merged into dst`; its children and dependents follow."""
+    rs = load(project)
+    a, b = _row(rs, src), _row(rs, dst)
+    b["title"] = f"{b['title']} (merged {src}, {day}) {a['title']}"
+    a["status"] = f"dropped: merged into {dst}"
+    for r in rs:
+        if r["part_of"] == src:
+            r["part_of"] = dst
+        mapped = [dst if d == src else d for d in r["depends"]]
+        r["depends"] = [d for i, d in enumerate(mapped) if d not in mapped[:i] and not (r is b and d == dst)]
+    save(project, rs)
+
+
+def close(project: Path, rid: str, key: str, day: str, why: str, where: str) -> None:
+    rs = load(project)
+    _row(rs, rid)["status"] = f"done {key}"
+    save(project, rs)
+
+
+def place(project: Path, rid: str, epic: str | None, after: str | None, move: bool) -> None:
+    """`epic` — the parent row (`Part of`); `after` — right after that row (never above a dependency)."""
+    if not epic and not after:
+        raise ValueError("place: --epic or --after")
+    rs = load(project)
+    r = _row(rs, rid)
+    if epic:
+        _row(rs, epic)
+        if r["part_of"] and r["part_of"] != epic and not move:
+            raise ValueError(f"{rid} is in {r['part_of']}: --move")
+        r["part_of"] = epic
+    if after:
+        _row(rs, after)
+    rs.remove(r)
+    rs.insert(_place(rs, r, None, after), r)
+    save(project, rs)
+
+
+def epic(project: Path, name: str, ids: list[str], after: str | None, move: bool) -> list[str]:
+    """Rows `ids` become children of the row `name`; none removed (a parent without children is just a row)."""
+    rs = load(project)
+    _row(rs, name)
+    for rid in ids:
+        r = _row(rs, rid)
+        if r["part_of"] and r["part_of"] != name and not move:
+            raise ValueError(f"{rid} is in {r['part_of']}: --move")
+        if rid == name:
+            raise ValueError(f"{rid}: a row is not its own epic")
+    for rid in ids:
+        _row(rs, rid)["part_of"] = name
+    save(project, rs)
+    return []
+
+
+def epics(project: Path) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for r in load(project):
+        if r["part_of"] and _is_open(r):
+            out.setdefault(r["part_of"], []).append(r["id"])
+    return out
+
+
+def refined(project: Path) -> tuple[str, dict[str, int]] | None:
+    p = path_of(project)
+    m = REFINED.search(p.read_text(encoding="utf-8")) if p.is_file() else None
+    if not m:
+        return None
+    top: dict[str, int] = {}
+    for pre, n in re.findall(r"([A-Za-z]+)-?(\d+)", m.group(2)):
+        top[pre] = max(top.get(pre, 0), int(n))
+    return m.group(1), top
+
+
+def mark_refined(project: Path, day: str) -> None:
+    rs = load(project)
+    n = max([int(r["id"][1:]) for r in rs] or [0])
+    save(project, rs, refined=f"Refined: {day} (to B{n})")
+
+
+def checks(project: Path) -> tuple[list[list[str]], str]:
+    return [], ""  # the write is deterministic (`save`): nothing to check after it
 
 
 def update(project: Path, rid: str, **fields) -> dict:
@@ -242,8 +430,7 @@ def items(project: Path) -> list[dict]:
         got = _reader(f).rows(project)
         if got is not None:
             return got
-    return [{"id": r["id"], "text": r["title"], "where": paths(r["title"]), "batch": ""} for r in load(project)
-            if not r["status"].startswith(("done", "dropped"))]
+    return [r for r in rows(project) or [] if r["open"]]
 
 
 def _folder(p: str) -> str:
@@ -269,20 +456,38 @@ def _why(f: str, p: str) -> tuple[int, str] | None:
     return None
 
 
-def related(rows: list[dict], files, words=(), same_batch_of: str | None = None) -> list[tuple[str, str]]:
+def _nodes(p: str) -> tuple[str, str, str]:
+    """What a path is counted by for the node rule, per strength of `_why`: the file name, the folder, the module."""
+    return p.rpartition("/")[2], _folder(p), _module(p)
+
+
+def related(rows: list[dict], files, words=(), exclude: str | None = None, own_terms=()) -> list[tuple[str, str]]:
     """[(id, why)] of rows sharing a file, a folder, a module (`modules/<x>/`, `tools/<x>/`) or a word, strongest first;
-    `same_batch_of` — an id: only rows of its batch (no batch — all), itself excluded."""
-    own = next((r for r in rows if r["id"] == same_batch_of), None) if same_batch_of else None
+    `exclude` — an id left out (the row itself). The node rule of `write.candidates`: a file, a folder or a module named in
+    more than `HUB` open rows relates a row only with a shared term (`own_terms`, the terms of the row asked about), and
+    such a term counts as a word only when named in at most `HUB` open rows; `words` (the user's own) — as they are."""
+    import write  # noqa: PLC0415 — write.py imports this module
+    live = [r for r in rows if r.get("open", True) and r["id"] != exclude]
+    terms_of = {r["id"]: {t.casefold() for t in terms(r.get("text") or "")} for r in live}
+    node_n: dict[tuple[int, str], int] = {}
+    term_n: dict[str, int] = {}
+    for r in live:
+        for k in {(s, n) for p in r.get("where") or [] for s, n in enumerate(_nodes(p)) if n}:
+            node_n[k] = node_n.get(k, 0) + 1
+        for t in terms_of[r["id"]]:
+            term_n[t] = term_n.get(t, 0) + 1
+    mine = [t.casefold() for t in own_terms]
     out = []
-    for r in rows:
-        if r["id"] == same_batch_of or (own and own.get("batch") and r.get("batch") != own["batch"]):
-            continue
-        hits = sorted(h for f in files for p in r.get("where") or [] for h in [_why(f, p)] if h)
+    for r in live:
+        shared = [t for t in mine if t in terms_of[r["id"]]]
+        hits = sorted(h for f in files for p in r.get("where") or [] for h in [_why(f, p)]
+                      if h and (shared or node_n.get((h[0], _nodes(p)[h[0]]), 0) <= write.HUB))
         if hits:
             out.append((hits[0][0], r["id"], hits[0][1]))
             continue
         text = (r.get("text") or "").casefold()
-        w = next((w for w in words if w and w.casefold() in text), None)
+        w = next((w for w in words if w and w.casefold() in text), None) or \
+            next((t for t in shared if term_n.get(t, 0) <= write.HUB), None)
         if w:
             out.append((3, r["id"], f"word «{w}»"))
     return [(rid, why) for _, rid, why in sorted(out, key=lambda x: x[0])]
@@ -323,20 +528,67 @@ def brief(r: dict) -> str:
         ("" if _is_open(r) else f" — {r['status']}")
 
 
+def refine_line(it: dict, width: int = 100) -> str:
+    """`<group> <ids> — <why> → <action>` of a `refine` item in at most `width` signs: a long id list and the reason shorten."""
+    ids = ", ".join(it["ids"][:4]) + (f" … +{len(it['ids']) - 4}" if len(it["ids"]) > 4 else "")
+    head, tail = f"{it['group']} {ids} — ", f" → {it['action']}"
+    room = max(10, width - len(head) - len(tail))
+    why = it["why"] if len(it["why"]) <= room else it["why"][:room - 1] + "…"
+    return (head + why + tail)[:width]
+
+
 def main(argv=None) -> int:
+    import write  # noqa: PLC0415 — write.py imports this module
     ap = argparse.ArgumentParser(allow_abbrev=False, description="Project backlog docs/backlog.md — the only writer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a_ = sub.add_parser("add", allow_abbrev=False)
     a_.add_argument("project")
-    a_.add_argument("--type", required=True, choices=TYPES)
+    a_.add_argument("--type", required=True)
     a_.add_argument("--title", required=True)
+    a_.add_argument("--what", default="")
+    a_.add_argument("--where", default="")
     a_.add_argument("--level")
     a_.add_argument("--source", default="")
     a_.add_argument("--part-of", default="")
     a_.add_argument("--depends", default="")
     g = a_.add_mutually_exclusive_group()
+    g.add_argument("--epic")
     g.add_argument("--before")
     g.add_argument("--after")
+    g2 = a_.add_mutually_exclusive_group()
+    g2.add_argument("--merge")
+    g2.add_argument("--new")
+    ex = sub.add_parser("extend", allow_abbrev=False)
+    ex.add_argument("project")
+    ex.add_argument("id")
+    ex.add_argument("--text", required=True)
+    g3 = ex.add_mutually_exclusive_group()
+    g3.add_argument("--here")
+    g3.add_argument("--to")
+    mg = sub.add_parser("merge", allow_abbrev=False)
+    mg.add_argument("project")
+    mg.add_argument("src")
+    mg.add_argument("dst")
+    cl = sub.add_parser("close", allow_abbrev=False)
+    cl.add_argument("project")
+    cl.add_argument("id")
+    cl.add_argument("--task", required=True)
+    cl.add_argument("--why", default="")
+    cl.add_argument("--where", default="")
+    ep = sub.add_parser("epic", allow_abbrev=False)
+    ep.add_argument("project")
+    ep.add_argument("name")
+    ep.add_argument("--add", nargs="+", required=True)
+    ep.add_argument("--after")
+    ep.add_argument("--move", action="store_true")
+    od = sub.add_parser("order", allow_abbrev=False)
+    od.add_argument("project")
+    od.add_argument("action", choices=("place",))
+    od.add_argument("id")
+    g4 = od.add_mutually_exclusive_group(required=True)
+    g4.add_argument("--epic")
+    g4.add_argument("--after")
+    od.add_argument("--move", action="store_true")
     ls = sub.add_parser("list", allow_abbrev=False)
     ls.add_argument("project")
     ls.add_argument("--grep")
@@ -362,35 +614,74 @@ def main(argv=None) -> int:
     mt.add_argument("--files", nargs="*", default=[])
     mt.add_argument("--id")
     mt.add_argument("--words", nargs="*", default=[])
+    rf = sub.add_parser("refine", allow_abbrev=False)
+    rf.add_argument("project")
+    rf.add_argument("--done", action="store_true")
     a = ap.parse_args(argv)
     project = Path(a.project).resolve()
     try:
         if a.cmd == "add":
-            deps = re.findall(r"B\d+", a.depends)
-            rid, made = add(project, a.type, a.title, a.level or "", a.source, a.part_of, deps, a.before, a.after)
-            print(f"{rid} {'added' if made else 'already in the backlog'}")
-            rel = related([r for r in items(project) if r["id"] != rid], paths(a.title), terms(a.title)) if made else []
-            if rel:
-                print("related: " + "; ".join(f"{i} ({why})" for i, why in rel[:LIMIT])
-                      + " — choose: append to that row / the same batch / separate")
+            deps = re.findall(r"[A-Z]+-?\d+", a.depends)
+            fields = {"type": a.type, "level": a.level or "", "title": a.title, "what": a.what, "where": a.where,
+                      "source": a.source, "part_of": a.part_of, "depends": deps}
+            before = {r["id"] for r in write.form(project).rows(project) or []}
+            rid, merged = write.add(project, fields, {"epic": a.epic, "after": a.after, "before": a.before}, a.merge, a.new)
+            print(f"merged into {rid}" if merged else f"{rid} added" if rid not in before else f"{rid} already in the backlog")
+        elif a.cmd == "extend":
+            print(f"{write.extend(project, a.id, a.text, a.here, a.to)} extended")
+        elif a.cmd == "merge":
+            write.merge(project, a.src, a.dst)
+            print(f"{a.src} merged into {a.dst}")
+        elif a.cmd == "close":
+            write.close(project, a.id, a.task, a.why, a.where)
+            print(f"{a.id} closed")
+        elif a.cmd == "epic":
+            removed = write.epic(project, a.name, a.add, a.after, a.move)
+            print(f"epic {a.name}: {', '.join(a.add)}")
+            for ln in removed[:3]:
+                print(ln[:200])
+        elif a.cmd == "order":
+            removed = write.place(project, a.id, a.epic, a.after, a.move)
+            print(f"{a.id} placed")
+            for ln in removed[:3]:
+                print(ln[:200])
         elif a.cmd == "match":
-            rows = items(project)
-            files, batch = list(a.files), ""
+            rows_ = items(project)
+            files, own = list(a.files), None
             if a.id:
-                own = next((r for r in rows if r["id"] == a.id), None)
+                own = next((r for r in rows_ if r["id"] == a.id), None)
                 if own is None:
                     raise LookupError(f"no row {a.id}")
                 files += own.get("where") or []
-                batch = own.get("batch") or ""
             if not files and not a.words:
                 raise ValueError("match: --files, --words or an --id with paths in «where»")
-            rel = related(rows, files, a.words, a.id)
-            text = {r["id"]: " ".join((r.get("text") or "").split()) for r in rows}
-            for rid, why in rel[:LIMIT]:
-                print(f"{rid} — {why}: {text[rid][:100]}")
-            if len(rel) > LIMIT:
-                print(f"… {len(rel) - LIMIT} more")
-            print(f"related: {len(rel)}" + (f" (batch {batch} of {a.id})" if batch else ""))
+            rel = related(rows_, files, a.words, a.id, terms(own.get("text") or "") if own else ())
+            text = {r["id"]: " ".join((r.get("text") or "").split()) for r in rows_}
+            lines = [(rid, why, "") for rid, why in rel]
+            if own is not None:  # the epic of the row first (all its rows), then the others sharing a file — «outside the epic»
+                batch = own.get("batch") or ""
+                inside = [r["id"] for r in rows_ if batch and r["id"] != a.id and r.get("batch") == batch]
+                why_of = dict(rel)
+                lines = [(i, why_of.get(i) or f"epic {batch}", f"epic {batch}") for i in inside] + \
+                        [(i, w, "outside the epic") for i, w in rel if i not in inside]
+            for rid, why, mark in lines[:LIMIT]:
+                print(f"{rid}{' [' + mark + ']' if mark else ''} — {why}: {text[rid][:100]}")
+            if len(lines) > LIMIT:
+                print(f"… {len(lines) - LIMIT} more")
+            batch = (own.get("batch") or "") if own else ""
+            print(f"related: {len(lines)}" + (f" (epic {batch} of {a.id})" if batch else ""))
+        elif a.cmd == "refine":
+            import refine  # noqa: PLC0415 — refine.py imports this module
+            if a.done:
+                print(f"refinement mark: {refine.done(project)}")
+                return 0
+            found = refine.refine(project)
+            for it in found[:LIMIT]:
+                print(refine_line(it))
+            if len(found) > LIMIT:
+                print(f"… {len(found) - LIMIT} more")
+            if not found:
+                print("backlog refined: nothing to tidy")
         elif a.cmd == "list":
             rows = [r for r in load(project) if a.all or _is_open(r)]
             if a.grep:
@@ -430,6 +721,18 @@ def main(argv=None) -> int:
                 raise LookupError("no row " + ", ".join(miss))
             out = [rows[i] for i in a.ids]
             print(json.dumps(out, ensure_ascii=False) if a.json else "\n".join(brief(r) for r in out))
+    except write.Related as e:
+        print("backlog: related rows — nothing written; `--merge ID` appends to that row, `--new \"WHY\"` adds a separate one"
+              if a.cmd == "add" else "backlog: related rows outside its epic — nothing written; `--here \"WHY\"` or `--to ID`",
+              file=sys.stderr)
+        for rid, why in e.items[:LIMIT]:
+            print(f"{rid} — {why}"[:100], file=sys.stderr)
+        if len(e.items) > LIMIT:
+            print(f"… {len(e.items) - LIMIT} more", file=sys.stderr)
+        return 2
+    except write.WriteCheck as e:
+        print(f"backlog: the check after the write is red, files rolled back: {e.finding}", file=sys.stderr)
+        return 1
     except LookupError as e:
         print(f"backlog: {e.args[0]}", file=sys.stderr)
         return 1
