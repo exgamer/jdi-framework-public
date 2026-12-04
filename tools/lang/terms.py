@@ -729,6 +729,21 @@ term("report.conf.stand", "confirmed by a run on the stand", "подтвержд
      where=_REP + ": «Confirmation» status, then the command and its date (core/principles.md#env-runs)")
 term("report.conf.rechecked", "by reading — rechecked by a second agent", "по чтению — перепроверено вторым агентом",
      where=_REP + ": «Confirmation» status — the code path to the consequence traced again by another agent (security-audit.md#confirm-by-test)")
+term("report.conf.source", "by a source", "по источнику",
+     where=_REP + ": «Confirmation» status, then `S<n>` and the date (modules/pdf/render.md, `report.base`; tools/guard/claims.py `confirmation`)")
+term("report.conf.calc", "by a calculation", "по расчёту",
+     where=_REP + ": «Confirmation» status, then the script or the sum (modules/pdf/render.md, `report.base`; tools/guard/claims.py `confirmation`)")
+_HOW = "report.base (modules/pdf/render.md): block in the card of a report kind; tools/guard/claims.py `how_problems`"
+term("report.how", "How obtained", "Как получено", where=_HOW + " — the block heading")
+term("report.how.sources", "Sources", "Источники", where=_HOW + " — line: what was read or asked, with the date of the data")
+term("report.how.tools", "Tools", "Инструменты", where=_HOW + " — line: scripts, scanners, tests")
+term("report.how.coverage", "Coverage", "Покрытие", where=_HOW + " — line: the share checked, «N of M», or «not measured — <reason>»")
+term("report.how.none", "not measured", "не измерено", where=_HOW + " — the value of «Coverage» with no data, then `— <reason>`")
+_COND = "report.base (modules/pdf/render.md): conditional conclusion table in the section «Unverified and inexact»; tools/guard/claims.py `is_conditional`"
+term("report.cond.conclusion", "Conclusion", "Вывод", where=_COND + " — column: what follows if the fact is confirmed")
+term("report.cond.if", "If", "Если", where=_COND + " — column: the unverified fact, with its mark")
+term("report.cond.otherwise", "Otherwise", "Иначе", where=_COND + " — column: what follows if it is not")
+term("report.cond.ask", "Question to", "Кому вопрос", where=_COND + " — column: who confirms and what exactly")
 term("bug.prefix.not-run", "did not run", "не запускалось", "не запустилось", where="bug.md «Test»: the pre-fix copy check did not run "
      "(approaches/process/bugfix.md, item 2; tools/guard/result.py)")
 term("bug.prefix.line", "Check on the pre-fix copy", "Проверка на копии до исправления", where="bug.md «Test»: the line of the pre-fix "

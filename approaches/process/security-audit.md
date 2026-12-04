@@ -76,6 +76,8 @@ The one place of this rule; review, fixes and QA link here. A [SECURITY] finding
 - **by reading — rechecked by a second agent** — the code path to the consequence, traced again by another agent;
 - **by reading — not testable locally (<why>)** (no local stand, an external partner, production-only config).
 
+These statuses are a case of the dictionary of slot `report.base`, «Status dictionary» (words — `tools/lang/terms.py`, `report.conf.*`); a new status goes there.
+
 The first, third and fourth statuses make a finding checked (`core/principles.md#checked-only`). In an audit report any other finding goes to the section «Unverified and inexact»: no priority, out of the counts and tables.
 
 The test reproduces the attack in the project's test style (`testing.md`, "Levels": integration or e2e, in-process or against the local stand). It asserts the safe behavior, so it fails on the current code:

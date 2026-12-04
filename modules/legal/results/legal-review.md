@@ -2,7 +2,7 @@
 
 File `{TASKS}/<key>/legal-review.md`. `verify.py` parses the sections and lines below: do not rename.
 
-A report kind on the base of slot `report.base`. This Markdown is the source; beside it — the spec `legal-review.json` of the same text, the PDF from it by slot `pdf.render` under the same name (`report.base`, «Result»).
+A report kind on the base of slot `report.base`. This Markdown is the source; the spec `legal-review.json` — built by slot `pdf.render` from this Markdown, the PDF from it under the same name (`report.base`, «Result»).
 
 ```markdown
 # Review: <document>
@@ -13,6 +13,11 @@ Document: <file name, revision, date>
 Party: <whom we read for>
 Contract type: <services | work | licence | supply | mixed: …> — <by which clauses>
 Jurisdiction: <country; specifics — slot `legal.jurisdiction`>
+
+How obtained:
+- Sources: <the document and the laws read — the list «Sources»; laws as of YYYY-MM-DD>
+- Tools: <reading by clause; official edition or mirror>
+- Coverage: <N of M points found in the document; K of L cited norms checked against the official edition> | not measured — <reason>
 
 ## Summary
 Position: <strong | balanced | weak for the party> — <why>
@@ -63,5 +68,6 @@ Position: <strong | balanced | weak for the party> — <why>
 - A point absent from the document — `none` in «where»; the risk — what its absence threatens; «without the clause» — the default rule of the law (the dispositive norm), its source.
 - Summary — 3–5 key risks; risks — high to low; a high or medium risk has a proposal.
 - Amounts, penalties, caps, payment terms — numbers from the document; a share of the contract value — `calc`.
-- «Unverified and inexact» — after «Questions for the lawyer»: an item — a mark (`[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]`), what, why, how to check (a norm from a mirror not checked against the official edition, a law not read); none — «—». Marks — only here (`core/principles.md#checked-only`; `report.base`, «Checked only»).
+- «Unverified and inexact» — after «Questions for the lawyer»: an item — a mark (`[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]`), what, why, how to check (a norm from a mirror not checked against the official edition, a law not read); none — «—». Marks — only here; a risk or proposal that rests on such an item — a row of the table `Conclusion | If | Otherwise | Question to` here, every cell filled (`core/principles.md#checked-only`; `report.base`, «Checked only», «conditional»).
+- «How obtained» — under the card, 3 lines of ≤20 words (`report.base`, «How obtained»).
 - «Sources» — the laws and documents the cells cite as `[S<n>]`: the reader opens no task file (`report.base`, «Self-contained»).

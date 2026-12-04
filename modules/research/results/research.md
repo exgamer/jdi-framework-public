@@ -2,13 +2,18 @@
 
 File `{TASKS}/<key>/research.md`. `verify.py` parses the sections and labels below: do not rename.
 
-A report kind on the base of slot `report.base`. This Markdown is the source; beside it — the spec `research.json` of the same text, the PDF from it by slot `pdf.render` under the same name (`report.base`, «Result»).
+A report kind on the base of slot `report.base`. This Markdown is the source; the spec `research.json` — built by slot `pdf.render` from this Markdown, the PDF from it under the same name (`report.base`, «Result»).
 
 ```markdown
 # Research: <topic>
 
 Question: <what we decide and for which scenarios>
 Answer: <recommendation per scenario, one line each>
+
+How obtained:
+- Sources: <what was read or asked — the list «Sources»; data as of YYYY-MM-DD>
+- Tools: <search queries and sites, snapshots, measurements run>
+- Coverage: <N of M comparison cells filled from sources> | not measured — <reason>
 
 ## Criteria
 
@@ -38,7 +43,8 @@ Not found: <what>. Searched: <queries, where, date>
 - [<mark>] <what> — <why not checked> — check: <how>
 ```
 
-- «Unverified and inexact» — after «Findings»: an item — a mark (`[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]`), what, why, how to check; none — «—». Marks — only here; a finding that rests on such an item goes here whole (`core/principles.md#checked-only`; `report.base`, «Checked only»).
+- «Unverified and inexact» — after «Findings»: an item — a mark (`[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]`), what, why, how to check; none — «—». Marks — only here; a finding that rests on such an item goes here as a row of the table `Conclusion | If | Otherwise | Question to`, every cell filled; a line of «Findings» on it names the condition and links here (`core/principles.md#checked-only`; `report.base`, «Checked only», «conditional»).
+- «How obtained» — under the card, 3 lines of ≤20 words (`report.base`, «How obtained»).
 
 - A fact cell — the value and `[S<n>, YYYY-MM]` or `[S<n>, YYYY-MM-DD]`; no data — "—".
 - A source date — of the data (release, publication), not of the check (the check date — `accessed:` of the snapshot); never in the future; older than the data age — `stale: <reason>` on the line.

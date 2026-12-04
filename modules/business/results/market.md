@@ -1,5 +1,10 @@
 # Market of <what>, <geography>, <period>
 
+How obtained:
+- Sources: <kinds of sources from the list below; data as of YYYY-MM>
+- Tools: <program recount of shares, growth, TAM/SAM/SOM by both methods>
+- Coverage: <N of M sourced rows checked against snapshots | not measured — <reason>>
+
 | segment | volume, <unit> | share, % | source | date |
 |---|---|---|---|---|
 | <segment> | <number> | <number> | S1 | <YYYY-MM> |

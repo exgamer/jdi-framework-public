@@ -2,6 +2,11 @@
 
 > Training data: figures are fictional.
 
+How obtained:
+- Sources: the client's survey S4 and a market review S2; data as of 2026-08.
+- Tools: program recount of LTV, LTV/CAC, payback, scenarios and sensitivity.
+- Coverage: 2 of 2 sourced inputs checked against snapshots; margin and lifetime are assumptions.
+
 | metric | value | unit | source | date |
 |---|---|---|---|---|
 | ARPU | 225 | c.u. per month | S4 | 2026-08 |

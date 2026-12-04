@@ -22,6 +22,13 @@ TASKS_REL = f"{WORK}/{TASKS}"  # `.jdi/tasks` from the repository root, posix
 LEGACY_TASKS = "docs/tasks"  # the old layout — only recognized and moved
 TASK_SIGNS = frozenset({"spec.md", "requirements.md", "design.md", "plan.md", "brief.md", "answers.md", "result.md",
                         "state.md", "bug.md", "checks.jsonl", "rules-log.md", "usage.md"})  # a JDI task folder holds one
+TASK_FILES = frozenset({  # every file the core roles and /jdi write into a task folder (`core/contract.md#task-folder`)
+    "requirements.md", "design.md", "plan.md", "qa.md", "review.md", "threats.md", "critique.md", "factcheck.md",
+    "bug.md", "delta.md", "answers.md", "brief.md", "result.md", "rules-log.md", "state.md", "spec.md", "issue.md",
+    "usage.md", "checks.jsonl", "review-design.md", "review-state.json", "legacy-diff.md", "tracker-comment.md",
+    "opinion.md", "security-audit.md", "ab.json"})
+TASK_NUMBERED = frozenset({"requirements.md", "design.md", "plan.md", "rules-log.md", "answers.md"})  # define R/T/L/Q/I/S labels; ⊆ TASK_FILES
+TASK_COMMON = frozenset({"spec.md", "design.md", "plan.md", "requirements.md", "state.md", "result.md"})  # a project's docs folder uses them too; ⊆ TASK_FILES
 TASK_JOURNALS = ("checks.jsonl", "usage.md")  # files only the framework writes — a sign without the header check
 TASK_REF = "(?:" + re.escape(TASKS_REL) + "|" + re.escape(LEGACY_TASKS) + ")/([A-Za-z0-9._-]+)"  # group 1 — the key
 PARALLEL_REL = f"{WORK}/parallel"  # programs of `/jdi-parallel`, in the main copy

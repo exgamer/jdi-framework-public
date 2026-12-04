@@ -61,6 +61,7 @@ core roles of `core/contract.md#chain` and modules' own roles), no task folder o
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -314,9 +315,8 @@ def confirm_problems(cell: str | None, tag: str, where: str, project: Path | Non
         return [f"{where}: [SECURITY] `{tag}` — no «{en('report.col.confirmation')}» column: {statuses} (security-audit.md#confirm-by-test)"]
     v = cell.strip("*` ")
     test = re.match(rf"(?i){rx('report.conf.test')}\W*([\w./-]+)::(\w+)", v)
-    stand = re.match(rf"(?i){rx('report.conf.stand')}\W*\S.*\b20\d\d-\d\d-\d\d\b", v)  # the command and its date
-    if not (test or stand or re.match(rf"(?i){rx('report.conf.reading')}", v)
-            or re.match(rf"(?i){rx('report.conf.not')}\s*[—–-]\s*\S", v)):
+    known = {"report.conf.reading", "report.conf.rechecked", "report.conf.not", "report.conf.test", "report.conf.stand"}
+    if claims.confirmation(v) not in known:  # `by a source`, `by a calculation` are statuses of report kinds, not of code findings
         return [f"{where}: [SECURITY] `{tag}` — «{en('report.col.confirmation')}» «{v[:40]}», need {statuses} (security-audit.md#confirm-by-test)"]
     if test and project is not None:
         sys.path.insert(0, str(DF / "tools" / "context"))
@@ -799,7 +799,8 @@ def people_files(project: Path, folder: Path) -> list[Path]:
 
 def people_problems(project: Path, folder: Path) -> list[str]:
     """Documents for people in the task folder: each report-kind file — the section of unchecked claims, no internal
-    references, a spec `<stem>.json` beside it; `security-audit.md` — the section only; a top-level html/pdf/docx without a
+    references, the block «How obtained» in the card, the forms of conditional and «Confirmation» tables, a spec
+    `<stem>.json` beside it built from the Markdown (`"report": true`); `security-audit.md` — the section only; a top-level html/pdf/docx without a
     spec — not built through `report.base`; a report kind without the slot row `report.base` in the brief's table
     (`brief.md:` lines, like `rules-log.md:`, are not the role's fail)."""
     out, kinds = [], []
@@ -811,10 +812,23 @@ def people_problems(project: Path, folder: Path) -> list[str]:
         if f.name in PEOPLE:
             continue
         kinds.append(f)
-        out += claims.self_contained(text, f.name, claims.task_labels(folder))
-        if not f.with_suffix(".json").is_file():
-            out.append(f"{f.name}: no {f.stem}.json beside it — a report is a spec built by `report.base` (slot `pdf.render`), "
-                       f"the Markdown comes from it")
+        out += claims.self_contained(text, f.name, claims.task_labels(folder), folder=folder)
+        lines = text.splitlines()
+        a, b = claims.card(lines)
+        out += claims.how_problems(lines[a:b], f.name, a)
+        out += claims.form_problems(text, f.name)
+        spec = f.with_suffix(".json")
+        if not spec.is_file():
+            out.append(f"{f.name}: no {f.stem}.json beside it — build it from this Markdown by slot `pdf.render` "
+                       f"(`from-md`)")
+        else:
+            try:
+                built = json.loads(read(spec))
+            except ValueError:
+                built = None
+            if not (isinstance(built, dict) and built.get("report") is True):
+                out.append(f"{spec.name}: not built from {f.name} — the spec of a report kind is built from its Markdown "
+                           f"(slot pdf.render)")
     for f in sorted(folder.iterdir()) if folder.is_dir() else []:
         if f.suffix.lower() in DOC_SUFFIXES and f.is_file() and not f.with_suffix(".json").is_file():
             out.append(f"{f.name}: document for people not through `report.base` (spec `{f.stem}.json`, slot `pdf.render`)")

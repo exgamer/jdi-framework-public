@@ -502,6 +502,7 @@ SKIP_PARTS = ("vendor", "node_modules", ".git")
 LIMITS = {"about": 60, "purpose": 12, "scenario": 15, "what": 20, "fix": 12, "verdict": 30, "risk": 20, "consequence": 15, "conclusion": 20, "action": 12,
           "task": 12, "reason": 12, "text": 3}  # words (`text` — sentences)
 PAGES = {"main": (6, 8), "evidence": (3, 5)}  # pages of the main part and of the evidence appendix
+HOW_WORDS = 20  # words in a line of the block «How obtained» (`report.base#how`)
 RISKS = (5, 12)  # system risks of `summary.json`
 COMMON_BRIEF = ("Every agent of Phases 6–7: the findings tables — as `approaches/process/review.md`, «Persistence» (a "
                 "`## ` section per level, the tag in `Vulnerability`/`Category`, `Confirmation` for [SECURITY] and [ERROR], the "
@@ -3119,9 +3120,12 @@ TEXT = {
            "inaction_none": "Не оценена: нет данных о потерях.", "limits": "Охват и ограничения",
            "no_infra": "Выводы о сетевых рисках — без данных об инфраструктуре: зоны сети, исходящий NAT, хранилища секретов.",
            "snapshot": "Срез на {date} по проверенным коммитам, не гарантия отсутствия других проблем.",
-           "method": "Метод: сканеры, карта системы, проверка каждого компонента и связей между сервисами по правилам "
+           "method": "сканеры, карта системы, проверка каждого компонента и связей между сервисами по правилам "
                      "фреймворка; уязвимость подтверждается тестом там, где разрешён запуск кода; критерий «готово» — "
-                     "повторный аудит.", "said": r"(?i)гаранти|guarantee",
+                     "повторный аудит.", "how_nophase": "фаза покрытия не выполнялась", "said": r"(?i)гаранти|guarantee",
+           "how_sources": "репозитории на закреплённых коммитах: {n}; {date}", "how_scan": "сканеры {names}",
+           "how_more": " и ещё {n}", "how_tools": "карта системы, проверка компонентов и связей по правилам",
+           "how_cov_n": "измерено {k} из {n} компонентов, по каждому — {ref}", "how_method": "Метод аудита",
            "limits_more": "Полный список — {ref}.", "all_checked": "Проверено всё запланированное.",
            "questions": "Открытые вопросы к команде", "question": "Вопрос", "why": "Зачем",
            "readers": {"areas": "Приложение А — Выводы по направлениям",
@@ -3161,7 +3165,6 @@ TEXT = {
            "hot_what": "Изменён {n} раз за {m} мес., сложность {cx}", "hot_fix": "Покрыть тестами и разделить до новых правок",
            "owner_what": "{share} % коммитов за {m} мес. — один автор", "owner_fix": "Второй владелец и ревью другими",
            "conf_some": "подтверждено {k} из {n}", "conf_all": "подтверждено во всех местах",
-           "conf_none": "не подтверждено",
            "ux": "UX: роли, сценарии, главные проблемы", "ux_none": "Раздел «UX» в отчёте дизайна {id} не заполнен.",
            "ux_findings": "Находки по удобству и дизайну", "ux_parts": {"scenarios": "Проход сценариев",
                                                                          "opinion": "Мнение (не находки)",
@@ -3400,9 +3403,12 @@ TEXT = {
            "inaction_none": "Not assessed: no loss data.", "limits": "Scope and limits",
            "no_infra": "Network-risk conclusions — without infrastructure data: network zones, egress NAT, secret stores.",
            "snapshot": "A snapshot at {date} of the checked commits, not a guarantee that no other problems exist.",
-           "method": "Method: scanners, the system map, a check of each component and of the links between services by "
+           "method": "scanners, the system map, a check of each component and of the links between services by "
                      "the framework rules; a vulnerability confirmed by a test where running the code is allowed; «done» "
-                     "— the next audit.", "said": r"(?i)гаранти|guarantee",
+                     "— the next audit.", "how_nophase": "the coverage phase did not run", "said": r"(?i)гаранти|guarantee",
+           "how_sources": "repositories at pinned commits: {n}; {date}", "how_scan": "scanners {names}",
+           "how_more": " and {n} more", "how_tools": "the system map, a check of components and links by the rules",
+           "how_cov_n": "measured {k} of {n} components, each — {ref}", "how_method": "Audit method",
            "limits_more": "The full list — {ref}.", "all_checked": "Everything planned was checked.",
            "questions": "Open questions to the team", "question": "Question", "why": "Why",
            "readers": {"areas": "Appendix A — Conclusions by direction",
@@ -3440,7 +3446,7 @@ TEXT = {
            "old_sdk": "SDK {pkg} behind the reference: {ver}", "old_sdk_fix": "Read the SDK changelog, update",
            "hot_what": "Changed {n} times in {m} months, complexity {cx}", "hot_fix": "Cover with tests and split before new work",
            "owner_what": "{share} % of commits in {m} months — one author", "owner_fix": "A second owner and review by others",
-           "conf_some": "confirmed {k} of {n}", "conf_all": "confirmed in every place", "conf_none": "not confirmed",
+           "conf_some": "confirmed {k} of {n}", "conf_all": "confirmed in every place",
            "ux": "UX: roles, jobs, main problems", "ux_none": "No «UX» section in the design report of {id}.",
            "ux_findings": "Usability and design findings", "ux_parts": {"scenarios": "Scenarios walked",
                                                                          "opinion": "Opinion (not findings)",
@@ -4349,6 +4355,36 @@ def about_blocks(x) -> list:
     return b
 
 
+def how_blocks(x) -> list:
+    """The block «How obtained» of the card (`report.how`, slot `audit.assessment`, «The main part»), each line within
+    `report.base#how` (≤ `HOW_WORDS` words): sources — the count of pinned repositories and the date (the commits are in
+    the kv above); tools — up to three scanners that ran («and N more»), the map and the rule check (the full method — in
+    the evidence appendix); coverage — per component from `coverage.json`, longer — «measured K of N, each — the appendix»,
+    none — «not measured — <the reason of the phase>»."""
+    t, lang = x.t, x.t["lang"]
+    sources = t["how_sources"].format(n=len(pinned(x.state)), date=x.date)
+    scan = x.run / "scan" / "findings.jsonl"
+    names = sorted({str(f.get("source", "scanner")).split(":")[-1] for f in json_rows(scan)}) if scan.is_file() else []
+    scanners = ", ".join(names[:3]) + (t["how_more"].format(n=len(names) - 3) if len(names) > 3 else "")
+    tools = (t["how_scan"].format(names=scanners) + ", " if names else "") + t["how_tools"]
+    none = claim_form("report.how.none", lang)
+    if (x.run / COVERAGE).is_file():
+        cells = coverage_cells(x.run, list(x.comps), t)
+        coverage = ", ".join(f"{k} {v}" for k, v in cells.items()) or none
+        if not cells:
+            coverage = f"{none} — {t['how_nophase']}"
+        elif len(coverage.split()) > HOW_WORDS:
+            coverage = t["how_cov_n"].format(k=sum(1 for v in cells.values() if v != t["no_cov"]), n=len(cells),
+                                             ref=t["ref_app"].format(l=t["letters"]["evidence"]))
+    else:
+        mark = (x.state.get("phases") or {}).get("coverage")
+        reason = str(mark.get("reason", "")) if isinstance(mark, dict) else ""
+        coverage = f"{none} — {reason or t['how_nophase']}"
+    return [{"type": "kv", "caption": claim_form("report.how", lang),
+             "items": [[claim_form("report.how.sources", lang), sources], [claim_form("report.how.tools", lang), tools],
+                       [claim_form("report.how.coverage", lang), coverage]]}]
+
+
 def main_blocks(x) -> list:
     """The main part for management (slot `audit.assessment`, «The main part»): the card with the system's tiles,
     about the system, the verdict, the overall state, the components, the summary by direction, the strengths, the system risks, between
@@ -4373,6 +4409,7 @@ def main_blocks(x) -> list:
         note(t["buckets_note"]),
         {"type": "kv", "items": [[t["commits"], ", ".join(f"{r['id']} {r.get('commit', '')[:8]}"
                                                              for r in pinned(x.state))]]}]
+    b += how_blocks(x)
     b += about_blocks(x)
     verdict = str(summ.get("verdict") or "")
     b += [h(t["verdict"]), note(f"**{x.ck('verdict', verdict, 'verdict')}**" if verdict
@@ -4412,7 +4449,7 @@ def main_blocks(x) -> list:
     b += [h(t["inaction"]), {"type": "table", "columns": [{"title": "#", "width": 8}, {"title": t["cost"], "width": 92}],
                              "rows": costs} if costs else note(t["inaction_none"])]
     said = bool(summ.get("limits")) and re.search(t["said"], str(summ["limits"]))  # the coordinator said it — once
-    b += [h(t["limits"]), note(("" if said else t["snapshot"].format(date=x.date) + " ") + t["method"])]
+    b += [h(t["limits"])] + ([] if said else [note(t["snapshot"].format(date=x.date))])
     if summ.get("limits"):
         b.append(note(str(summ["limits"])))
     if (x.state.get("infra") or {}).get("source") == "none":
@@ -4538,13 +4575,37 @@ def norm(text: str) -> str:
 CONFIRMED = re.compile(r"(?i)^(?:confirmed|подтвержден)")
 
 
+CONF_KEYS = ("report.conf.rechecked", "report.conf.stand", "report.conf.test", "report.conf.not", "report.conf.reading")
+
+
+def conf_text(raw: str, t: dict) -> str:
+    """A finding's confirmation as a status of the dictionary (`report.conf.*`) in the report's language, the tail kept
+    (the test, the date, the reason); none — «not confirmed — <no confirmation>»; a text with no status — the same, the text
+    as the reason (the cell never says more than the run proved)."""
+    c, lang = raw.strip(), t["lang"]
+    for key in CONF_KEYS:  # the long forms first; the English form of the source or the form already in the language
+        for f in forms(key):
+            if c.lower().startswith(f.lower()):
+                tail = c[len(f):].strip()
+                if key == "report.conf.not":
+                    tail = tail.lstrip("—–- ").strip()
+                    return f"{claim_form(key, lang)} — {tail or t['no_conf']}"
+                return f"{claim_form(key, lang)} {tail}".strip()
+    return f"{claim_form('report.conf.not', lang)} — {c or t['no_conf']}"
+
+
 def confirmation_of(fs: list[dict], t: dict) -> str:
-    """The confirmation of a folded row: one value — as it is; else «confirmed k of N», in every place, or none."""
-    texts = [ru(str(f.get("confirmation") or "—"), t) for f in fs]
+    """The confirmation of a folded row: one value — as it is; else the first confirmed one and «confirmed k of N», in every
+    place, or the distinct values."""
+    texts = [conf_text(str(f.get("confirmation") or ""), t) for f in fs]
     if len(set(texts)) == 1:
         return texts[0]
+    ok = [c for c in texts if c.lower().startswith(claim_form("report.conf.test", t["lang"]).lower())]
     k = sum(1 for c in texts if CONFIRMED.match(c))
-    return t["conf_all"] if k == len(texts) else t["conf_none"] if not k else t["conf_some"].format(k=k, n=len(texts))
+    if not k:
+        return "; ".join(dict.fromkeys(texts))
+    head = ok[0] if ok else next(c for c in texts if CONFIRMED.match(c))
+    return head + "; " + (t["conf_all"] if k == len(texts) else t["conf_some"].format(k=k, n=len(texts)))
 
 
 def fold(items: list[dict], t: dict, by_tag: bool = False) -> list[list[tuple]]:
@@ -4989,7 +5050,8 @@ def evidence_blocks(x) -> list:
     full = gap_lines(x.gaps, t)
     b += [h(t["not_checked"]), note("\n".join(f"- {g}" for g in full) if full else t["all_checked"])]
     b += [h(t["evidence"]), note(t["evidence_note"].format(**LIMITS))]
-    b += [h(t["run"]), {"type": "kv", "items": [[t["precision"], precision(x.ws, x.run, t)],
+    b += [h(t["run"]), {"type": "kv", "items": [[t["how_method"], t["method"]],
+                                                [t["precision"], precision(x.ws, x.run, t)],
                                                 [t["spend"], spend_line(x.run, t)]]}]
     return b
 
@@ -5136,7 +5198,7 @@ def report_spec(ws: Path, run: Path, state: dict, lang: str = "ru", draft: bool 
     commits = ", ".join(f"{r['id']} {r['commit'][:12]}" for r in pinned(state))
     spec = {"title": f"{t['title']} — {state.get('system', '')}", "subtitle": t["subtitle"].format(date=x.date),
             "stamp": f"{t['draft']} · {t['stamp']}" if draft else t["stamp"], "date": dt.date.today().isoformat(),
-            "state": f"{t['state']}: {commits}", "lang": lang, "sections": sections,
+            "state": f"{t['state']}: {commits}", "lang": lang, "report": True, "sections": sections,
             "badges": {"light": {t["lights"][k]: c for k, c in LIGHT_COLOURS.items()}}}  # report.base, «Traffic light»
     try:
         recipients = [str(r) for r in mf.load(ws)[0].get("recipients") or []]

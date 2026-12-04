@@ -1,5 +1,10 @@
 # Unit economics: <product> (subscription; a physical point — the unit-economics-point form)
 
+How obtained:
+- Sources: <kinds of sources from the list below; data as of YYYY-MM>
+- Tools: <program recount of the unit economics, scenarios and sensitivity>
+- Coverage: <N of M sourced inputs checked against snapshots | not measured — <reason>>
+
 | metric | value | unit | source | date |
 |---|---|---|---|---|
 | ARPU | <number> | <currency> per month | S1 | <YYYY-MM> |

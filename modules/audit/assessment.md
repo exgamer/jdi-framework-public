@@ -16,7 +16,7 @@ A report that assesses the state of a system for people who decide: a system or 
 
 The base items (card, about the subject, answer — here the verdict, scope and limits) and this kind's own:
 
-1. **Card** — tiles about the subject (critical risks, exposed secrets, parts with blocking tests «N of M», open vulnerabilities) and the findings by urgency «Urgent: N · Backlog: M · Optional: K». Counters by level — the evidence appendix.
+1. **Card** — tiles about the subject (critical risks, exposed secrets, parts with blocking tests «N of M», open vulnerabilities) and the findings by urgency «Urgent: N · Backlog: M · Optional: K». Counters by level — the evidence appendix. After the commits — the block «How obtained» (base, «Card»): Sources — the count of pinned repositories and the date; Tools — up to three scanners that ran («and N more»), the map, the rule check; Coverage — per component from the coverage run, a longer list — «measured K of N» with a link to the evidence appendix, none — «not measured — <reason of the phase>». Each line — ≤20 words (base, «Card»); the full method — the evidence appendix, «About the run». The spec has `"report": true`.
 2. **About the subject** — its parts «Part · Purpose · Role · Stack», the purpose ≤12 words; what it does — 3–5 key scenarios, ≤15 words each; its users and external systems. ≤1 page. Why: findings without the subject read as noise.
 3. **Verdict** — the base «Answer».
 4. **Components** — when several parts are assessed: «Component · Score · Strong · Weak», a phrase each; a score lowered by a rule, not by the points (an open vulnerability caps the letter) — the reason in its cell with the tasks. Why: a low letter with no critical risk and no reason reads as alarmist.
@@ -26,7 +26,7 @@ The base items (card, about the subject, answer — here the verdict, scope and 
 8. **Between parts** (several parts assessed) — the links with a verdict OK / RISK / BAD (the bad ones here, all — in the architecture appendix), the business invariants and their state.
 9. **Plan by actions** — the base «What to do» as «Stage · Term · What · Closes · Where», the stage — a bucket of `#triage`, «Urgent» first; task numbers, effort and owner — only in the tasks appendix; «done» — a retest. No «likelihood × impact» matrix: the risks carry a level, the main part stays short.
 10. **Cost of inaction** — only with a basis; none — «not assessed», not a guess.
-11. **Scope and limits** — the full list of what was not checked — the evidence appendix.
+11. **Scope and limits** — the full list of what was not checked — the evidence appendix. The method line is not here: it is in the evidence appendix.
 
 <a id="numbers"></a>A risk (findings of one cause joined), a finding and a bucket are different units: the bucket rule under their tiles, the light rule and the «Result» unit under its table (base, «Numbers»). A vulnerable dependency — one per package, one file from several scanners — one; the rows — a count beside it. Why: 864 advisory rows of a few packages read as 864 problems.
 

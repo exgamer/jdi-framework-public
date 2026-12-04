@@ -8,6 +8,7 @@ python3 {DF}/modules/pdf/pdf.py build <spec.json> --out <dir> --name brief --md 
 python3 {DF}/modules/pdf/pdf.py build <spec.json> --out <dir> --html-only
 python3 {DF}/modules/pdf/pdf.py build <spec.json> --out <dir> --root <dir>   # image blocks may take files from <dir>
 python3 {DF}/modules/pdf/pdf.py check <spec.json>               # errors with the block path: sections[1].blocks[2] (chart): …
+python3 {DF}/modules/pdf/pdf.py from-md <file.md> [--out <spec.json>] [--lang ru|en]   # the spec of a report kind from its Markdown, then check
 python3 {DF}/modules/pdf/pdf.py schema                          # the schema below, short
 ```
 
@@ -48,6 +49,11 @@ A spec is a document for people (`core/principles.md#checked-only`); `check` (an
 - **Marks only in the section.** A mark `[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]` (a Russian form too, any case) in a text, a cell or any other string outside the section — an error with the block path. The page draws a mark as a badge of the built-in dictionary (a dot and the word): unverified — grey, estimate — yellow, assumption — blue, depends on prod — orange; Markdown keeps the mark as written, the section is a `##` section.
 - **No task-internal references** outside the sections «Sources» and «Appendix»: `R<n>`, `AC<n>`, `S<n>.a`, `T<n>`, `L<n>`, `Q<n>`, `I<n>`, `B-<n>`, `D-<n>`, `O-<n>`, `{TASKS}/`, a path to `.md`/`.sh`/`.py` without `:<line>`; `S<n>` — only with a «Sources» section. `file:line`, code blocks and URLs are allowed. Say it in words.
 
+- **A report spec** (`"report": true`) — the block «How obtained» in the first part, as text lines or a `kv` block (`caption` «How obtained», keys «Sources», «Tools», «Coverage»; «Coverage» — a count, or «not measured — <reason>»). No block — `sections[0]: no block «How obtained» …`; a missing line — a finding with the line.
+- **A conditional conclusion** — a table with the columns «Conclusion», «If», «Otherwise», «Question to» (a `table` block or a Markdown table in a text block): only inside the section above, every cell of every row filled; otherwise a finding with the block path (`sections[2].blocks[0].rows[1]`) or the line.
+- **«Confirmation»** — a cell of that column in a Markdown table of a text block or in a conditional `table` block starts with a status of `report.base#statuses`; a free phrase («checked manually») — a finding. Other `table` blocks are not checked.
+- A Markdown table row divides cells by `|` only; `\|` is text in the cell, as in `claims.cells`.
+
 ## Navigation and cross-references
 
 - **Contents** — each entry is a link to its section (and to the main part's headings) with its page number. The numbers
@@ -73,6 +79,19 @@ A spec is a document for people (`core/principles.md#checked-only`); `check` (an
 {"type": "table", "columns": ["#", "Риск", "Задача"],
  "rows": [{"anchor": "r-R1", "cells": ["R1", "Открытый маршрут — [находка](#f-auth)", "[T3](#t-T3)"]}]}
 ```
+
+## <a id="from-md"></a>From Markdown
+
+The source of a report kind (`report.kinds`) is its Markdown; its spec is built from it, not written by hand: `from-md <file.md>` writes `<the file's folder>/<stem>.json` (`--out` — another file) and then runs `check` on it — the errors go to stderr, exit 1 (the spec is written); no file or no level-1 heading outside a code fence — exit 1, nothing written. The spec holds `"report": true`, `"source": "<file.md>"`, `lang` (`--lang`; default `ru` if the title has Cyrillic, else `en`).
+- the first `# ` heading — `title` (`{#id}` at its end dropped);
+- the card (the lines under the title up to the first `##` or `#`: «Period:», «Answer:», «How obtained») — the first part, without a title, one `text` block; its lines keep their breaks on the page;
+- every `## X` — a part titled X, `{#id}` — its `anchor`; its body — one `text` block, its headings two levels up (`###` → `#`, `####` → `##`, deeper `###`);
+- every next `# …` heading (`# Appendix: …`, any) — one part with that title; all under it, `##` too, is its body (`##` → `#`, `###` → `##`); a path under «Appendix»/«Sources» is not a finding, under another title — it is;
+- code in fences is not parsed; tables, lists and code go into `md` as they are, every non-empty line of the source is in the spec.
+
+Spec fields: `report` — `true` for a spec of a report (`report.base`): `check` requires the block «How obtained» ([Unchecked and inexact statements](#claims)); `false` or none — an ordinary document; any other value — `report: true or false expected`. `source` — the Markdown file name from the spec's folder; `build --md <that file>` — exit 2 «the Markdown is the source of this spec — build without --md» (the Markdown is not overwritten from the spec).
+
+The conditional conclusion and «Confirmation» — as in a spec ([Unchecked and inexact statements](#claims)): the Markdown and the spec are read by one reader, `tools/guard/claims.py`.
 
 ## Markdown
 

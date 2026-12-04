@@ -7,6 +7,11 @@ Party: Customer
 Contract type: services — clauses 1.1, 3.2: the result is the performance of actions, not a thing
 Jurisdiction: Republic of Kazakhstan
 
+How obtained:
+- Sources: the agreement revision of 2026-10-20; the Civil Code from a mirror, edition of 2024-01-16
+- Tools: reading clause by clause against the points of the form
+- Coverage: 18 of 18 points of the form; 0 cited articles checked against the official edition
+
 ## Summary
 Position: weak for the Customer — acceptance and liability favour the Contractor
 - No acceptance procedure — clause none — rating: high
@@ -65,6 +70,10 @@ Position: weak for the Customer — acceptance and liability favour the Contract
 
 ## Unverified and inexact
 - [unverified] every article cited — taken from a mirror of 2024-01-16, not compared with the official edition as of 2026-10-20: the official site does not open without JavaScript — check: compare each cited article with the official edition at adilet.zan.kz
+
+| Conclusion | If | Otherwise | Question to |
+|---|---|---|---|
+| the default rules in «Points» and the risks built on them hold | [unverified] the cited articles read the same in the official edition as of 2026-10-20 | the risks and proposals on a changed article are reassessed | the lawyer: compare each cited article with adilet.zan.kz |
 
 ## Sources
 - [S1](sources/S1.md) Civil Code of the Republic of Kazakhstan, General part (27 December 1994 No. 268-XIII) and Special part (1 July 1999 No. 409-I), https://zakon.uchet.kz/rus/docs/K940001000_ and https://zakon.uchet.kz/rus/docs/K990000409_; kind: mirror — check against the official edition — 2024-01-16

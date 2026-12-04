@@ -1,5 +1,10 @@
 # Competitors: <market>, <geography>, <period>
 
+How obtained:
+- Sources: <kinds of sources from the list below; data as of YYYY-MM>
+- Tools: <program recount of shares against the market total>
+- Coverage: <N of M competitor figures checked against snapshots | not measured — <reason>>
+
 | competitor | format | check, <currency> | points, count | channel | revenue, <unit> | source | date |
 |---|---|---|---|---|---|---|---|
 | <company> | <format> | <number> | <number in the geography> | <own, aggregator, retail> | <number or —> | S1 | <YYYY-MM> |

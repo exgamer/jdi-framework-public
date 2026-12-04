@@ -8,6 +8,10 @@ charts): no network.
                                       print; --md — Markdown of the same spec (anchors — `<a id>`); --root — where image blocks take files
                                       (default — the spec's folder)
   pdf.py check <spec.json>          — the spec checked: errors with the block path
+  pdf.py from-md <file.md> [--out <spec.json>] [--lang ru|en]
+                                    — the spec of a report kind built from its Markdown (default `<the file's folder>/<stem>.json`;
+                                      `from_md.py`), then checked: errors — stderr, exit 1 (the spec is written); no file or title —
+                                      exit 1, nothing written
   pdf.py schema                     — the spec schema, short
   pdf.py browser                    — the browser found (exit 0) or none (exit 1)
 
@@ -44,10 +48,12 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "guard"))
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "findings"))
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "lang"))
 import claims  # noqa: E402
+import from_md  # noqa: E402
 from leaks import redact  # noqa: E402
 from findings import LEVELS  # noqa: E402
 from terms import en, forms  # noqa: E402
@@ -101,6 +107,8 @@ SCHEMA = """Spec (JSON):
 {"title": str (required), "subtitle": str, "date": str, "state": str (the checked state: commit, data as of),
  "lang": "ru" | "en" (labels; default "ru"), "stamp": str (a classification mark in the header and the page margin,
  e.g. «Конфиденциально»), "recipients": [str] (who receives the document — under the stamp),
+ "report": bool (true — a spec of a report: «How obtained» in the first part; set by `from-md`), "source": str (the
+ Markdown file `from-md` built it from),
  "sections": [{"title": str, "landscape": bool (its pages — A4 landscape, for wide tables), "anchor": id,
                "blocks": [block, …]}, …] (required)}
 Required: a section «Unverified and inexact» (a top section titled so, or a `#` heading of a text block; nothing — «—»);
@@ -142,9 +150,9 @@ def num(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def check(spec, labels: set[str] | None = None) -> list[str]:
+def check(spec, labels: set[str] | None = None, folder: Path | None = None) -> list[str]:
     """Spec errors, each `<path>: what is wrong`; [] — fine. `labels` — of the task folder holding the spec
-    (`claims.task_labels`)."""
+    (`claims.task_labels`), `folder` — that folder (`claims.task_folder`)."""
     if not isinstance(spec, dict):
         return ["spec: a JSON object expected"]
     err = []
@@ -153,6 +161,10 @@ def check(spec, labels: set[str] | None = None) -> list[str]:
     for k in ("subtitle", "date", "state", "stamp", "running"):
         if k in spec and not isinstance(spec[k], str):
             err.append(f"{k}: a string expected")
+    if "report" in spec and not isinstance(spec["report"], bool):
+        err.append("report: true or false expected")
+    if "source" in spec and (not isinstance(spec["source"], str) or not spec["source"].strip()):
+        err.append("source: a non-empty string expected (the Markdown file the spec is built from)")
     rec = spec.get("recipients")
     if rec is not None and (not isinstance(rec, list) or not all(isinstance(x, str) for x in rec)):
         err.append("recipients: a list of strings expected")
@@ -184,7 +196,7 @@ def check(spec, labels: set[str] | None = None) -> list[str]:
         for j, b in enumerate(s["blocks"]):
             err += check_block(b, f"{p}.blocks[{j}]", badges)
             err += anchors_in(b, f"{p}.blocks[{j}]", seen)
-    return err + claim_problems(spec, labels)
+    return err + claim_problems(spec, labels, folder)
 
 
 def _fields(v, path: str):
@@ -207,7 +219,63 @@ def where_columns(b) -> set[int]:
             if isinstance(t := c.get("title") if isinstance(c, dict) else c, str) and claims.is_where(t)}
 
 
-def claim_problems(spec: dict, labels: set[str] | None = None) -> list[str]:
+def card_lines(s: dict) -> list[str]:
+    """The lines of a part as a reader sees them: `text` — its Markdown; `kv` — the caption and `- key: value` per item."""
+    out: list[str] = []
+    for b in s.get("blocks") if isinstance(s.get("blocks"), list) else []:
+        if not isinstance(b, dict):
+            continue
+        if b.get("type") == "text" and isinstance(b.get("md"), str):
+            out += b["md"].splitlines()
+        elif b.get("type") == "kv":
+            if isinstance(b.get("caption"), str):
+                out.append(b["caption"])
+            items = b.get("items")
+            for it in items.items() if isinstance(items, dict) else items if isinstance(items, list) else ():
+                if isinstance(it, (list, tuple)) and len(it) == 2:
+                    out.append(f"- {it[0]}: {it[1]}")
+    return out
+
+
+def titles(b: dict) -> list[str]:
+    cols = b.get("columns") if isinstance(b.get("columns"), list) else []
+    return [str(c.get("title", "") if isinstance(c, dict) else c) for c in cols]
+
+
+def form_problems(spec: dict, top: int | None) -> list[str]:
+    """The form of a report (`claims.how_problems`, `claims.is_conditional`, `claims.row_problems`, `claims.form_problems`):
+    «How obtained» in the first part of a report spec; a conditional conclusion — only in the section «Unverified and
+    inexact»; a «Confirmation» cell — a status of the dictionary. `top` — the index of the top section so titled."""
+    out: list[str] = []
+    if spec.get("report") is True and isinstance(spec["sections"][0], dict):
+        out += claims.how_problems(card_lines(spec["sections"][0]), "sections[0]")
+    for i, s in enumerate(spec["sections"]):
+        if not isinstance(s, dict):
+            continue
+        opened = i == top  # inside the section «Unverified and inexact» at this block
+        for j, b in enumerate(s.get("blocks") if isinstance(s.get("blocks"), list) else []):
+            p = f"sections[{i}].blocks[{j}]"
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "text" and isinstance(b.get("md"), str):
+                out += claims.form_problems(b["md"], p, inside=opened)
+                lines = b["md"].splitlines() or [""]
+                if span := claims.section_span(lines):
+                    opened = i == top or span[1] >= len(lines)
+            elif b.get("type") == "table" and isinstance(b.get("rows"), list):
+                head = titles(b)
+                if not claims.is_conditional(head):  # the audit findings table holds «—» in «Confirmation» for non-[SECURITY]
+                    continue
+                if not opened:
+                    out.append(f"{p}: a conditional conclusion outside the section «{en('claim.section')}»")
+                for k, r in enumerate(b["rows"]):
+                    row = r.get("cells") if isinstance(r, dict) else r
+                    if isinstance(row, list):
+                        out += claims.row_problems(head, ["" if c is None else str(c) for c in row], f"{p}.rows[{k}]")
+    return out
+
+
+def claim_problems(spec: dict, labels: set[str] | None = None, folder: Path | None = None) -> list[str]:
     """The section of unchecked and inexact statements (`core/principles.md#checked-only`): it must exist (a top section
     titled so, or a heading in a text block); a mark `[estimate]`… outside it, a task-internal reference outside it — errors
     with the block path. A spec is a document for people: `tools/guard/claims.py` is the one reader of the section."""
@@ -227,7 +295,7 @@ def claim_problems(spec: dict, labels: set[str] | None = None) -> list[str]:
             where = where_columns(b)
             for path, text in _fields(b, f"sections[{i}].blocks[{j}]") if isinstance(b, dict) else ():
                 if (c := re.search(r"\.rows\[\d+\](?:\.cells)?\[(\d+)\]$", path)) and int(c.group(1)) in where:
-                    text = claims.where_cell(text)
+                    text = claims.where_cell(text, folder)
                 md = isinstance(b, dict) and b.get("type") == "text" and path.endswith(".md")
                 lines = text.splitlines() or [""]
                 span = claims.section_span(lines) if md else None
@@ -255,10 +323,10 @@ def claim_problems(spec: dict, labels: set[str] | None = None) -> list[str]:
             line = re.sub(r"^(\s*)(#{1,4})(?=\s)", r"\1##\2", line)
         doc.append(line if kind != "plain" else "· " + line)
         origin.append(p)
-    for f in claims.self_contained("\n".join(doc), "doc", labels):
+    for f in claims.self_contained("\n".join(doc), "doc", labels, folder=folder):
         m = re.match(r"doc:(\d+): (.*)$", f)
         out.append(f"{origin[int(m.group(1)) - 1]}: {m.group(2)}" if m else f.replace("doc:", "spec:", 1))
-    return out
+    return out + form_problems(spec, top)
 
 
 def check_anchor(obj, p: str, seen: set) -> list[str]:
@@ -445,10 +513,8 @@ TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
 def cells(line: str) -> list[str]:
-    line = line.strip()
-    line = line[1:] if line.startswith("|") else line
-    line = line[:-1] if line.endswith("|") else line
-    return [c.strip() for c in line.split("|")]
+    """The cells of a table row (`claims.cells`, GFM: `\\|` is text), trimmed, `\\|` → `|` as the reader sees it."""
+    return [c.strip().replace("\\|", "|") for c in claims.cells(line)]
 
 
 def markdown(md: str) -> str:
@@ -458,7 +524,14 @@ def markdown(md: str) -> str:
 
     def flush():
         if para:
-            out.append("<p>" + inline(" ".join(x.strip() for x in para)) + "</p>")
+            rows, cur = [], []  # a line ending in two spaces ends its row: a hard break on the page
+            for x in para:
+                cur.append(x.strip())
+                if x.endswith("  "):
+                    rows.append(cur)
+                    cur = []
+            rows += [cur] if cur else []
+            out.append("<p>" + "<br>".join(inline(" ".join(r)) for r in rows) + "</p>")
             para.clear()
     while i < len(lines):
         line = lines[i]
@@ -1298,6 +1371,34 @@ def load(path: str):
         return None, f"{path}: not JSON ({e})"
 
 
+def check_file(spec, path: Path) -> list[str]:
+    """`check` of a spec file: the labels and the folder of the task folder holding it."""
+    folder = claims.task_folder(path)
+    return check(spec, claims.task_labels(folder), folder)
+
+
+def from_markdown(src: Path, out: Path | None, lang: str | None) -> int:
+    """`from-md`: the spec of a report kind from its Markdown, written and checked; no file or no title — nothing written."""
+    try:
+        md = src.read_text(encoding="utf-8")
+    except OSError as e:
+        print(f"pdf: {src}: {e.strerror}", file=sys.stderr)
+        return 1
+    try:
+        spec = from_md.convert(md, src.name, lang)
+    except ValueError as e:
+        print(f"pdf: {src}: {e}", file=sys.stderr)
+        return 1
+    out = out or src.resolve().parent / f"{src.stem}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"pdf: {out}")
+    errors = check_file(spec, out)
+    for e in errors[:30]:
+        print(f"pdf: {e}", file=sys.stderr)
+    return 1 if errors else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1310,6 +1411,10 @@ def main() -> int:
     b.add_argument("--root", help="the folder image files may come from (default — the spec's folder)")
     c = sub.add_parser("check")
     c.add_argument("spec")
+    f = sub.add_parser("from-md")
+    f.add_argument("file")
+    f.add_argument("--out", help="the spec file (default — <the file's folder>/<stem>.json)")
+    f.add_argument("--lang", choices=sorted(LABELS), help="default — ru if the title has Cyrillic, else en")
     sub.add_parser("schema")
     sub.add_parser("browser")
     a = ap.parse_args()
@@ -1320,8 +1425,14 @@ def main() -> int:
         found = find_browser()
         print(found or LABELS["en"]["no_pdf"].format(env=ENV))
         return 0 if found else 1
+    if a.cmd == "from-md":
+        return from_markdown(Path(a.file), Path(a.out) if a.out else None, a.lang)
     spec, why = load(a.spec)
-    errors = [why] if why else check(spec, claims.task_labels(claims.task_folder(Path(a.spec))))
+    errors = [why] if why else check_file(spec, Path(a.spec))
+    if not why and a.cmd == "build" and a.md and isinstance(spec, dict) and isinstance(spec.get("source"), str) \
+            and Path(a.md).resolve() == (Path(a.spec).resolve().parent / spec["source"]).resolve():
+        print("pdf: the Markdown is the source of this spec — build without --md", file=sys.stderr)
+        return 2
     if errors:
         for e in errors[:30]:
             print(f"pdf: {e}", file=sys.stderr)

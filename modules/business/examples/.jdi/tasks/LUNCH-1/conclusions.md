@@ -4,6 +4,11 @@
 
 Period: 2026, growth — against 2025 (S2). Geography: Sampletown. Currency: conventional units (c.u.), market tables in m c.u.
 
+How obtained:
+- Sources: a statistics yearbook S1, a market review S2, a competitor's report S3, the client's survey S4; data as of 2026-08.
+- Tools: program recount of the market, share and unit-economics tables; fact-check against source snapshots; critic.
+- Coverage: 6 of 10 sourced table rows checked against snapshots; every computed cell recounted.
+
 Answer: launch only as a 3-month pilot — the economics are at the threshold (F4) and fall below it in the pessimistic scenario.
 
 ## Findings
@@ -41,6 +46,10 @@ Answer: launch only as a 3-month pilot — the economics are at the threshold (F
 - [assumption] A6 Individuals: 15 000 customers, 135 c.u. a month each — from the client's café delivery orders, no market data; flips only the TAM bottom-up gap.
 - [assumption] A7 Schools: 4 500 pupils with delivered meals, 150 c.u. a month each — estimate, no school data; flips only the TAM bottom-up gap.
 - [unverified] Order count by year — no data: S2 gives only money; check: an aggregator's order statistics.
+
+| Conclusion | If | Otherwise | Question to |
+|---|---|---|---|
+| Scale after the pilot: LTV/CAC 3.0 meets the threshold | [assumption] A1, A2 hold: margin 40 %, an office client stays 10 months | LTV/CAC falls to 1.4, the pessimistic scenario — stop after the pilot | The client's operations: margin and churn measured in the 3-month pilot |
 
 ## Sources
 

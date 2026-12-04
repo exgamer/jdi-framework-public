@@ -7,6 +7,11 @@ So what: too few orders to act on; repeat on a month of data.
 Confidence: low (8 orders, one week)
 Reproduce: Python 3.9+, data — the `records` list inside the orders script (appendix «Metrics»; no external source), no randomness
 
+How obtained:
+- Sources: the `records` list inside the orders script, data as of 2026-10-07
+- Tools: the orders script: filter, counts and reconciliation sums
+- Coverage: 8 of 10 records after excluding test ones
+
 ## Findings
 - 5 of 8 orders paid — by metrics «orders», «paid orders»
 

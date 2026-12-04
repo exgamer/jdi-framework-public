@@ -7,12 +7,21 @@ So what: too few issues to compare people; repeat on a quarter of sprints.
 Confidence: low (3 done issues, one sprint)
 Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», fetched 2026-02-10T00:00:00Z, JQL `updated >= 2026-01-01`, sha256 `0458c29af7366dbd433134407ae1fee910dea81b83642a1d6b2d80f13449abe2`
 
+How obtained:
+- Sources: the Jira board snapshot fetched 2026-02-10, issues updated since 2026-01-01
+- Tools: the team script over the snapshot: sprint story points, cycle time, reopens
+- Coverage: 3 of 3 done issues; 1 of them with a cut history
+
 ## Findings
 - The January sprint completed 4 SP of 8 committed — by its committed and completed SP (appendix «Metrics»)
-- Alice's cycle time median is 60 h, Bob's 120 h — within one reopened bug of Bob's, not a level — by metrics «cycle time median Alice, h», «cycle time median Bob, h», «reopen rate, %»
+- Alice's cycle time median is 60 h, Bob's 120 h — within one reopened bug of Bob's, not a level, see «Unverified and inexact» — by metrics «cycle time median Alice, h», «cycle time median Bob, h», «reopen rate, %»
 
 ## Unverified and inexact
 - [estimate] reopen rate 33.3 % — a lower bound: the history of CD-5 is cut, its reopens are not seen — check: fetch its full changelog and run the script again
+
+| Conclusion | If | Otherwise | Question to |
+|---|---|---|---|
+| the gap between Alice and Bob is one reopened bug, not a level | [estimate] the cut history of CD-5 hides no more reopens | rework is higher than counted; compare the people again | the analyst: fetch the full changelog of CD-5 and rerun the script |
 
 ## Limitations
 - 3 done issues and one sprint — a training sample: no comparison of people at this size, no interval

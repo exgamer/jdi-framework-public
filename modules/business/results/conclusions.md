@@ -2,6 +2,11 @@
 
 Period: <data period>. Geography: <country, region, city>. Currency: <currency and scale>.
 
+How obtained:
+- Sources: <kinds of sources from the list below; data as of YYYY-MM>
+- Tools: <program recount of the tables, fact-check against source snapshots, critic>
+- Coverage: <N of M sourced rows checked against snapshots | not measured — <reason>>
+
 Answer: <go | no-go | go if <conditions>> — <the findings and scenario it rests on>.
 
 ## Findings
@@ -28,6 +33,10 @@ Answer: <go | no-go | go if <conditions>> — <the findings and scenario it rest
 
 - [assumption] A1 <estimate without a source and what it rests on; which finding flips if it is wrong; how to check>.
 - [unverified] <requirements question without data: where it was searched; how to check>.
+
+| Conclusion | If | Otherwise | Question to |
+|---|---|---|---|
+| <a finding or the answer that rests on an item above> | [assumption] A1 <the fact it needs> | <what follows if the fact is wrong> | <who confirms and what exactly> |
 
 ## Sources
 

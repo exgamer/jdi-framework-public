@@ -2,6 +2,11 @@
 
 > Training data: figures are fictional.
 
+How obtained:
+- Sources: a statistics yearbook S1 and a market review S2; data as of 2026-06.
+- Tools: program recount of shares, growth, TAM/SAM/SOM by both methods.
+- Coverage: 3 of 6 sourced rows checked against snapshots; the bottom-up rows rest on assumptions.
+
 | segment | volume, m c.u. | share, % | source | date |
 |---|---|---|---|---|
 | offices | 54 | 60.0 | S2 | 2026-03 |
@@ -33,6 +38,10 @@ Bottom-up — each level from its own segment of buyers:
 ## Unverified and inexact
 
 - [unverified] The 20 % growth — order count or price: S2 does not separate them; check: an aggregator's order statistics for 2025–2026.
+
+| Conclusion | If | Otherwise | Question to |
+|---|---|---|---|
+| Demand grows: more office lunches ordered each year | [unverified] the 20 % growth is order growth, not price growth | Order count is flat; a new entrant takes share from the leaders | An aggregator: order counts for 2025 and 2026 |
 
 Assumptions A3, A4, A6, A7 of the bottom-up rows — items of the report's section «Unverified and inexact».
 
