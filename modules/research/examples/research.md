@@ -29,3 +29,6 @@ Not found: a managed service for queue B — not mentioned in the documentation 
 
 ## Findings
 - notifications: queue A — by the row «p99 latency»; holds while the vendors' figures hold — confidence: low (vendor figures, different hardware)
+
+## Unverified and inexact
+- [estimate] the latency gap between queue A and queue B — the vendors measured on different hardware, so only the order is known — check: a load test of both at 5K events per second on the same hardware

@@ -1,4 +1,4 @@
-# Unit economics: <product> (subscription; a physical point — results/unit-economics-point.md)
+# Unit economics: <product> (subscription; a physical point — the unit-economics-point form)
 
 | metric | value | unit | source | date |
 |---|---|---|---|---|
@@ -21,3 +21,13 @@
 |---|---|---|---|
 | ARPU | -20 | <calc> | calc |
 | CAC | 20 | <calc> | calc |
+
+## Unverified and inexact
+
+- [unverified] <what was not found: why; how to check>; nothing — «—».
+
+Assumptions <A1, A2, A3> of the rows — items of the report's section «Unverified and inexact».
+
+## Sources
+
+- S1 — <title, author or publisher>, <YYYY-MM>: https://<address>

@@ -93,7 +93,7 @@ Results without code (roles `factcheck`, `critic`).
 | `source-mismatch` | [ERROR] | A number, quote or period does not match the source | `sources.md`, `#cite` |
 | `source-stale` | [WARNING] | Data older than the task's data age without a "stale" mark | `sources.md`, `#fresh` |
 | `source-conflict-of-interest` | [WARNING] | An interested source not marked, or a conclusion resting only on it without lowered confidence | `sources.md`, `#interest` |
-| `assumption-hidden` | [ERROR] | An estimate without a source passed off as fact, the assumption not in a separate list | `sources.md`, `#none` |
+| `assumption-hidden` | [ERROR] | An unchecked, estimated or inexact claim in the body, not in the section «Unverified and inexact»: an estimate passed off as fact, a mark in a body line, a conclusion or a problem table row resting on an item of the section | `core/principles.md#checked-only`; `sources.md`, `#none` |
 | `conclusion-unsupported` | [ERROR] | A conclusion does not follow from the result's data or is stronger than it | `skills/jdi-critic/SKILL.md`, Step 2 |
 | `result-contradiction` | [ERROR] | Parts of the result contradict each other | `skills/jdi-critic/SKILL.md`, Step 2 |
 | `alternative-ignored` | [WARNING] | An obvious other explanation of the data is not named | `skills/jdi-critic/SKILL.md`, Step 2 |

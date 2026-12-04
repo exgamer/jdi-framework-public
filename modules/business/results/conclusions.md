@@ -6,11 +6,7 @@ Answer: <go | no-go | go if <conditions>> — <the findings and scenario it rest
 
 ## Findings
 
-- F1. <finding> (<file, table>) — confidence: <high | medium | low> (<why>).
-
-## Assumptions
-
-- A1. <estimate without a source and what it rests on; which finding flips if it is wrong>.
+- F1. <finding> (<which table, in words>) — confidence: <high | medium | low> (<why>).
 
 ## Alternative explanations
 
@@ -28,6 +24,12 @@ Answer: <go | no-go | go if <conditions>> — <the findings and scenario it rest
 
 - <what to validate in the field: footfall count, test sales, rent quotes>.
 
-## Missing
+## Unverified and inexact
 
-- <requirements question without data>.
+- [assumption] A1 <estimate without a source and what it rests on; which finding flips if it is wrong; how to check>.
+- [unverified] <requirements question without data: where it was searched; how to check>.
+
+## Sources
+
+- S1 — <title, author or publisher>, <YYYY-MM>: https://<address>
+

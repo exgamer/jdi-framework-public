@@ -356,7 +356,8 @@ theirs, a question to the product. Without it the next run shows the same.
    team's words>" --by "<who answered>"` per decision (the workspace's `.jdi/suppressions.json`: the next runs apply
    it by the finding's id; this run's `findings.jsonl` — at once, the clones may be gone). A disputed level — the test
    or the live step first, its record in `qa.md` of the run. The protection held — `audit.py decide <workspace> --task
-   T… --level <LEVEL> --proof "<its name in qa.md>" --reason … --by …`, the level by `#front`; this run only. The test
+   T… --level <LEVEL> --proof "<its name in qa.md>" --reason … --by …`, the level by `#front`; this run only; an
+   unverified finding (no task, section «Unverified and inexact») — `--finding <id>` instead of `--task`. The test
    went through the protection — no change. After `--level`, delete `triage.<id>` of these findings in `summary.json`
    (`decide` warns about it). Then `summary.json` — a risk,
    a plan row or a direction's light that rested only on the moved or excluded tasks: drop or rewrite it; then

@@ -69,11 +69,14 @@ Do not read the agents' `output_file` — only their handback report. After all 
 ### D1 — Confirmation by a test
 <a id="confirm-by-test"></a>
 
-The one place of this rule; review, fixes and QA link here. A [SECURITY] finding — its trace from input to the spot is clear — gets a status (a finding with an unclear trace is [WARNING] per `security.md#unconfirmed`, not test-confirmed by default):
+The one place of this rule; review, fixes and QA link here. A [SECURITY] finding — its trace from input to the spot is clear — gets a status (a finding with an unclear trace is [WARNING] per `security.md#unconfirmed`, not test-confirmed by default); an [ERROR] finding of an audit report gets one in the same column:
 - **confirmed by a test** — `<test file>::<test name>`;
 - **not confirmed — <reason>** (over the cap, a product decision, the test does not reach the spot);
 - **confirmed by a run on the stand** — the command and its date (`core/principles.md#env-runs`: a test stand the user named, each run — «yes»);
+- **by reading — rechecked by a second agent** — the code path to the consequence, traced again by another agent;
 - **by reading — not testable locally (<why>)** (no local stand, an external partner, production-only config).
+
+The first, third and fourth statuses make a finding checked (`core/principles.md#checked-only`). In an audit report any other finding goes to the section «Unverified and inexact»: no priority, out of the counts and tables.
 
 The test reproduces the attack in the project's test style (`testing.md`, "Levels": integration or e2e, in-process or against the local stand). It asserts the safe behavior, so it fails on the current code:
 - IDOR — a request with another owner's id expects 404/403, the data comes back;
@@ -99,13 +102,13 @@ Outcome:
 - Passes with the positive control passing — no hole: close the finding as a false positive (a line under the table with the test). Delete the test unless it pins a needed scenario (`testing.md#only-needed`).
 - Passes without a positive control, or the control fails — «not confirmed — the test does not reach the spot»; the finding stays.
 - Fails not by the assertion (build, fixture, environment) — not a confirmation: fix the test or set «not confirmed».
-- An unconfirmed finding is not dropped: it stays with its reason and its catalog level.
+- An unconfirmed finding is not dropped: it stays with its reason and its catalog tag — in an audit report, in the section «Unverified and inexact».
 
 In a fix (`/jdi-fix`, review fixes): a «not confirmed» [SECURITY] finding — the developer writes the reproducing test first, as `bugfix.md`, "Steps", item 2. The test passes before the fix with its positive control passing — a false positive: no code change, say so in the result; no control or it fails — the finding stays, the test is fixed. The hole is in the base commit (audit, inherited code, `/jdi-fix`) — the orchestrator runs `selfcheck.py prefix` (`bugfix.md`, "Check before the fix"). The hole is in the task's own uncommitted code — the developer's run before the fix, its output in the result.
 
 ### E — Report
 
-Format — as "Report" / "Persistence" in `review.md` (table "🔴 Security" with column "Confirmation" — status from D1, "Summary by category"), with `Type: security-audit`.
+Format — as "Report" / "Persistence" in `review.md` (table "🔴 Security" with column "Confirmation" — status from D1, "Summary by category"), with `Type: security-audit`. Before the `Not checked:` line — the section «Unverified and inexact» (`core/principles.md#checked-only`; no items — «—»): the unconfirmed findings (D1) with the mark `[unverified]`, what, why and how to check.
 The audit is a task: key `audit-<YYYY-MM-DD>[-N]` (that folder exists — the first free `-2`, `-3`…), folder — `workdir.task_dir`;
 report — `{TASKS}/<key>/security-audit.md`, deviation log — `{TASKS}/<key>/rules-log.md`; in a system audit — `<id>/security.md` of the run with the last column «Fix» (the audit direction, «Findings»). If the user asks for a table/Excel —
 use the `xlsx` skill, columns # / Area / Problem / Description / Code location / Priority / Fix,

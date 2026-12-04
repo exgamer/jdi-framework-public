@@ -8,7 +8,10 @@ a role result»): an empty or failed model answer is an error, not a result.
         orchestrator's acceptance call; a gated role (developer, `program` step performer) passing — no row: its
         acceptance row is written by `selfcheck.py gate --accept` (one acceptance — one row). `--dry-run` — an agent checking its own answer: the same checks, no row; an empty
         answer — a hint to pass it (`--answer FILE` or stdin), not a finding.
-      `rules-log.md` format findings — printed (exit 1), not charged to the role: no attempt row of their own
+      `rules-log.md` format findings — printed (exit 1), not charged to the role: no attempt row of their own; the same
+        for `brief.md:` (a report kind without the slot row `report.base`). Documents for people of the task folder
+        (`report.kinds` files, `security-audit.md`): the section of unchecked claims (`claims.py`), no internal references,
+        a spec `<stem>.json` beside a kind file, no html/pdf/docx without a spec (`people_problems`, any role)
   result.py mr <project root> <key> <number>
       — `{TASKS}/<key>/mr-<number>.md` of `/jdi-mr` (mr-threads.md, Step 4): `## ` headings only from the template. Exit 1 — fix; 2 — no `mr-<number>.md`
   result.py final <project root> <key>
@@ -66,6 +69,8 @@ DF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(DF / "tools" / "lang"))
 sys.path.insert(0, str(DF / "tools" / "journal"))
 sys.path.insert(0, str(DF / "tools" / "modules"))
+sys.path.insert(0, str(DF / "tools" / "guard"))
+import claims  # noqa: E402
 from journal import LOG_TYPES  # noqa: E402
 from workdir import task_dir  # noqa: E402
 from terms import TERMS, en, forms, is_term, rx, starts, which  # noqa: E402
@@ -165,8 +170,6 @@ def answer_problem(text: str | None) -> str | None:
 
 
 TAIL = 10  # the «Not checked» line among the answer's last non-empty lines: a summary cut before it lacks it
-# «Not checked: …», «**Not checked:**», «`Not checked:`», «Не проверено и почему:», a heading «## Not checked»
-NOT_CHECKED = re.compile(rf"^[\s>*_|#`-]*{rx('result.not-checked')}[*_`]*(?:\s*[:—–-]|\s+[^:\n]{{0,30}}:|\s*$)", re.I)
 
 
 def cut_problem(text: str | None) -> str | None:
@@ -175,7 +178,7 @@ def cut_problem(text: str | None) -> str | None:
     if not text or not text.strip():
         return None
     tail = [line for line in text.splitlines() if line.strip()][-TAIL:]
-    if any(NOT_CHECKED.match(line) for line in tail):
+    if any(claims.is_not_checked(line) for line in tail):
         return None
     return (f"the answer does not end with «{en('result.not-checked')}: <what and the risk>» (nothing — «"
             f"{en('result.not-checked')}: —»): cut off or incomplete (core/principles.md#not-checked)")
@@ -778,6 +781,50 @@ def fix_review_problems(folder: Path, review: str) -> list[str]:
     return [f"review.md: {why}, bug.md — {said}, no `bugfix-no-failing-test` finding (bugfix.md, «Bug fix review»)"]
 
 
+PEOPLE = ("security-audit.md",)  # core files for people besides the report kinds (slot `report.kinds`): the section only
+DOC_SUFFIXES = (".html", ".pdf", ".docx")
+BASE_SLOT = re.compile(r"`report\.base`")
+
+
+def people_files(project: Path, folder: Path) -> list[Path]:
+    """Files of the task folder for people: the report kinds (slot `report.kinds` over the project modules) and PEOPLE."""
+    sys.path.insert(0, str(DF / "tools" / "modules"))
+    from manifest import project_slot  # noqa: PLC0415
+    try:
+        kinds = [k for k in project_slot(project, "report.kinds") if isinstance(k, str)]
+    except (OSError, ValueError, KeyError, TypeError):
+        kinds = []
+    return [folder / n for n in dict.fromkeys(kinds + list(PEOPLE)) if (folder / n).is_file()]
+
+
+def people_problems(project: Path, folder: Path) -> list[str]:
+    """Documents for people in the task folder: each report-kind file — the section of unchecked claims, no internal
+    references, a spec `<stem>.json` beside it; `security-audit.md` — the section only; a top-level html/pdf/docx without a
+    spec — not built through `report.base`; a report kind without the slot row `report.base` in the brief's table
+    (`brief.md:` lines, like `rules-log.md:`, are not the role's fail)."""
+    out, kinds = [], []
+    for f in people_files(project, folder):
+        text = read(f)
+        if not text.strip():
+            continue
+        out += claims.problems(text, f.name)
+        if f.name in PEOPLE:
+            continue
+        kinds.append(f)
+        out += claims.self_contained(text, f.name, claims.task_labels(folder))
+        if not f.with_suffix(".json").is_file():
+            out.append(f"{f.name}: no {f.stem}.json beside it — a report is a spec built by `report.base` (slot `pdf.render`), "
+                       f"the Markdown comes from it")
+    for f in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if f.suffix.lower() in DOC_SUFFIXES and f.is_file() and not f.with_suffix(".json").is_file():
+            out.append(f"{f.name}: document for people not through `report.base` (spec `{f.stem}.json`, slot `pdf.render`)")
+    brief = folder / "brief.md"
+    if kinds and brief.is_file() and not BASE_SLOT.search(read(brief)):
+        out.append(f"brief.md: report file {kinds[0].name} but no row `report.base` in the slot table — rebuild the table "
+                   f"(`slots.py`) until the slot `report.base` is in it")
+    return out
+
+
 def artifact_problems(role: str, folder: Path) -> list[str]:
     out = []
     concept = role == "architect" and is_concept(folder)
@@ -801,6 +848,8 @@ def artifact_problems(role: str, folder: Path) -> list[str]:
                        f"a chain without code with slot chain.system-step ({step}) (approaches/process/analysis.md, format)")
     if role == "review":
         out += fix_review_problems(folder, read(folder / "review.md"))
+    if len(folder.parents) > 2:
+        out += people_problems(folder.parents[2], folder)
     return out
 
 
@@ -815,9 +864,10 @@ def final_problems(folder: Path) -> list[str]:
     if "/jdi-parallel" in text and len([x for x in text.splitlines() if x.strip()]) <= 3:  # «handed to /jdi-parallel: parts …»
         return []
     out = []
-    if not any(NOT_CHECKED.match(line) for line in text.splitlines()):
+    if not any(claims.is_not_checked(line) for line in text.splitlines()):
         out.append(f"result.md: no «{en('result.not-checked')}: <what and the risk>» line (nothing — «"
                    f"{en('result.not-checked')}: —»; core/principles.md#not-checked)")
+    out += claims.problems(text, "result.md")
     if not (folder / "usage.md").is_file() and not re.search(rx("result.spend-none"), text, re.I):
         out.append(f"result.md: no usage — `session.py spend` writes usage.md; no runtime.usage slot or it failed — "
                    f"«{en('result.spend-none')}» with the reason (skills/jdi/SKILL.md, Phase 7)")
@@ -928,7 +978,7 @@ def main():
         return 2
     found = art + [x for x in [answer_problem(answer)] if x] if not answer.strip() else \
         [x for x in [answer_problem(answer) or cut_problem(answer), length_problem(answer)] if x] + art
-    log = [x for x in found if x.startswith("rules-log.md:")]  # anyone may write the log: not the role's fail
+    log = [x for x in found if x.startswith(("rules-log.md:", "brief.md:"))]  # anyone may write the log: not the role's fail
     mine = [x for x in found if x not in log]
     if not a.dry_run and not mine and not log and gated(Path(a.project).resolve(), a.role):
         for line in role_notes(a.role, folder):

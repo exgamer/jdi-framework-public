@@ -5,7 +5,18 @@ Sample: orders from the script's `records`, excluding test ones (2 of 10 exclude
 Answer: 5 of 8 orders paid, conversion 62.5 %.
 So what: too few orders to act on; repeat on a month of data.
 Confidence: low (8 orders, one week)
-Reproduce: Python 3.9+, data — the `records` list inside `analysis/orders.py` (no external source), no randomness
+Reproduce: Python 3.9+, data — the `records` list inside the orders script (appendix «Metrics»; no external source), no randomness
+
+## Findings
+- 5 of 8 orders paid — by metrics «orders», «paid orders»
+
+## Unverified and inexact
+—
+
+## Limitations
+- 8 orders — a training sample, no trend conclusion can be drawn; no confidence interval at this size
+
+# Appendix: definitions and data
 
 ## Definitions
 
@@ -35,9 +46,3 @@ Reproduce: Python 3.9+, data — the `records` list inside `analysis/orders.py` 
 |---|---|---|---|
 | paid by channel, sum | 5 | 5 | `analysis/orders.py` |
 | after filter + excluded = all | 10 | 10 | `analysis/orders.py` |
-
-## Findings
-- 5 of 8 orders paid — by metrics «orders», «paid orders»
-
-## Limitations
-- 8 orders — a training sample, no trend conclusion can be drawn; no confidence interval at this size

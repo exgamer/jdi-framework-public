@@ -8,6 +8,12 @@
 |---|---|---|---|---|
 | <company> | <number from the table above> | <calc> | calc | — |
 | others | <total − listed> | <calc> | calc | — |
-| total | <market total from market.md> | 100.0 | calc | — |
+| total | <market total from the market report> | 100.0 | calc | — |
 
-Local data not available — "no data" in the cell and under the table: what was searched.
+## Unverified and inexact
+
+- [unverified] <local data not available — "no data" in the cell; here: what was searched; how to check>.
+
+## Sources
+
+- S1 — <title, author or publisher>, <YYYY-MM>: https://<address>

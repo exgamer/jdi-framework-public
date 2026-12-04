@@ -133,12 +133,18 @@ export function emptyText(out, child) {
 }
 
 // a role result ends with «Not checked: …» (core/principles.md#not-checked); forms — terms.py `result.not-checked`, the last
-// TAIL lines — as tools/guard/result.py cut_problem
+// TAIL lines — as tools/guard/result.py cut_problem; not the heading or one-line form of the section «Unverified and
+// inexact» (`claim.section`) and not a line led by a mark (`claim.*`) — as tools/guard/claims.py is_not_checked
 const NOT_CHECKED = /^[\s>*_|#`-]*(?:Not checked|Не проверено)[*_`]*(?:\s*[:—–-]|\s+[^:\n]{0,30}:|\s*$)/iu
+const SECTION = "(?:Unverified and inexact|Не проверено и неточно)"
+const SECTION_LINE = new RegExp(
+  `^\\s*#{1,6}\\s*[*_\`]*${SECTION}[*_\`]*\\s*:?\\s*$|^[\\s>*_|\`-]*${SECTION}[*_\`]*\\s*:`, "iu")
+const MARK = /\[(?:unverified|не проверено|не подтверждено|estimate|оценка|assumption|предположение|depends on prod|зависит от прода)\]/iu
+const isNotChecked = (l) => NOT_CHECKED.test(l) && !SECTION_LINE.test(l) && !MARK.test(l.slice(0, 40))
 const TAIL = 10
 export function cutText(out, child) {
   const lines = taskAnswer(out).split("\n").filter((l) => l.trim()).slice(-TAIL)
-  if (!lines.length || lines.some((l) => NOT_CHECKED.test(l))) return ""
+  if (!lines.length || lines.some(isNotChecked)) return ""
   return (
     "\n\nJDI: RESULT INCOMPLETE — the agent's answer does not end with \"Not checked: <what and the risk>\": cut off or " +
     `incomplete. Send it back once with the same task_id (${child || "?"}) to finish the summary by its template ` +

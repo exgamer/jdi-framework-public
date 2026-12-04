@@ -2,6 +2,8 @@
 
 File `{TASKS}/<key>/research.md`. `verify.py` parses the sections and labels below: do not rename.
 
+A report kind on the base of slot `report.base`. This Markdown is the source; beside it — the spec `research.json` of the same text, the PDF from it by slot `pdf.render` under the same name (`report.base`, «Result»).
+
 ```markdown
 # Research: <topic>
 
@@ -31,7 +33,12 @@ Not found: <what>. Searched: <queries, where, date>
 
 ## Findings
 - <scenario>: <option> — by rows <criteria>; holds under <conditions> — confidence: <high | medium | low> (<why>)
+
+## Unverified and inexact
+- [<mark>] <what> — <why not checked> — check: <how>
 ```
+
+- «Unverified and inexact» — after «Findings»: an item — a mark (`[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]`), what, why, how to check; none — «—». Marks — only here; a finding that rests on such an item goes here whole (`core/principles.md#checked-only`; `report.base`, «Checked only»).
 
 - A fact cell — the value and `[S<n>, YYYY-MM]` or `[S<n>, YYYY-MM-DD]`; no data — "—".
 - A source date — of the data (release, publication), not of the check (the check date — `accessed:` of the snapshot); never in the future; older than the data age — `stale: <reason>` on the line.

@@ -1,11 +1,13 @@
 {
   "name": "business",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "direction",
   "title": "Business analysis",
   "description": "Direction «business analysis»: market, competitors, unit economics, conclusions and recommendations — figures with sources and dates, recomputed by a program, checked by a fact-checker and a critic",
-  "requires": [],
+  "requires": [
+    "report"
+  ],
   "detect": [],
   "declares": {
     "business.results": {
@@ -35,6 +37,12 @@
       "results/conclusions.md"
     ],
     "business.sources": "sources.md",
+    "report.kinds": [
+      "conclusions.md",
+      "market.md",
+      "competitors.md",
+      "unit-economics.md"
+    ],
     "verify.commands": [
       "python3 {DF}/modules/business/verify.py <project root> <key>",
       "python3 {DF}/tools/facts/facts.py scan {TASKS}/<key>/ --changed",

@@ -156,8 +156,19 @@ term("facts.calc", "calc", "расчёт", "расчет",
      where="line mark of a computed total in a task result (approaches/process/sources.md, #mark)")
 term("facts.script", "script", "скрипт",
      where="line mark `script: <path>` — a number printed by a task script (approaches/process/sources.md, #mark)")
-term("facts.unverified", "unverified", "не подтверждено",
-     where="line mark of an unconfirmed fact in a final result (approaches/process/sources.md, #final)")
+# claims: the section of unchecked and inexact statements and its marks (core/principles.md#checked-only; tools/guard/claims.py);
+# a mark is written in square brackets, the forms below are inside them
+term("claim.section", "Unverified and inexact", "Не проверено и неточно",
+     where="heading (or a one-line `<heading>: …`) of the section before `Not checked:` in a result for people (core/principles.md#checked-only)")
+term("claim.unverified", "unverified", "не проверено", "не подтверждено",
+     where="mark `[unverified]` of an unconfirmed statement (core/principles.md#checked-only); facts.py: line mark of an unconfirmed fact (sources.md, #final)")
+term("claim.appendix", "Appendix", "Приложение", "Приложения",
+     where="heading (prefix) of a task appendix in a result for people: claims.py `self_contained` skips it")
+term("claim.where", "Where", "Где",
+     where="a table column of a code location in a result for people: claims.py `where_cell` — a path without `:<line>` allowed in its cells")
+term("claim.estimate","estimate", "оценка", where="mark `[estimate]` of an inexact figure (core/principles.md#checked-only)")
+term("claim.assumption", "assumption", "предположение", where="mark `[assumption]` of a statement taken on trust; facts.py `A<n>` (core/principles.md#checked-only)")
+term("claim.prod", "depends on prod", "зависит от прода", where="mark `[depends on prod]` of a statement only the live system can confirm (core/principles.md#checked-only)")
 term("facts.no-data", "no data", "нет данных",
      where="text in a result when nothing was found (approaches/process/sources.md, #none, #no-web)")
 term("facts.outcome-no", "no", "нет",
@@ -716,6 +727,8 @@ term("report.conf.test", "confirmed by a test", "подтверждено тес
 term("report.conf.not", "not confirmed", "не подтверждено", where=_REP + ": «Confirmation» status, then `— <reason>`")
 term("report.conf.stand", "confirmed by a run on the stand", "подтверждено запуском на стенде",
      where=_REP + ": «Confirmation» status, then the command and its date (core/principles.md#env-runs)")
+term("report.conf.rechecked", "by reading — rechecked by a second agent", "по чтению — перепроверено вторым агентом",
+     where=_REP + ": «Confirmation» status — the code path to the consequence traced again by another agent (security-audit.md#confirm-by-test)")
 term("bug.prefix.not-run", "did not run", "не запускалось", "не запустилось", where="bug.md «Test»: the pre-fix copy check did not run "
      "(approaches/process/bugfix.md, item 2; tools/guard/result.py)")
 term("bug.prefix.line", "Check on the pre-fix copy", "Проверка на копии до исправления", where="bug.md «Test»: the line of the pre-fix "

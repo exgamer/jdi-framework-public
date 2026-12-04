@@ -10,6 +10,7 @@ Reports a team or a manager builds from a task tracker, with metric definitions 
 - Time — the median and p85 with n, not the mean: cycle time is skewed by a few long issues; calendar hours — said so.
 - Story points — a team's own scale: not compared across teams, not summed with hours; issues without points — counted and named.
 - A trend — at least 6 sprints or 3 months; fewer — values without a «trend».
+- A number the snapshot cannot fully support (a cut issue history, issues without points or without a development status) — an item of the report's section «Unverified and inexact» with its mark, not a finding (result form, slot `data.result`; `core/principles.md#checked-only`).
 - A metric is a question to the team, not a target: a velocity or count target gets inflated points and split issues (Goodhart) — a finding names what to ask, not who to blame.
 
 <a id="velocity"></a>

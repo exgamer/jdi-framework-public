@@ -1,11 +1,27 @@
-# Report: sprint `S1` velocity and flow per developer (training example of module jira-reports)
+# Report: January sprint velocity and flow per developer (training example of module jira-reports)
 
 Period: 2026-01-01 — 2026-01-31
 Sample: board «CarcityDev» snapshot, issues without subtasks done in the period, 3 issues; developers Alice and Bob named at the user's request (requirements)
-Answer: sprint `S1` completed 4 of 8 committed SP, say/do 37.5 %; Alice closed 2 issues, Bob 1, cycle time median 96 h, `p85` 120 h (n = 3; История 96 h, n = 1; Баг median 72 h, `p85` 120 h, n = 2). Only tracked work is counted (reviews, help, meetings are not); Alice's mix is an История and a Баг, Bob's one Баг — compare within a type, not the totals.
+Answer: the January sprint completed 4 of 8 committed SP, say/do 37.5 %; Alice closed 2 issues, Bob 1, cycle time median 96 h, `p85` 120 h (n = 3; История 96 h, n = 1; Баг median 72 h, `p85` 120 h, n = 2). Only tracked work is counted (reviews, help, meetings are not); Alice's mix is an История and a Баг, Bob's one Баг — compare within a type, not the totals.
 So what: too few issues to compare people; repeat on a quarter of sprints.
 Confidence: low (3 done issues, one sprint)
 Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», fetched 2026-02-10T00:00:00Z, JQL `updated >= 2026-01-01`, sha256 `0458c29af7366dbd433134407ae1fee910dea81b83642a1d6b2d80f13449abe2`
+
+## Findings
+- The January sprint completed 4 SP of 8 committed — by its committed and completed SP (appendix «Metrics»)
+- Alice's cycle time median is 60 h, Bob's 120 h — within one reopened bug of Bob's, not a level — by metrics «cycle time median Alice, h», «cycle time median Bob, h», «reopen rate, %»
+
+## Unverified and inexact
+- [estimate] reopen rate 33.3 % — a lower bound: the history of CD-5 is cut, its reopens are not seen — check: fetch its full changelog and run the script again
+
+## Limitations
+- 3 done issues and one sprint — a training sample: no comparison of people at this size, no interval
+- 1 issue with a cut history not read in full — its rework is not counted
+- The tester who took an issue after review is not its developer: attribution by `flow.developer`
+
+# Appendix: definitions and data
+
+The sprint `S1` in the metric names — the board's January sprint.
 
 ## Definitions
 
@@ -51,12 +67,3 @@ Reproduce: snapshot `analysis/data/jira-snapshot.json` of board «CarcityDev», 
 | check | value | expected | script |
 |---|---|---|---|
 | done by developers, sum | 3 | 3 | `analysis/team.py` |
-
-## Findings
-- Sprint `S1` completed 4 SP of 8 committed — by metrics «S1 committed, SP», «S1 completed, SP»
-- Alice's cycle time median is 60 h, Bob's 120 h — within one reopened bug of Bob's, not a level — by metrics «cycle time median Alice, h», «cycle time median Bob, h», «reopen rate, %»
-
-## Limitations
-- 3 done issues and one sprint — a training sample: no comparison of people at this size, no interval
-- 1 issue with a cut history not read in full — its rework is not counted
-- The tester who took an issue after review is not its developer: attribution by `flow.developer`

@@ -24,3 +24,14 @@
 | ARPU | -20 | 4.2 | calc |
 | CAC | 20 | 4.0 | calc |
 | margin, % | -20 | 4.2 | calc |
+
+## Unverified and inexact
+
+—
+
+Assumptions A1, A2, A5 of the margin, lifetime and scenario rows — items of the report's section «Unverified and inexact»: the payback and LTV/CAC here are a model on them.
+
+## Sources
+
+- S2 — "Food delivery" review, training agency "Review-T", 2026-03: https://example.org/edu/delivery-review
+- S4 — Survey of 200 office workers, commissioned by the client (interested), 2026-08: https://example.net/edu/survey

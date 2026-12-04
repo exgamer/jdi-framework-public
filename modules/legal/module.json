@@ -1,11 +1,13 @@
 {
   "name": "legal",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "direction",
   "title": "Legal documents",
   "description": "Direction «contract review»: contract type, all points with default law, rated risks, redline proposals with fallback, jurisdiction specifics — not a substitute for a lawyer",
-  "requires": [],
+  "requires": [
+    "report"
+  ],
   "detect": [],
   "declares": {
     "legal.result": {
@@ -27,6 +29,9 @@
     "review.tags": "review-tags.md",
     "legal.result": "results/legal-review.md",
     "legal.jurisdiction": "jurisdictions/kz.md",
+    "report.kinds": [
+      "legal-review.md"
+    ],
     "verify.commands": [
       "python3 {DF}/modules/legal/verify.py <project root> <key>",
       "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"

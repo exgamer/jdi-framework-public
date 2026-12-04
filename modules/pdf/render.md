@@ -27,7 +27,7 @@ heading (`"landscape": true` — its pages A4 landscape: for tables of 5+ column
 portrait pages); the running header — the stamp and the title, the footer — «N / M». A level word `[SECURITY]`…`[INFO]` in text
 is a coloured pill. Navigation — «Navigation and cross-references» below. Design rules — «Look» below.
 
-`title` and `sections` are required; `state` — the checked state (`core/principles.md#checked-state`); `lang` — `ru` (default) or `en`, the labels of the page and of the messages; `stamp` — a classification mark (e.g. «Конфиденциально») above the title and in the page margin; `recipients` — a list of who receives the document, under it; `running` — the running header (default — the stamp and the title; a long title — a short one here); `badges` — dictionaries of badge words: `{"<name>": {"<word>": "<colour>"}}`, a colour — `red`, `orange`, `yellow`, `green`, `blue`, `grey` (a traffic light: `{"light": {"красный": "red", "жёлтый": "yellow", "зелёный": "green", "не проверено": "grey"}}`). A block has `type`:
+`title` and `sections` are required; `state` — the checked state (`core/principles.md#checked-state`); `lang` — `ru` (default) or `en`, the labels of the page and of the messages; `stamp` — a classification mark (e.g. «Конфиденциально») above the title and in the page margin; `recipients` — a list of who receives the document, under it; `running` — the running header (default — the stamp and the title; a long title — a short one here); `badges` — dictionaries of badge words: `{"<name>": {"<word>": "<colour>"}}`, a colour — `red`, `orange`, `yellow`, `green`, `blue`, `grey` (a traffic light: `{"light": {"красный": "red", "жёлтый": "yellow", "зелёный": "green", "не проверено": "grey"}}`); the names `level` and `claim` are built in — a spec cannot define them. A block has `type`:
 
 | Type | Fields | Output |
 |---|---|---|
@@ -40,6 +40,13 @@ is a coloured pill. Navigation — «Navigation and cross-references» below. De
 | `stats` | `items` — `[{label, value, tone, note}]`, `tone` — `security`, `error`, `warning`, `info`, `good`, `neutral`; `caption` | big number tiles in a row — the card of the first page |
 | `image` | `file` — a path from the spec's folder; `caption`, `alt` | a PNG, JPEG or WebP (by its first bytes) embedded as a data URI; the file must lie inside the root (`build --root <dir>`, default — the spec's folder; `..` counted), with no symbolic link from the root to it, up to 3 MB, 12 MB for all images of the document; otherwise the line «image not shown: <reason>», the document is built |
 | `pagebreak` | — | a new page |
+
+## <a id="claims"></a>Unchecked and inexact statements
+
+A spec is a document for people (`core/principles.md#checked-only`); `check` (and `build`) require:
+- **The section** «Unverified and inexact» (`Не проверено и неточно`): a top section titled so, or a `#` heading of a text block with that title. No section — `sections: no section «…»`; nothing to say — the section holds one line «—». The section is read by `tools/guard/claims.py`, the same reader as the result check.
+- **Marks only in the section.** A mark `[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]` (a Russian form too, any case) in a text, a cell or any other string outside the section — an error with the block path. The page draws a mark as a badge of the built-in dictionary (a dot and the word): unverified — grey, estimate — yellow, assumption — blue, depends on prod — orange; Markdown keeps the mark as written, the section is a `##` section.
+- **No task-internal references** outside the sections «Sources» and «Appendix»: `R<n>`, `AC<n>`, `S<n>.a`, `T<n>`, `L<n>`, `Q<n>`, `I<n>`, `B-<n>`, `D-<n>`, `O-<n>`, `{TASKS}/`, a path to `.md`/`.sh`/`.py` without `:<line>`; `S<n>` — only with a «Sources» section. `file:line`, code blocks and URLs are allowed. Say it in words.
 
 ## Navigation and cross-references
 

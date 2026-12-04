@@ -70,7 +70,7 @@ Then the list below goes to `{TASKS}/<key>/result.md`; in chat — as in `/jdi`,
 - the same defect in neighboring places — fixed / out of scope; impact — what was run;
 - corrupted data — what the bug could write, how to find it, how to restore (`bug.md`, "Corrupted data"): on stage/prod — a ready command for a human, locally — the question "run it?", on "yes" you run it yourself, each operation separately (`bugfix.md`, "Steps", item 7);
 - the verdict of the independent AI review (`/jdi`, Phase 7: "independent AI review", not "review passed"); out of scope — what is proposed separately;
-- the line `Not checked: <what and the risk>` (`{DF}/core/principles.md#not-checked`);
+- the section «Unverified and inexact» (`{DF}/core/principles.md#checked-only`; no items — «—»), then the line `Not checked: <what and the risk>` (`{DF}/core/principles.md#not-checked`);
 - `--hotfix` — branch from the hotfix base and a line about carrying the fix over per the organization's branch flow (slot `org.git`); no slot or no base — Phase 2 (`git.md#fallback`); a library package — `--hotfix` does not apply, branch from `main`;
 - usage — `python3 {DF}/tools/usage/session.py spend <project root> --task <key> --task-kind fix --route fix` (slot `runtime.usage`; none — "spend not measured"), a line in the result;
 - ready to commit: branch and message per `{DF}/approaches/process/git.md` and slot `org.git` (task artifacts — `git.md`, "Commits"), no Claude/AI signatures (`{DF}/core/principles.md`, "Git"). **Commit and push — only after an explicit "yes"**; the MR — `git.md#mr-open` (a question only with slot `host.open`, else the draft stays in `result.md`).

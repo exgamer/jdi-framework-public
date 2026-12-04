@@ -651,6 +651,18 @@ def main(argv=None):
             problems.append(f"{where}: a hosting module has empty requires — it does not sit on a stack")
         if m.get("kind") == "tracker" and m.get("requires"):
             problems.append(f"{where}: a tracker module has empty requires — it belongs to no direction")
+        if "always" in m:  # R18: installed with every project — a tool module without detection, on «always» modules only
+            if not isinstance(m["always"], bool):
+                problems.append(f"{where}: always — need true or false")
+            elif m["always"]:
+                if m.get("kind") != "tool":
+                    problems.append(f"{where}: always — only a tool module is installed with every project")
+                problems += [f"{where}: an always module has no {f} — it is installed with every project"
+                             for f in ("detect", "default") if m.get(f)]
+                dependencies = m.get("requires", [])
+                if isinstance(dependencies, list):
+                    problems += [f"{where}: always module requires {r} — it must be always too"
+                                 for r in dependencies if isinstance(r, str) and r in allm and allm[r].get("always") is not True]
         if m.get("kind") == "tool":  # core/modules.md, «Tool module»
             problems += [f"{where}: a tool module has no {f} — it comes by the project list or a chain"
                          for f in ("detect", "default") if m.get(f)]

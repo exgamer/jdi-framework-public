@@ -21,4 +21,12 @@
 
 Top-down: <total market → the served part → the reachable share, sources>. Bottom-up: <customers × purchases × check × period, assumptions>.
 
-What was not found and source discrepancies — as text under the tables.
+## Unverified and inexact
+
+- [unverified] <what was not found or where sources disagree: why; how to check>.
+
+Assumptions <A1, A2> of the rows — items of the report's section «Unverified and inexact».
+
+## Sources
+
+- S1 — <title, author or publisher>, <YYYY-MM>: https://<address>

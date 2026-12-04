@@ -132,7 +132,8 @@ from files.
       — against the previous run with `findings.jsonl` (`findings.delta`): new / fixed / open by id, else by the tag,
         the file name and a similar text (`moved` — the file or line changed), `relevel` — open with another level (the
         method changed it), `scope` — gone because its tool did not run again or a dependency folder (not fixes),
-        `repos_moved` — repositories whose commit changed → `delta.json`; no previous run — done with «first run»
+        `repos_moved` — repositories whose commit changed → `delta.json`; an unverified [SECURITY]/[ERROR] — in none
+        of them (`unverified_new` — a count without a level); no previous run — done with «first run»
   audit.py tasks <ws> [--key KEY] [--set T<n>|KEY FIELD=VALUE … [--set …]]
       — a draft task list from the open findings of `findings.jsonl`: one task per component and tag (its findings with
         `fix`), priority — by the highest level (`score.json` `priority`), order — [SECURITY], the links between services
@@ -153,10 +154,11 @@ from files.
         rest): the audited commit, the findings from the repository root with the fix, «done when», limits (check the
         finding still holds, only this task, no commit or push without «yes»); a task of no one repository («system») —
         a list in `README.md` to agree between the teams first
-  audit.py decide <ws> [--key KEY] --task T… (--status false-positive|accepted-risk|wont-fix --until YYYY-MM-DD |
-                  --owner devops|platform|product | --level LEVEL --proof TEXT) --reason TEXT --by WHO
+  audit.py decide <ws> [--key KEY] (--task T… | --finding ID…) (--status false-positive|accepted-risk|wont-fix
+                  --until YYYY-MM-DD | --owner devops|platform|product | --level LEVEL --proof TEXT) --reason TEXT --by WHO
       — `--level` — a level moved on a proof (Phase 8 test or live step, a line of `qa.md`): the level of the tasks'
-        findings in `findings.jsonl` only, no suppression; the level outside the tag's catalog row or no proof — refused
+        findings in `findings.jsonl` only, no suppression; the level outside the tag's catalog row or no proof — refused;
+        `--finding` — by the finding's id: an unverified [SECURITY]/[ERROR] has no task (`tasks` lists their ids)
       — a decision on tasks (the team's answer to the report, `/jdi-audit respond`; the coordinator's «platform» or
         «product» in Phase 10): one exception per finding of the tasks into the workspace's `.jdi/suppressions.json`
         (`findings.py suppress`): a status — suppressed until the date; an owner — open, outside the component's score
@@ -233,6 +235,8 @@ sys.path.insert(0, str(DF / "tools" / "guard"))
 from leaks import TEST_PATH as TEST_FILE, redact  # noqa: E402
 from untrusted import mark as trust, settings  # noqa: E402
 sys.path.insert(0, str(DF / "tools" / "systems"))
+sys.path.insert(0, str(DF / "tools" / "lang"))
+from terms import forms, rx  # noqa: E402  (the claim marks and the section's title: one dictionary)
 import repo_url  # noqa: E402  (the one parser of an address with credentials: stderr of git, the state's `repo`, the same-commit line)
 _spec = importlib.util.spec_from_file_location("deps_origin", DF / "tools" / "deps" / "origin.py")  # by the path: the
 _origin = importlib.util.module_from_spec(_spec)  # name «origin» is taken by a proof next to an importer, deps/ has audit.py
@@ -500,8 +504,9 @@ LIMITS = {"about": 60, "purpose": 12, "scenario": 15, "what": 20, "fix": 12, "ve
 PAGES = {"main": (6, 8), "evidence": (3, 5)}  # pages of the main part and of the evidence appendix
 RISKS = (5, 12)  # system risks of `summary.json`
 COMMON_BRIEF = ("Every agent of Phases 6–7: the findings tables — as `approaches/process/review.md`, «Persistence» (a "
-                "`## ` section per level, the tag in `Vulnerability`/`Category`, `Confirmation` for [SECURITY]) plus a last "
-                "column `Fix`; "
+                "`## ` section per level, the tag in `Vulnerability`/`Category`, `Confirmation` for [SECURITY] and [ERROR], the "
+                "statuses of `security-audit.md#confirm-by-test`: one without a proof goes to the report's section "
+                "«Unverified and inexact», without a level) plus a last column `Fix`; "
                 "Description and Fix — in the report's language (the line «Report language» above): Description — "
                 f"one sentence of up to {LIMITS['what']} words, what is wrong and what it leads to; Fix — up to "
                 f"{LIMITS['fix']} words; a fix that changes a contract with a side outside the audit (an API not in "
@@ -2094,7 +2099,7 @@ def report_rows(path: Path, rid: str, notes: list[str] | None = None, headed: bo
         row = {"tag": tag, "level": row_level, "file": (f"{rid}/{file}" if rid else file) if file and file != "—" else "",
                "line": int(first.group()) if first else 0, "what": cell("what"), "source": "audit"}
         conf = cell("confirmation")
-        if row_level == "[SECURITY]" and conf:
+        if row_level in ("[SECURITY]", "[ERROR]") and conf:  # an [ERROR] without a proof goes to the report's section
             row["confirmation"] = conf
         if cell("fix") not in ("", "—"):
             row["fix"] = cell("fix")
@@ -2329,18 +2334,26 @@ def cmd_delta(ws: Path, a) -> int:
         not_run = not_run_of(lines_of(run / "scan" / "not-run.txt"))
     gone = gone_of(before_rows, not_run)
     res = delta(before_rows, after_rows, lambda f: f["id"] in gone)
+    # an unverified [SECURITY]/[ERROR] (`proven`) is out of the counts and tables with a level here as in the report:
+    # new, open, moved, relevel — by its row of this run; fixed, scope — by its row of the previous run
+    hide_after = {f["id"] for f in after_rows if f not in proven_rows([f])}
+    hide_before = {f["id"] for f in before_rows if f not in proven_rows([f])}
+    unproven = len([f for f in res["new"] if f["id"] in hide_after])
+    res = {k: [f for f in v if f["id"] not in (hide_before if k in ("fixed", "scope") else hide_after)]
+           for k, v in res.items()}
     before = {r["id"]: r.get("commit") for r in json.loads((prev / "state.json").read_text(encoding="utf-8"))["repos"]} \
         if (prev / "state.json").is_file() else {}
     moved = [{"id": r["id"], "before": before.get(r["id"]), "after": r.get("commit")} for r in state["repos"]
              if before.get(r["id"]) != r.get("commit")]
     keep = ("id", "tag", "level", "file", "was", "was_level")
-    out = {"before": prev.name, "after": run.name, "repos_moved": moved,
+    out = {"before": prev.name, "after": run.name, "repos_moved": moved, "unverified_new": unproven,
            **{k: [{x: f[x] for x in keep if x in f} | {"file": f.get("file", "")} for f in v] for k, v in res.items()}}
     (run / "delta.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     save_state(run, state, "delta")
     print(f"delta {prev.name} → {run.name}: new {len(res['new'])}, fixed {len(res['fixed'])}, open {len(res['open'])} "
           f"(file or line moved {len(res['moved'])}, level changed by the method {len(res['relevel'])}); "
-          f"gone with the scope {len(res['scope'])} (not fixes); repositories moved {len(moved)} — {run / 'delta.json'}")
+          f"gone with the scope {len(res['scope'])} (not fixes); repositories moved {len(moved)}; unverified new {unproven} "
+          f"(no level, out of the counts) — {run / 'delta.json'}")
     print("\n".join(bounded([f"new: {f['level']} {f['tag']} {f.get('file', '')}" for f in res["new"]],
                             str(run / "delta.json"))))
     return 0
@@ -2546,7 +2559,23 @@ def effort_rule(fs: list[dict], own: bool, c: dict) -> str:
 
 
 BUCKETS = ("urgent", "backlog", "optional")  # the findings' triage — slot `audit.assessment`, `#triage`
-CONFIRMED_TEST = re.compile(r"(?i)^(?:confirmed|подтвержден)")
+CONFIRMED_TEST = re.compile(r"(?i)^(?:confirmed|подтвержден)")  # a test or a run on the stand (`security-audit.md#confirm-by-test`)
+RECHECKED = re.compile(r"(?i)^" + rx("report.conf.rechecked"))  # a second agent traced it again
+
+
+def proven(f: dict) -> bool:
+    """A finding that may stand at its level (`security-audit.md#confirm-by-test`, `core/principles.md#checked-only`):
+    not [SECURITY]/[ERROR]; or a test, a run on the stand, a reading rechecked by a second agent; or a level moved on a
+    proof (`decide --level --proof`). Else it goes to the section «Unverified and inexact», without a level."""
+    if f.get("level") not in ("[SECURITY]", "[ERROR]") or f.get("proof"):
+        return True
+    conf = str(f.get("confirmation") or "").strip()
+    return bool(CONFIRMED_TEST.match(conf) or RECHECKED.match(conf))
+
+
+def proven_rows(rows: list[dict]) -> list[dict]:
+    """The rows without the open findings that are not proven — what counts, triage and the tasks are built from."""
+    return [f for f in rows if f.get("status", "open") != "open" or proven(f)]
 
 
 def triage(rows: list[dict], comps: dict, tasks: list[dict], summ: dict, c: dict) -> dict:
@@ -2832,7 +2861,7 @@ def decide_level(run: Path, a, ids: list[str]) -> int:
                       "level_reason": a.reason})
             hit += 1
     path.write_text("".join(json.dumps(f, ensure_ascii=False) + "\n" for f in rows), encoding="utf-8")
-    print(f"level: {hit} finding(s) of {', '.join(a.task)} {'/'.join(sorted(was))} → {a.level} (proof: {a.proof.strip()}); "
+    print(f"level: {hit} finding(s) of {', '.join(a.task or a.finding)} {'/'.join(sorted(was))} → {a.level} (proof: {a.proof.strip()}); "
           "then audit.py tasks, report")
     triage_of = load_summary(run).get("triage")
     stale = sorted(want & set(triage_of)) if isinstance(triage_of, dict) else []
@@ -2842,7 +2871,22 @@ def decide_level(run: Path, a, ids: list[str]) -> int:
 
 
 def cmd_decide(ws: Path, a) -> int:
+    """`--task T…` — the findings of the tasks; `--finding ID…` — findings by id, also the unverified ones that have no task
+    (`proven`): their level is proven by `--level --proof`."""
     run = run_dir(ws, a.key)
+    if bool(a.task) == bool(a.finding):
+        print("decide: --task T… or --finding ID… — one of them", file=sys.stderr)
+        return 2
+    if a.finding:
+        path = run / "findings.jsonl"
+        if not path.is_file():
+            raise LookupError(f"{run.name}: no findings.jsonl — audit.py merge first")
+        have = {f.get("id") for f in json_rows(path)}
+        unknown = [x for x in a.finding if x not in have]
+        if unknown:
+            raise LookupError(f"decide: no such finding in findings.jsonl — {', '.join(unknown)}")
+        ids = list(dict.fromkeys(a.finding))
+        return decide_level(run, a, ids) if a.level or a.proof is not None else decide_rows(ws, run, a, ids)
     if not (run / "tasks.json").is_file():
         raise LookupError(f"{run.name}: no tasks.json — audit.py tasks first")
     tasks = {t["id"]: t for t in json.loads((run / "tasks.json").read_text(encoding="utf-8"))}
@@ -2850,15 +2894,18 @@ def cmd_decide(ws: Path, a) -> int:
     if unknown:
         raise LookupError(f"decide: no such task — {', '.join(unknown)}")
     ids = [f["id"] for x in a.task for f in tasks[x]["findings"]]
-    if a.level or a.proof is not None:
-        return decide_level(run, a, ids)
+    return decide_level(run, a, ids) if a.level or a.proof is not None else decide_rows(ws, run, a, ids)
+
+
+def decide_rows(ws: Path, run: Path, a, ids: list[str]) -> int:
+    """`decide --status/--until/--owner`: the workspace's suppressions of the findings, applied to this run at once."""
     for fid in ids:
         suppress(ws, fid, a.status or "", a.reason, a.by, a.until or "", a.owner or "")
     path = run / "findings.jsonl"  # applied to this run at once: `merge` after `clean` has no clones to key the rows by
     rows = apply(json_rows(path), ws)
     path.write_text("".join(json.dumps(f, ensure_ascii=False) + "\n" for f in rows), encoding="utf-8")
-    print(f"decided: {len(ids)} finding(s) of {', '.join(a.task)} → {ws / '.jdi' / 'suppressions.json'}, applied to "
-          f"{path.name}; then audit.py tasks, report")
+    print(f"decided: {len(ids)} finding(s) of {', '.join(a.task or a.finding)} → {ws / '.jdi' / 'suppressions.json'}, "
+          f"applied to {path.name}; then audit.py tasks, report")
     return 0
 
 
@@ -2876,7 +2923,8 @@ def cmd_tasks(ws: Path, a) -> int:
         set_fields(old, {t["id"]: t["key"] for t in was}, getattr(a, "set", None) or [])
     elif getattr(a, "set", None):
         raise LookupError(f"{run.name}: no tasks.json — audit.py tasks first, then --set")
-    rows, comps = json_rows(run / "findings.jsonl"), components(ws, state)
+    every, comps = json_rows(run / "findings.jsonl"), components(ws, state)
+    rows = proven_rows(every)
     tasks = build_tasks(rows, comps, old, ws, lang)
     task_buckets(tasks, triage(rows, comps, tasks, load_summary(run), sc.conf()), sc.conf())
     names, x = TEXT[lang]["buckets"], task_tx(lang)
@@ -2913,6 +2961,12 @@ def cmd_tasks(ws: Path, a) -> int:
     if urgent:  # why each is urgent: a risk of summary.json moves a task here — the link is seen, not a side effect
         print("urgent because:")
         print("\n".join(bounded([f"- {t['id']} → {t.get('why', 'coordinator')}" for t in urgent], str(run / "tasks.json"))))
+    unproven = [f for f in every if f not in rows]
+    if unproven:  # no task: a proof recorded in qa.md moves the level by the finding's id
+        print(f"unverified: {len(unproven)} [SECURITY]/[ERROR] finding(s) without a proof — no task, the report's section "
+              "«Unverified and inexact»; a proof in qa.md — `decide --finding <id> --level <LEVEL> --proof \"<its name>\"`")
+        print("\n".join(bounded([f"- {f['id']} {f.get('level')} {f.get('tag', '')} {f.get('file', '')}"
+                                 + (f":{f['line']}" if f.get("line") else "") for f in unproven], str(run / "findings.jsonl"))))
     if state.get("level_questions"):
         print(f"WARNING: {len(state['level_questions'])} level question(s) of merge not decided — retag or "
               "`merge --level <id>=catalog|<tag>`, then merge and tasks again")
@@ -3024,7 +3078,7 @@ TEXT = {
            "consequence": "Последствие", "ids": "Задачи", "no_risks": "Открытых рисков нет.",
            "outside": "Вне компонента", "outside_note": "Находки, которые команда компонента не исправляет сама: причина — в общем пакете или ките платформы, или исправление — выбор поведения для продукта. Остаются на виду, в оценку и букву не входят.",
            "owner_col": "Чьё", "owners": {"devops": "DevOps", "platform": "платформа", "product": "вопрос продукту", "team": "команда"},
-           "capped": "буква ограничена открытым [SECURITY]: {ids}", "outside_why": "Причина",
+           "capped": "буква ограничена открытым [SECURITY], задачи: {ids}", "outside_why": "Причина",
            "needs_note": "* — исправление зависит от другой стороны связи вне аудита, трудоёмкость — если она подтвердит: {items}.",
            "cross": "Между сервисами", "link": "Откуда → куда", "channel": "Канал", "auth": "Авторизация",
            "verdict_col": "Вердикт", "verdicts": {"ok": "OK", "risk": "РИСК", "bad": "ПЛОХО", "none": "не указан"},
@@ -3080,6 +3134,10 @@ TEXT = {
            "letters": {"areas": "А", "ux": "Б", "tests": "В", "pd": "Г", "c4": "Д", "tasks": "Е", "evidence": "Ж"},
            "reader_none": "Открытых находок нет.", "level": "Уровень", "problem": "Проблема", "what": "Что не так",
            "fix": "Исправление", "confirmation": "Подтверждение", "good": "Хорошо: {text}",
+           "why_unproven": "Почему не проверено", "how_check": "Как проверить", "no_conf": "нет подтверждения",
+           "read_only": "по чтению без перепроверки вторым агентом",
+           "how_test": "тест, который воспроизводит проблему на текущем коде, или путь по коду, перепроверенный вторым агентом",
+           "unproven_note": "Ещё {n} — в разделе «{section}»: без уровня, вне счётчиков и таблиц.",
            "places": "{n} {word}, напр. {first}", "place_words": ("место", "места", "мест"),
            "secrets": "Секреты в репозиториях", "repo": "Репозиторий", "commits_col": "Коммиты", "act_col": "Действие",
            "secret_what": "{kind} в {files}", "secret_live": "Сменить ключ: значение осталось в истории git",
@@ -3301,7 +3359,7 @@ TEXT = {
            "consequence": "Consequence", "ids": "Tasks", "no_risks": "No open risks.",
            "outside": "Outside the component", "outside_note": "Findings the component's team does not fix itself: the cause is in a shared package or the platform's kit, or the fix is a choice of behaviour for the product. Kept in view, not in the score or the letter.",
            "owner_col": "Whose", "owners": {"devops": "DevOps", "platform": "platform", "product": "a question to the product", "team": "team"},
-           "capped": "the letter is capped by an open [SECURITY]: {ids}", "outside_why": "Reason",
+           "capped": "the letter is capped by an open [SECURITY], tasks: {ids}", "outside_why": "Reason",
            "needs_note": "* — the fix depends on the other side of a link outside the audit, the effort holds if it confirms: {items}.",
            "cross": "Between services", "link": "From → to", "channel": "Channel", "auth": "Authorization",
            "verdict_col": "Verdict", "verdicts": {"ok": "OK", "risk": "RISK", "bad": "BAD", "none": "not given"},
@@ -3357,6 +3415,10 @@ TEXT = {
            "letters": {"areas": "A", "ux": "B", "tests": "C", "pd": "D", "c4": "E", "tasks": "F", "evidence": "G"},
            "reader_none": "No open findings.", "level": "Level", "problem": "Problem", "what": "What is wrong",
            "fix": "Fix", "confirmation": "Confirmation", "good": "Good: {text}",
+           "why_unproven": "Why unverified", "how_check": "How to verify", "no_conf": "no confirmation",
+           "read_only": "by reading, not rechecked by a second agent",
+           "how_test": "a test that reproduces the problem on the current code, or a code path rechecked by a second agent",
+           "unproven_note": "{n} more — in the section «{section}»: no level, out of the counts and tables.",
            "places": "{n} {word}, e.g. {first}", "place_words": ("place", "places", "places"),
            "secrets": "Secrets in repositories", "repo": "Repository", "commits_col": "Commits", "act_col": "Action",
            "secret_what": "{kind} in {files}", "secret_live": "Rotate the key: the value stays in the git history",
@@ -4058,7 +4120,7 @@ def cross_blocks(x) -> list:
     inv = invariant_states(x.ws, x.run, x.opened, x.comps, x.cross_done)
     b.append(h(t["invariants"]))
     if inv:
-        rows = [[i["id"], i["text"], t["inv_states"][i["state"]], ", ".join(i["broken_in"]) or t["none"]] for i in inv]
+        rows = [[number_of(i["id"]), i["text"], t["inv_states"][i["state"]], ", ".join(i["broken_in"]) or t["none"]] for i in inv]
         b.append({"type": "table", "columns": [{"title": t["invariant"], "width": 10}, {"title": t["what_col"], "width": 46},
                                                {"title": t["state_col"], "width": 18}, {"title": t["broken_in"], "width": 26}],
                   "rows": rows})
@@ -4332,7 +4394,7 @@ def main_blocks(x) -> list:
         b += [h(t["strengths"]), note("\n".join(f"- {s}" for s in summ["strengths"]) if isinstance(summ["strengths"], list)
                                       else str(summ["strengths"]))]
     rows = [{**({"anchor": x.risk_anchor[str(r.get("id"))]} if str(r.get("id")) in x.risk_anchor else {}), "cells": [
-        r.get("id", ""), x.ck("risk", r.get("risk", ""), f"risks.{r.get('id')}"),
+        number_of(r.get("id", "")), x.ck("risk", r.get("risk", ""), f"risks.{r.get('id')}"),
         ", ".join(ref(str(w), first_row(x, [str(n) for n in r.get("tasks") or []], str(w))) for w in r.get("where") or []),
         x.ck("consequence", r.get("consequence", ""), f"risks.{r.get('id')}.consequence"),
         ", ".join(task_ref(x, str(n)) for n in r.get("tasks") or [])]} for r in risks]
@@ -4346,7 +4408,7 @@ def main_blocks(x) -> list:
     b += [h(t["plan"]), {"type": "table", "columns": [
         {"title": t["stage_col"], "width": 14}, {"title": t["term_col"], "width": 12}, {"title": t["what_col"], "width": 42},
         {"title": t["closes"], "width": 14}, {"title": t["where"], "width": 18}], "rows": plan} if plan else note(t["no_tasks"])]
-    costs = [[r.get("id", ""), r["cost"]] for r in risks if r.get("cost")]
+    costs = [[number_of(r.get("id", "")), r["cost"]] for r in risks if r.get("cost")]
     b += [h(t["inaction"]), {"type": "table", "columns": [{"title": "#", "width": 8}, {"title": t["cost"], "width": 92}],
                              "rows": costs} if costs else note(t["inaction_none"])]
     said = bool(summ.get("limits")) and re.search(t["said"], str(summ["limits"]))  # the coordinator said it — once
@@ -4370,7 +4432,7 @@ def capped(x, cid: str) -> str:
     """The reason of a letter lowered by an open [SECURITY] (`score.py` `capped_by`): the tasks of those findings."""
     ids = set(x.res["components"][cid].get("capped_by") or [])
     tids = sorted({y["id"] for y in x.tasks for f in y["findings"] if f["id"] in ids}, key=lambda s: int(s[1:] or 0))
-    return "; " + x.t["capped"].format(ids=", ".join(tids) or "?") if ids else ""
+    return "; " + x.t["capped"].format(ids=", ".join(number_of(i) for i in tids) or "?") if ids else ""
 
 
 def outside_blocks(x) -> list:
@@ -4384,7 +4446,7 @@ def outside_blocks(x) -> list:
     return [h(t["outside"]), note(t["outside_note"]), {"type": "table", "columns": [
         {"title": t["owner_col"], "width": 16}, {"title": "#", "width": 6}, {"title": t["task"], "width": 44},
         {"title": t["outside_why"], "width": 34}],
-        "rows": [[t["owners"].get(y.get("zone", ""), y.get("zone", "")), y["id"], x.ck("task", task_title(y, t), y["id"]),
+        "rows": [[t["owners"].get(y.get("zone", ""), y.get("zone", "")), number_of(y["id"]), x.ck("task", task_title(y, t), y["id"]),
                   next((why[f["id"]] for f in y["findings"] if why.get(f["id"])), "")] for y in ys]}]
 
 
@@ -4516,7 +4578,7 @@ def group_what(fs: list[tuple], t: dict) -> str:
 
 def anchor_id(prefix: str, value) -> str:
     """A renderer anchor (`modules/pdf/render.md`, «Navigation»): the prefix and the value, other characters — `-`."""
-    return prefix + re.sub(r"[^A-Za-z0-9_-]", "-", str(value))[:60]
+    return (prefix + re.sub(r"[^A-Za-z0-9_-]", "-", str(value))[:60]).lower()  # lower case: no `T1`, `R2` in a link target
 
 
 def ref(text: str, target: str | None) -> str:
@@ -4555,12 +4617,25 @@ def navigation(x) -> None:
             x.risks_of_task.setdefault(str(tid), []).append(rid)
 
 
+def number_of(item_id: str) -> str:
+    """The number of a generated id (`T3`, `R2`) — what a reader sees; an id of another form stays as it is. The report
+    names no internal label (`report.base`, self-contained): the id stays in the anchors and the files."""
+    m = re.fullmatch(r"[A-Za-z]{1,2}-?(\d+)", str(item_id))
+    return m.group(1) if m else str(item_id)
+
+
+def word_number(item_id: str, word: str) -> str:
+    """«task 3», «риск 2» — the number with its word where a cell holds both kinds."""
+    n = number_of(item_id)
+    return f"{word.lower()} {n}" if n != str(item_id) else n
+
+
 def task_ref(x, tid: str) -> str:
-    return ref(tid, anchor_id("t-", tid) if tid in x.shown_tasks else None)
+    return ref(word_number(tid, x.t["task"]), anchor_id("t-", tid) if tid in x.shown_tasks else None)
 
 
 def risk_ref(x, rid: str) -> str:
-    return ref(rid, x.risk_anchor.get(rid))
+    return ref(word_number(rid, x.t["risk"]), x.risk_anchor.get(rid))
 
 
 def first_row(x, tids: list, comp: str = "") -> str | None:
@@ -4851,15 +4926,15 @@ def tasks_blocks(x) -> list:
         if items:
             b += [h(t["tasks_stage"].format(stage=t["stage"][st])), {"type": "table", "columns": cols, "rows": [
                 {"anchor": anchor_id("t-", y["id"]), "cells": [
-                    ref(y["id"], first_row(x, [y["id"]])), x.ck("task", task_title(y, t), y["id"]),
+                    ref(number_of(y["id"]), first_row(x, [y["id"]])), x.ck("task", task_title(y, t), y["id"]),
                     t["priorities"].get(y["priority"], y["priority"]),
                     t["efforts"].get(y.get("effort", "?"), y.get("effort", "?")) + (" *" if y.get("needs") else ""),
                     y.get("owner", y["component"]),
                     len(y["findings"])]} for y in items]}]
-    needs = [f"{y['id']} — {y['needs']}" for y in x.tasks if y.get("needs") and y.get("bucket") in TASK_BUCKETS]
+    needs = [f"{number_of(y['id'])} — {y['needs']}" for y in x.tasks if y.get("needs") and y.get("bucket") in TASK_BUCKETS]
     if needs:
         b.append(note(t["needs_note"].format(items="; ".join(needs))))
-    quick = [y["id"] for y in x.tasks if y.get("quick")]
+    quick = [number_of(y["id"]) for y in x.tasks if y.get("quick")]
     if quick:
         b.append(note(t["quick"].format(ids=", ".join(quick))))
     rest = [y for y in x.tasks if y.get("bucket") not in (*TASK_BUCKETS, "outside")]
@@ -4967,7 +5042,9 @@ def report_context(ws: Path, run: Path, state: dict, lang: str, draft: bool):
     """Everything the report's parts read, counted once."""
     import types
     t = {**TEXT[lang], "lang": lang}
-    rows = json_rows(run / "findings.jsonl")
+    every = json_rows(run / "findings.jsonl")
+    rows = proven_rows(every)
+    unproven = [f for f in every if f not in rows]  # the section «Unverified and inexact»: no level, out of the counts
     comps = components(ws, state)
     c, axes = sc.conf(), sc.tag_axes()
     res = sc.scores(rows, {k: v["role"] for k, v in comps.items()}, c, axes,
@@ -4993,6 +5070,7 @@ def report_context(ws: Path, run: Path, state: dict, lang: str, draft: bool):
     day = (re.search(r"\d{4}-\d{2}-\d{2}", run.name) or [dt.date.today().isoformat()])[0]
     x = types.SimpleNamespace(
         ws=ws, run=run, state=state, t=t, c=c, axes=axes, rows=rows, opened=opened, outside=outside, comps=comps, res=res,
+        unproven=unproven,
         tasks=tasks,
         readers=readers, found=found, summ=summ, dir_of=dir_of, buckets=buckets,
         in_bucket={k: [f for f in opened if buckets[f["id"]][0] == k] for k in BUCKETS}, draft=draft, ck=Cells(lang, comps),
@@ -5008,6 +5086,31 @@ def report_context(ws: Path, run: Path, state: dict, lang: str, draft: bool):
     return x
 
 
+def claim_form(key: str, lang: str) -> str:
+    """The form of a claim term (`tools/lang/terms.py`) in the report's language: English first, Russian second."""
+    f = forms(key)
+    return f[0] if lang == "en" or len(f) < 2 else f[1]
+
+
+def unproven_blocks(x) -> list:
+    """The section «Unverified and inexact»: the open [SECURITY]/[ERROR] findings without a proof — the mark, the problem,
+    where, why it is not checked, how to check (a test by `security-audit.md#confirm-by-test`). No level; they are out of
+    the counts, the buckets, the tables and the tasks. Nothing — one line «—»."""
+    t = x.t
+    if not x.unproven:
+        return [note("—")]
+    mark = f"[{claim_form('claim.unverified', t['lang'])}]"
+    rows = []
+    for f in sorted(x.unproven, key=lambda y: (str(y.get("file", "")), y.get("line") or 0, str(y.get("id", "")))):
+        conf = str(f.get("confirmation") or "").strip()
+        why = t["no_conf"] if not conf else t["read_only"] if re.fullmatch(r"(?i)(?:by reading|по чтению)", conf) else ru(conf, t)
+        rows.append([mark, f"{tag_name(f.get('tag', ''), t)}: {short(str(f.get('what', '')), LIMITS['what'])}",
+                     places([f], t), why, t["how_test"]])
+    cols = [{"title": m, "width": w} for m, w in (("Status" if t["lang"] == "en" else "Статус", 12), (t["problem"], 34), (t["where"], 18), (t["why_unproven"], 18),
+                                                  (t["how_check"], 18))]
+    return [{"type": "table", "columns": cols, "rows": rows}]
+
+
 def report_spec(ws: Path, run: Path, state: dict, lang: str = "ru", draft: bool = False):
     """The report spec (`modules/pdf/render.md`) by slot `audit.assessment`: the main part for management, the
     findings in three blocks by bucket (`#triage`: urgent, backlog, optional — each with the same direction sections),
@@ -5019,6 +5122,10 @@ def report_spec(ws: Path, run: Path, state: dict, lang: str = "ru", draft: bool 
     sections = [{"title": t["mgmt"], "blocks": main_blocks(x)}]
     sections += [{"title": t["bucket_title"].format(name=t["buckets"][k], n=count_of(x.in_bucket[k], t)), "anchor": f"b-{k}",
                   "blocks": bucket_blocks(k, x), "landscape": True} for k in BUCKETS]
+    sections += [{"title": claim_form("claim.section", lang), "anchor": "unverified", "blocks": unproven_blocks(x),
+                  "landscape": True}]  # before the appendices (`core/principles.md#checked-only`)
+    if x.unproven:
+        sections[0]["blocks"].append(note(t["unproven_note"].format(n=len(x.unproven), section=claim_form("claim.section", lang))))
     sections += [{"title": t["readers"]["areas"], "anchor": "app-areas", "blocks": areas_blocks(x), "landscape": True}]
     sections += [{"title": t["readers"][r], "anchor": f"app-{r}", "blocks": extra_blocks(r, x), "landscape": True}
                  for r in EXTRAS]
@@ -5357,7 +5464,8 @@ def main() -> int:
     parsers[10].add_argument("--host-keys", nargs="*", metavar="ID")
     parsers[10].add_argument("--timeout", type=int, default=TIMEOUT, metavar="S")
     parsers[11].add_argument("--declined", metavar="NAME,NAME")
-    parsers[12].add_argument("--task", nargs="+", required=True, metavar="T")
+    parsers[12].add_argument("--task", nargs="+", metavar="T")
+    parsers[12].add_argument("--finding", nargs="+", metavar="ID", help="findings by id — an unverified one has no task")
     parsers[12].add_argument("--status", choices=STATUSES)
     parsers[12].add_argument("--until", metavar="YYYY-MM-DD")
     parsers[12].add_argument("--owner", choices=OWNERS)

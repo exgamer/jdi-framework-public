@@ -11,12 +11,16 @@ Files and columns — module `results/README.md`: data tables (with a «source»
 - market sizing: TAM, SAM, SOM each top-down and bottom-up, TAM ≥ SAM ≥ SOM, gap of bottom-up against top-down;
 - competitors: a positioning table («format»); shares with an «others» row, the total — a market total of `market.md`
   in the same unit;
-- a row with a number has a source: `S<n>` from the list, `A<n>` from the report's «Assumptions» or `calc`; `S<n>` — a date;
+- a row with a number has a source: `S<n>` from the list, `A<n>` — an item `[assumption] A<n> …` of the report's section
+  «Unverified and inexact» (`tools/guard/claims.py`), or `calc`; `S<n>` — a date; an `A<n>` in the text of any result
+  file — the same item;
 - source list: `id`, link — URL, date — format, not in the future; older than the threshold (module `sources.md`,
   `#fresh`; line `Data age: <N> months` in the task's `requirements.md` wins) without `stale: <reason>` on the row —
   a `warning:` line, not a failure (core `source-stale` is a [WARNING]); table dates — the same;
 - units: a numeric column has a unit after a comma in the header, or a «unit» column;
-- report: lines «Period:», «Geography:», «Currency:», «Answer:» — each with a value on the same line, sections «Findings» (each item with confidence) and «Assumptions».
+- report: lines «Period:», «Geography:», «Currency:», «Answer:» — each with a value on the same line, section «Findings»
+  (each item with confidence); every result file (report and tables) — the section «Unverified and inexact», marks only
+  in it (`claims.problems`), each item of it opens with a mark; the old section «Assumptions» — a finding.
 Check date — today or `BUSINESS_TODAY=YYYY-MM-DD` (module proof).
 Russian column and section names of older files are accepted too (tools/lang/terms.py).
 Exit: 0 — consistent; 1 — findings as `file:line: message`; 2 — no tables, nothing to check.
@@ -31,13 +35,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "lang"))
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "modules"))
+sys.path.insert(0, str(HERE.parents[1] / "tools" / "guard"))
 from terms import en, forms, is_term, rx, starts  # noqa: E402
+import claims  # noqa: E402 — the section of unchecked and inexact statements
 import workdir  # noqa: E402 — the task folder
 
 TABLE_FILES = ("market.md", "competitors.md", "unit-economics.md")
 URL = re.compile(r"https?://[\w.-]+\.[a-z]{2,}(?:[/?#]\S*)?", re.I)
 DATE = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
 SRC_ID, ASM_ID = re.compile(r"S\d+"), re.compile(r"A\d+")
+ASM_REF = re.compile(r"\bA\d+\b")
+ASSUMPTION = re.compile(rf"\[{rx('claim.assumption')}\]\s*(A\d+)\b", re.I)
 CONFIDENCE = re.compile(rx("business.confidence") + r":\s*" + rx("business.conf.high", "business.conf.medium", "business.conf.low"), re.I)
 EMPTY = ("", "—", "-")
 
@@ -165,6 +173,55 @@ def read_sources(path, rel, today, months):
     return ids, errors
 
 
+def at_line(rel, msg):
+    """`claims.problems` names a missing section without a line — `file:1:` for the slot `verify.failures`."""
+    return msg if re.match(rf"{re.escape(rel)}:\d+:", msg) else f"{rel}:1:{msg[len(rel) + 1:]}"
+
+
+def read_section(lines, rel, report):
+    """({assumption ids}, errors): the section «Unverified and inexact» (`claims.py`) — marks only in it, each item opens
+    with a mark; an assumption — `[assumption] A<n> …`, only in the report's section (one list); the old section
+    «Assumptions» is a finding."""
+    errors = [at_line(rel, p) for p in claims.problems("\n".join(lines), rel)]
+    for i, line in enumerate(lines, 1):
+        h = re.match(r"#+\s*(.+)", line)
+        if h and starts(h.group(1).strip(), "business.section.assumptions"):
+            errors.append(f"{rel}:{i}: section «{h.group(1).strip()}» — its items go to the section "
+                          f"«{en('claim.section')}» as «[{en('claim.assumption')}] A<n> …»")
+    ids, span = set(), claims.section_span(lines)
+    for i in (range(span[0] + 1, span[1]) if span else ()):
+        item = re.match(r"\s*[-*]\s+(.*)", lines[i])
+        if not item or item.group(1).strip() in EMPTY:
+            continue
+        text = item.group(1).lstrip("*_ ")
+        mark = claims.MARK.match(text)
+        if not mark:
+            errors.append(f"{rel}:{i + 1}: item of the section «{en('claim.section')}» without a mark "
+                          f"(«[{en('claim.unverified')}]», «[{en('claim.estimate')}]», «[{en('claim.assumption')}] A<n>» …)")
+        elif is_term(mark.group(1), "claim.assumption"):
+            a = ASSUMPTION.match(text)
+            if not report:
+                errors.append(f"{rel}:{i + 1}: assumption — in the report's section «{en('claim.section')}» "
+                              f"(conclusions.md, one list of A<n>)")
+            elif not a:
+                errors.append(f"{rel}:{i + 1}: assumption without id «[{en('claim.assumption')}] A<n> …»")
+            elif a.group(1) in ids:
+                errors.append(f"{rel}:{i + 1}: assumption {a.group(1)} — duplicate")
+            else:
+                ids.add(a.group(1))
+    return ids, errors
+
+
+def body_refs(lines, rel, assumptions):
+    """An `A<n>` in the text outside the section and the tables (their «source» column — `check_table`) is an item of
+    the report's section."""
+    span = claims.section_span(lines) or (0, 0)
+    return [f"{rel}:{i + 1}: {a} — not an item «[{en('claim.assumption')}] {a} …» of the report's section "
+            f"«{en('claim.section')}»"
+            for i, line in enumerate(lines) if not span[0] <= i < span[1] and not line.startswith("|")
+            for a in dict.fromkeys(ASM_REF.findall(line)) if a not in assumptions]
+
+
 def read_report(path, rel):
     """({assumption ids}, errors)."""
     if not path.is_file():
@@ -176,7 +233,7 @@ def read_report(path, rel):
               if not re.search(rf"{rx(k)}\**[ \t]*[^\s*]", text)]
     if not re.search(rf"(?m)^\W*{rx('business.report.answer')}\**[ \t]*[^\s*]", text):
         errors.append(f"{rel}:1: no line «{en('business.report.answer')} <go | no-go | go if …> — <what it rests on>»")
-    section, found, assumptions = None, set(), set()
+    section, found = None, set()
     for i, line in enumerate(lines, 1):
         h = re.match(r"#+\s*(.+)", line)
         if h:
@@ -184,20 +241,13 @@ def read_report(path, rel):
             found.add(section)
             continue
         item = re.match(r"\s*[-*]\s+(.*)", line)
-        if not item or section is None:
-            continue
-        if starts(section, "business.section.findings") and not CONFIDENCE.search(item.group(1)):
+        if item and section and starts(section, "business.section.findings") and not CONFIDENCE.search(item.group(1)):
             errors.append(f"{rel}:{i}: finding without «{en('business.confidence')}: {en('business.conf.high')} | "
                           f"{en('business.conf.medium')} | {en('business.conf.low')}»")
-        if starts(section, "business.section.assumptions"):
-            m = re.match(r"(A\d+)\.", item.group(1))
-            if m:
-                assumptions.add(m.group(1))
-            else:
-                errors.append(f"{rel}:{i}: assumption without id «A<n>.»")
-    errors += [f"{rel}:1: no section «{en(k)}»" for k in ("business.section.findings", "business.section.assumptions")
-               if not any(starts(f, k) for f in found)]
-    return assumptions, errors
+    if not any(starts(f, "business.section.findings") for f in found):
+        errors.append(f"{rel}:1: no section «{en('business.section.findings')}»")
+    assumptions, more = read_section(lines, rel, report=True)
+    return assumptions, errors + more + body_refs(lines, rel, assumptions)
 
 
 def check_shares(head, rows, rel):
@@ -419,7 +469,8 @@ def check_table(head, rows, rel, ids, assumptions, today, months, ctx):
             if SRC_ID.fullmatch(r) and r not in ids:
                 errors.append(f"{rel}:{i}: source {r} — not in the task source list")
             elif ASM_ID.fullmatch(r) and r not in assumptions:
-                errors.append(f"{rel}:{i}: assumption {r} — not in the report's «{en('business.section.assumptions')}»")
+                errors.append(f"{rel}:{i}: assumption {r} — not an item «[{en('claim.assumption')}] {r} …» of the "
+                              f"report's section «{en('claim.section')}»")
             elif not (SRC_ID.fullmatch(r) or ASM_ID.fullmatch(r) or r.lower() in calc):
                 errors.append(f"{rel}:{i}: source «{r}» — not S<n>, A<n> or {en('business.ref.calc')}")
         cell = c[date].strip() if date is not None else ""
@@ -486,7 +537,9 @@ def main():
                       "unit-economics.md": ("scenarios", "scenario table «metric | pessimistic | base | optimistic»")}
     for f in files:
         ctx["kinds"] = set()
-        for _, head, rows in tables(f.read_text(encoding="utf-8").split("\n")):
+        lines = f.read_text(encoding="utf-8").split("\n")
+        errors += read_section(lines, rel(f), report=False)[1] + body_refs(lines, rel(f), assumptions)
+        for _, head, rows in tables(lines):
             if col(head, "business.col.source") is not None:
                 count += 1
                 errors += check_table(head, rows, rel(f), ids, assumptions, today, months, ctx)

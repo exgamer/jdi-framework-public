@@ -62,8 +62,10 @@ repos:
   `.gitlab/`, `docs/`; the last matching line wins, as on GitHub and GitLab), else the component.
   Zone — who fixes it: the team, DevOps (a deploy or CI file, a delivery tag), the platform or the product (bucket
   «outside»: no points, no letter cap, a block of the report); `needs` — the fix waits for the other side of a link.
-- `audit.py decide <ws> --task T… (--status … --until … | --owner devops|platform|product) --reason … --by …` — a
-  decision on tasks (the team's answer, `/jdi-audit respond`): exceptions per finding into `<ws>/.jdi/suppressions.json`,
+- `audit.py decide <ws> (--task T… | --finding ID…) (--status … --until … | --owner devops|platform|product | --level
+  LEVEL --proof TEXT) --reason … --by …` — a decision on tasks (the team's answer, `/jdi-audit respond`); `--level
+  --proof` — a level moved on a proof in `qa.md`, this run only; `--finding` — by the finding's id, for an unverified
+  finding that has no task: exceptions per finding into `<ws>/.jdi/suppressions.json`,
   applied to the run's `findings.jsonl` at once, kept for the next runs; then `tasks`, `report` (after `clean` —
   the components' role, stack and tests fact kept in `state.json`, the owner — from the last `tasks.json`).
 - `audit.py context <ws> [--light]` — the system context `system/` for `/jdi` tasks in the components' projects

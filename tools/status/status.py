@@ -127,8 +127,8 @@ def framework(project: Path) -> dict:
 
 
 def modules(project: Path) -> dict | None:
-    """`listed` — the project list (`.jdi/modules.json`, else by detect), `chain` — with what they require, general first;
-    each with its kind (direction, stack, runtime, …) from its manifest."""
+    """`listed` — the project list (`.jdi/modules.json`, else by detect) plus the always modules,
+    `chain` — with what they require, general first; each with its kind (direction, stack, runtime, …) from its manifest."""
     import manifest
     all_m = manifest.manifests()
     names, source = manifest.project_modules(project, all_m)

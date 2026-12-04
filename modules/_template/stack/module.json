@@ -1,7 +1,7 @@
 {
   "name": "lang",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "stack",
   "description": "<language or framework>: checklist, structure, check commands",
   "requires": [],

@@ -8,6 +8,7 @@ A report that assesses the state of a system for people who decide: a system or 
 
 - **Main part** — 6–8 pages (base, «Layers», «Limits»).
 - **Findings — three blocks by urgency** (`#triage`): «Urgent (N)», «Backlog (M)», «Optional (K)», in this order. Every block has the same direction sections in the same order (security, backend, frontend code, UX/UI, delivery, tests, personal data, between parts), the same table columns and full rows. An empty section — one line «none». Why: the reader finds the same place in every block; urgency is the first question of a decision.
+- **«Unverified and inexact»** (`core/principles.md#checked-only`) — after the three blocks, before the appendices: the open [SECURITY] and [ERROR] findings without a proof (`security-audit.md#confirm-by-test`) as «Status · Problem · Where · Why unverified · How to verify». No level; they are not in the counters, buckets, tables, light, tasks. Nothing — «—». The main part says only «N more — in the section».
 - **Appendices** — the conclusions by direction, then by reader — UX/UI (roles, scenarios, opinion, screenshots), tests (the fact, coverage), personal data (the map), architecture (diagrams, the project's decisions, the links between parts, each part's architecture — `#component-architecture`), the near tasks by owner; the last — evidence and the run (method, scales, tool output cleaned, what was checked).
 - Bad: one long list of findings by component after a score table. Good: «State» on two pages, then «Urgent» with the security section first.
 

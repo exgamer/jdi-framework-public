@@ -25,7 +25,8 @@ Result files — from the brief; no brief — `{TASKS}/<key>/*.md` except requir
 - the source exists, is admissible and named in full (`sources.md`, `#what`, `#cite`);
 - the source snapshot exists (`#snapshot`): the number or quote and the period in it are the same; no snapshot or the source did not open — "not verified" (`#not-verified`);
 - the data date is not in the future and not older than the data age (`#fresh`); an interested source is marked (`#interest`);
-- the source checked from outside and ranked (`#sift`); compared numbers alike (`#numbers`); a quote in its context (`#context`).
+- the source checked from outside and ranked (`#sift`); compared numbers alike (`#numbers`); a quote in its context (`#context`);
+- a fact "no" or "not verified" stays in the body, not in the section «Unverified and inexact» — `assumption-hidden` (`{DF}/core/principles.md#checked-only`, `sources.md`, `#final`). The author moves it in the next round.
 
 You do not recount totals, shares and calculations (verification by program) — check their inputs.
 

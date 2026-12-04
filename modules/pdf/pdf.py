@@ -46,8 +46,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "guard"))
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "findings"))
+sys.path.insert(0, str(HERE.parents[1] / "tools" / "lang"))
+import claims  # noqa: E402
 from leaks import redact  # noqa: E402
 from findings import LEVELS  # noqa: E402
+from terms import en, forms  # noqa: E402
 
 ENV = "JDI_CHROME"
 NAME = re.compile(r"[\w.-]{1,80}")  # --name: output file names, no folder
@@ -57,8 +60,13 @@ TONES = ("security", "error", "warning", "info", "good", "neutral")  # a stats t
 # a table column's «badge»: "level" — [SECURITY]…[INFO] as pills; else a name of the spec's «badges»: word → colour
 MARKS = ("red", "orange", "yellow", "green", "blue", "grey")
 LEVEL_WORD = re.compile(r"\[(SECURITY|ERROR|WARNING|INFO)\]")
+# the built-in dictionary of claim marks (`[estimate]`…; term keys of `tools/lang/terms.py`): a form -> a colour; a spec cannot override it
+CLAIM_MARKS = {f.casefold(): c for k, c in (("claim.unverified", "grey"), ("claim.estimate", "yellow"),
+                                            ("claim.assumption", "blue"), ("claim.prod", "orange")) for f in forms(k)}
 # a cross-reference target: «anchor» of a section, a block, a table row, a finding; «{#id}» after a Markdown heading;
 # a link to it — «[text](#id)» in any inline Markdown. Ids of the page itself (toc, s1, s1-1) are reserved.
+NOT_TEXT = {"type", "anchor", "file", "id", "tag", "kind", "tone", "badge", "align", "level", "status", "line", "key",
+            "mermaid", "lang", "width", "digits", "landscape"}  # not words for a reader: no marks and references checked there
 ANCHOR = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 RESERVED = re.compile(r"toc|s\d+(?:-\d+)*")
 HEADING_ID = re.compile(r"\s*\{#([^}\s]*)\}\s*$")
@@ -95,6 +103,10 @@ SCHEMA = """Spec (JSON):
  e.g. «Конфиденциально»), "recipients": [str] (who receives the document — under the stamp),
  "sections": [{"title": str, "landscape": bool (its pages — A4 landscape, for wide tables), "anchor": id,
                "blocks": [block, …]}, …] (required)}
+Required: a section «Unverified and inexact» (a top section titled so, or a `#` heading of a text block; nothing — «—»);
+  a mark [unverified]/[estimate]/[assumption]/[depends on prod] only inside it (a badge of the built-in "claim"
+  dictionary; "level" and "claim" are not names for "badges"); no task-internal references (R<n>, AC<n>, T<n>, B-<n>,
+  {TASKS}/, a path .md/.sh/.py without :line — allowed in a "Where" column) outside "Sources"/"Appendix"
 Cross-references: "anchor": id (letters, digits, _ and -; starts with a letter; unique) on a section, any block, a
   table row ({"anchor": id, "cells": [...]}), a finding; a Markdown heading «## Title {#id}»; a link — «[text](#id)» in
   any inline Markdown; a link to a missing anchor — a warning at build, the text stays without a link
@@ -130,8 +142,9 @@ def num(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def check(spec) -> list[str]:
-    """Spec errors, each `<path>: what is wrong`; [] — fine."""
+def check(spec, labels: set[str] | None = None) -> list[str]:
+    """Spec errors, each `<path>: what is wrong`; [] — fine. `labels` — of the task folder holding the spec
+    (`claims.task_labels`)."""
     if not isinstance(spec, dict):
         return ["spec: a JSON object expected"]
     err = []
@@ -150,9 +163,9 @@ def check(spec) -> list[str]:
         return err + ["sections: a non-empty list expected"]
     badges = spec.get("badges", {})
     if not isinstance(badges, dict) or not all(
-            isinstance(n, str) and n != "level" and isinstance(d, dict) and d
+            isinstance(n, str) and n not in ("level", "claim") and isinstance(d, dict) and d
             and all(isinstance(w, str) and w.strip() and c in MARKS for w, c in d.items()) for n, d in badges.items()):
-        err.append(f"badges: {{name: {{word: colour}}}}, a colour — one of {', '.join(MARKS)}; the name «level» is built in")
+        err.append(f"badges: {{name: {{word: colour}}}}, a colour — one of {', '.join(MARKS)}; the names «level» and «claim» are built in")
         badges = {}
     seen: set = set()
     for i, s in enumerate(sections):
@@ -171,7 +184,81 @@ def check(spec) -> list[str]:
         for j, b in enumerate(s["blocks"]):
             err += check_block(b, f"{p}.blocks[{j}]", badges)
             err += anchors_in(b, f"{p}.blocks[{j}]", seen)
-    return err
+    return err + claim_problems(spec, labels)
+
+
+def _fields(v, path: str):
+    """The free-text strings of a spec value with their path; ids, kinds, file names and diagram code are not text."""
+    if isinstance(v, str):
+        yield path, v
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            yield from _fields(x, f"{path}[{i}]")
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            if k not in NOT_TEXT:
+                yield from _fields(x, f"{path}.{k}")
+
+
+def where_columns(b) -> set[int]:
+    """The indexes of a table block's «Where» columns (`claims.is_where`): a code path without a line is allowed there."""
+    cols = b.get("columns") if isinstance(b, dict) and b.get("type") == "table" else None
+    return {k for k, c in enumerate(cols if isinstance(cols, list) else [])
+            if isinstance(t := c.get("title") if isinstance(c, dict) else c, str) and claims.is_where(t)}
+
+
+def claim_problems(spec: dict, labels: set[str] | None = None) -> list[str]:
+    """The section of unchecked and inexact statements (`core/principles.md#checked-only`): it must exist (a top section
+    titled so, or a heading in a text block); a mark `[estimate]`… outside it, a task-internal reference outside it — errors
+    with the block path. A spec is a document for people: `tools/guard/claims.py` is the one reader of the section."""
+    top = next((i for i, s in enumerate(spec["sections"]) if isinstance(s, dict) and isinstance(s.get("title"), str)
+                and claims.is_section_line("## " + s["title"].strip())), None)
+    rows = []  # (path, line, kind: plain | title | md, in the section or a code block?)
+    for k in ("title", "subtitle", "state", "stamp"):
+        if isinstance(spec.get(k), str):
+            rows.append((k, spec[k], "plain", False))
+    inside = top is not None
+    for i, s in enumerate(spec["sections"]):
+        if not isinstance(s, dict):
+            continue
+        if isinstance(s.get("title"), str):
+            rows.append((f"sections[{i}].title", "## " + s["title"], "title", i == top))
+        for j, b in enumerate(s.get("blocks") if isinstance(s.get("blocks"), list) else []):
+            where = where_columns(b)
+            for path, text in _fields(b, f"sections[{i}].blocks[{j}]") if isinstance(b, dict) else ():
+                if (c := re.search(r"\.rows\[\d+\](?:\.cells)?\[(\d+)\]$", path)) and int(c.group(1)) in where:
+                    text = claims.where_cell(text)
+                md = isinstance(b, dict) and b.get("type") == "text" and path.endswith(".md")
+                lines = text.splitlines() or [""]
+                span = claims.section_span(lines) if md else None
+                if span and not inside:
+                    inside, top = True, -1
+                fence = claims.fenced(lines) if md else [False] * len(lines)
+                for n, line in enumerate(lines):
+                    rows.append((path, line, "md" if md else "plain",
+                                 fence[n] or i == top or bool(span and span[0] <= n < span[1])))
+    out: list[str] = []
+    if not inside:
+        out.append(f"sections: no section «{en('claim.section')}» (a top section or a `#` heading of a text block; "
+                   "nothing — one line «—»)")
+    else:
+        stray = [(p, m.group(0)) for p, line, _, ok in rows if not ok for m in claims.MARK.finditer(line)]
+        out += [f"{p}: mark {m} outside the section «{en('claim.section')}» — move the item into it"
+                for p, m in stray[:claims.SHOW]]
+        if len(stray) > claims.SHOW:
+            out.append(f"spec: … and {len(stray) - claims.SHOW} more marks outside the section")
+    doc, origin = [], []
+    for p, line, kind, ok in rows:
+        if ok:
+            continue
+        if kind == "md":  # a heading of a text block is two levels under the section title (`#` -> `###`)
+            line = re.sub(r"^(\s*)(#{1,4})(?=\s)", r"\1##\2", line)
+        doc.append(line if kind != "plain" else "· " + line)
+        origin.append(p)
+    for f in claims.self_contained("\n".join(doc), "doc", labels):
+        m = re.match(r"doc:(\d+): (.*)$", f)
+        out.append(f"{origin[int(m.group(1)) - 1]}: {m.group(2)}" if m else f.replace("doc:", "spec:", 1))
+    return out
 
 
 def check_anchor(obj, p: str, seen: set) -> list[str]:
@@ -349,6 +436,7 @@ def inline(text: str) -> str:
     text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])",
                   lambda m: f"<em>{m.group(1) or m.group(2)}</em>", text)
     text = LEVEL_WORD.sub(lambda m: pill(m.group(1)), text)
+    text = claims.MARK.sub(lambda m: claim_badge(m.group(1)), text)
     return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m.group(1))], text)
 
 
@@ -477,6 +565,11 @@ def soft_md(v) -> str:
     html_ = inline(str(v)).replace("&lt;br&gt;", "<br>").replace("&lt;br/&gt;", "<br>")
     return "".join(x if x.startswith("<") else re.sub(r"(?<=[/.])(?=\w)", "<wbr>", x)
                    for x in re.split(r"(<[^>]+>)", html_))
+
+
+def claim_badge(form: str) -> str:
+    """A claim mark `[estimate]`… as a badge of the built-in dictionary: a coloured dot and the word."""
+    return f'<span class="mark mark-{CLAIM_MARKS[form.casefold()]}"><span class="dot"></span>{form}</span>'
 
 
 def pill(level: str) -> str:
@@ -1228,7 +1321,7 @@ def main() -> int:
         print(found or LABELS["en"]["no_pdf"].format(env=ENV))
         return 0 if found else 1
     spec, why = load(a.spec)
-    errors = [why] if why else check(spec)
+    errors = [why] if why else check(spec, claims.task_labels(claims.task_folder(Path(a.spec))))
     if errors:
         for e in errors[:30]:
             print(f"pdf: {e}", file=sys.stderr)

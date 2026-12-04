@@ -350,8 +350,18 @@ def list_rows(project) -> list:
     return rows if isinstance(rows, list) else []
 
 
+def always_modules(all_manifests) -> list:
+    """Names of the modules with `always: true` (installed with every project, not written to its list), by name."""
+    return sorted(n for n, m in all_manifests.items() if m.get("always") is True)
+
+
+def with_always(names, all_manifests) -> list:
+    """`names` plus the always modules not in them (the sign is `always`; an empty `detect` is no detection sign)."""
+    return list(names) + [n for n in always_modules(all_manifests) if n not in names]
+
+
 def project_modules(project, all_manifests):
-    """(project module names, source: 'list' | 'detection'); own modules of the list (`source` not `{DF}/…`) are added to
+    """(project module names, source: 'list' | 'detection'); always modules are appended on both paths; own modules of the list (`source` not `{DF}/…`) are added to
     all_manifests (a name taken by a framework module — the framework one stays)."""
     lst = list_path(project)
     if lst.is_file():
@@ -362,9 +372,9 @@ def project_modules(project, all_manifests):
                 folder = source_dir(project, src)
                 if (folder / "module.json").is_file():
                     all_manifests[r["name"]] = load(folder, src)
-        return [m["name"] for m in rows], FROM_LIST
+        return with_always([m["name"] for m in rows], all_manifests), FROM_LIST
     names = [n for n, m in all_manifests.items() if detected(m, project) or m.get("default")]
-    return names, FROM_DETECT
+    return with_always(names, all_manifests), FROM_DETECT
 
 
 def chain(name, all_manifests):

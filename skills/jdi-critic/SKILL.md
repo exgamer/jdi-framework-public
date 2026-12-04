@@ -23,7 +23,7 @@ Result files — from the brief; no brief — `{TASKS}/<key>/*.md` except requir
 
 - Direction checklist — first, each item, tag — from the item.
 - Each conclusion follows from the result's data (link to a table or row) and is not stronger than them — `conclusion-unsupported`.
-- Estimates without a source — in a separate assumptions list, a conclusion resting on an assumption says so — `assumption-hidden`.
+- The body holds only checked claims (`{DF}/core/principles.md#checked-only`). An unchecked, estimated or inexact claim in the body — `assumption-hidden`; also a conclusion or a problem table row resting on an item of the section «Unverified and inexact». The author moves it to the section in the next round.
 - Each requirements question and criterion has an answer or "no data" — `result-incomplete`.
 - Parts of the result do not contradict each other (numbers, conclusions, recommendations) — `result-contradiction`.
 - An obvious other explanation of the data is named — `alternative-ignored`.

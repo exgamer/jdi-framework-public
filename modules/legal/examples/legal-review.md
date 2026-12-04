@@ -1,8 +1,8 @@
 # Review: service agreement No. 7 (training example of module legal)
 
-> Not a substitute for a lawyer: risks and questions for a lawyer based only on the provided document; laws as of 2024-01-16 (mirror edition, `sources/S1.md`; check against the official edition as of 2026-10-20), jurisdiction RK. Training data: the contract and its clauses are fictional. Not legal advice and not advice to sign.
+> Not a substitute for a lawyer: risks and questions for a lawyer based only on the provided document; laws as of 2024-01-16 (a mirror edition [S1], not checked against the official one — see «Unverified and inexact»), jurisdiction RK. Training data: the contract and its clauses are fictional. Not legal advice and not advice to sign.
 
-Document: `contract.md`, revision of 2026-10-20
+Document: service agreement No. 7, revision of 2026-10-20
 Party: Customer
 Contract type: services — clauses 1.1, 3.2: the result is the performance of actions, not a thing
 Jurisdiction: Republic of Kazakhstan
@@ -62,3 +62,9 @@ Position: weak for the Customer — acceptance and liability favour the Contract
 - clause 1.1 — services or work: which default rules apply
 - all norm references — check against the official edition as of 2026-10-20: the mirror is of 2024-01-16
 - personal data, language, disputes, governing law — the Law of RK «On Personal Data and Their Protection», the Law «On Languages» and the procedure law were not checked: what applies
+
+## Unverified and inexact
+- [unverified] every article cited — taken from a mirror of 2024-01-16, not compared with the official edition as of 2026-10-20: the official site does not open without JavaScript — check: compare each cited article with the official edition at adilet.zan.kz
+
+## Sources
+- [S1](sources/S1.md) Civil Code of the Republic of Kazakhstan, General part (27 December 1994 No. 268-XIII) and Special part (1 July 1999 No. 409-I), https://zakon.uchet.kz/rus/docs/K940001000_ and https://zakon.uchet.kz/rus/docs/K990000409_; kind: mirror — check against the official edition — 2024-01-16

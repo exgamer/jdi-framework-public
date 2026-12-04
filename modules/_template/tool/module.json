@@ -1,7 +1,7 @@
 {
   "name": "tool",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "tool",
   "title": "<Name>",
   "description": "Tool <Name>: <what it does for any task or module>",

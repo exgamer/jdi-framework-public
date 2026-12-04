@@ -162,7 +162,7 @@ What a script can check is not left to a model; what a tool cannot see is printe
 | Dependency freshness (`tools/deps/outdated.py`, at review) | direct dependencies behind the latest version, an SDK below the module reference (tag `dependency-outdated`); an update — a separate task |
 | Dependency vulnerabilities (`tools/deps/audit.py`, at review and in an audit) | known vulnerabilities of dependencies (Go — only what the code reaches); a reached one or one in a changed dependency — tag `dependency-risk` |
 | Secrets in the git history (`tools/guard/leaks.py scan <project> --history`, in an audit) | a secret ever committed on any branch (in an audit — the pinned commit's history) — one row per file and line, the value never printed; rotate it; in a test path — [INFO] |
-| Role result (`tools/guard/result.py`) | an empty or cut-off answer, a missing artifact, a report whose verdict disagrees with its rows |
+| Role result (`tools/guard/result.py`) | an empty or cut-off answer, a missing artifact, a report whose verdict disagrees with its rows; a report or `result.md` without the section «Unverified and inexact» or with a mark outside it, a document for people not through `report.base` |
 | Facts (`tools/facts/facts.py`, `modules/<direction>/verify.py`) | facts without a source, numbers and quotes not in the source snapshot, recount of totals and economics |
 | Models (`tools/models/models.py check`) | the full request against each model's window, missing addresses, an empty or cut-off probe answer |
 | Stops before action (`tools/guard/guard.py`) | commit, push, DB, MR writes, secrets, sending data out — a "yes" prompt or a denial |
@@ -212,8 +212,8 @@ modules/         modules (core/modules.md): each has a module.json manifest with
   gitlab/        hosting (kind host): MR, threads and replies via glab (slots host.*)
   audit/         system audit direction (on software, with report and pdf): /jdi-audit, audit.py and its scripts, the
                  assessment report form, scores
-  pdf/, report/  tools (kind tool, any task): pdf — a document for people from a JSON spec (HTML, PDF, Markdown; pdf.py);
-                 report — the base of any report on top of pdf; report kinds (an assessment, an analysis) — in their modules
+  pdf/, report/  tools (kind tool, any task, installed always): pdf — a document for people from a JSON spec (HTML, PDF,
+                 Markdown; pdf.py); report — the base of any report on top of pdf; report kinds — in their modules
   _template/     templates of a direction, stack, organization, hosting, runtime and tool module (a tracker — like jira/): `tools/modules/new.py` makes a
                  module from them, `tools/modules/ready.py` lists what is left to fill
 skills/          roles — /jdi* commands

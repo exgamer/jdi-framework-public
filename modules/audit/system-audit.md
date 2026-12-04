@@ -146,7 +146,10 @@ A phase is marked in `state.json` — done or skipped with a reason (`audit.py m
   (`modules/audit/skills/jdi-audit/SKILL.md`, «Respond»).
 - **Confirmation** — the statuses of `security-audit.md#confirm-by-test`: tests — in the clone; a run against the stand —
   only the manifest's `stand`, each run — the user's «yes» to the exact command (`core/principles.md#env-runs`);
-  production — never.
+  production — never. A [SECURITY] or [ERROR] finding stays at its level only with a test, a run on the stand, a reading
+  rechecked by a second agent, or a level moved by `audit.py decide --level --proof`; any other goes to the report's
+  section «Unverified and inexact» (`audit.py report`: no level, out of the counts, buckets, tables and tasks). Such a
+  finding has no task: its proof — `audit.py decide --finding <id> --level --proof` (`audit.py tasks` lists the ids).
 - **Secrets masked** in every result, diagrams rendered locally (`core/principles.md#results-masked`).
 - **Untrusted repository** — a repository in the manifest is the user's system: listing it marks it trusted for the
   scanners only; git runs without the repository's programs — hooks, fsmonitor, filter drivers (`security.md#local-tools`);

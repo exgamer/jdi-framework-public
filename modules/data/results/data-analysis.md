@@ -2,7 +2,7 @@
 
 Report — `{TASKS}/<key>/data-analysis.md`, scripts — `{TASKS}/<key>/analysis/` (`.py` or `.sh`; SQL — inside a wrapper). A script runs from its own directory and prints lines `<metric>: <value>`; `verify.py` matches them against the tables.
 
-A report kind — analysis that answers a question, on the base of slot `report.base` (layers, numbers, language, limits): the header lines below are its main part, the findings — no urgency levels. The source — this Markdown, checked by `verify.py`; a PDF for people (the user asks, or the task names readers outside the team) — a spec of the same text built by slot `pdf.render`, its numbers — from the tables, not retyped.
+A report kind — analysis that answers a question, on the base of slot `report.base` (layers, numbers, language, limits): the header lines below are its main part, the findings — no urgency levels; definitions, metrics and reconciliation — the appendices, where script paths may stand (`report.base`, «Self-contained»). The source — this Markdown, checked by `verify.py`; beside it — the spec `data-analysis.json` of the same text, its numbers — from the tables, not retyped; the PDF from it by slot `pdf.render` under the same name (`report.base`, «Result»).
 
 ```markdown
 # Report: <analysis question>
@@ -13,6 +13,17 @@ Answer: <the answer to the question, with the key numbers>
 So what: <what to do or decide because of it>
 Confidence: <high | medium | low> (<why: sample size, noise, data quality>)
 Reproduce: <tool versions, data snapshot or hash, seed>
+
+## Findings
+- <finding> — by metrics <names>; a difference between groups or periods — with its interval or error
+
+## Unverified and inexact
+- [<mark>] <what> — <why not checked> — check: <how>
+
+## Limitations
+- <gaps, duplicates, outliers, small sample, what was not checked>
+
+# Appendix: definitions and data
 
 ## Definitions
 
@@ -31,13 +42,10 @@ Reproduce: <tool versions, data snapshot or hash, seed>
 | check | value | expected | script |
 |---|---|---|---|
 | <parts sum to the total; rows after each filter> | <number> | <number> | `analysis/<script>.py` |
-
-## Findings
-- <finding> — by metrics <names>; a difference between groups or periods — with its interval or error
-
-## Limitations
-- <gaps, duplicates, outliers, small sample, what was not checked>
 ```
+
+- «Unverified and inexact» — before «Limitations»: an item — a mark (`[unverified]`, `[estimate]`, `[assumption]`, `[depends on prod]`), what, why, how to check; none — «—». Marks — only here; a finding that rests on such an item goes here whole (`core/principles.md#checked-only`; `report.base`, «Checked only»).
+- «# Appendix: …» — the heading starts with «Appendix», one level above its sections: `verify.py` reads the `##` sections under it; a script path or a task label before it is an internal reference (`report.base`, «Self-contained»).
 
 - A table number may be rounded: matching is to the last digit of the number in the report; a value cell may carry a unit or a pseudonymous ID — the number is its last one.
 - Every number in «Answer:», «So what:» and «Findings» is a value of the tables.

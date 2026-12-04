@@ -8,7 +8,7 @@
 Fact: number with unit/currency/% (`12,5 %`, `$3 млн`, `40 000 users`; not after `≥ ≤ < >`), number in a
 cell of a table with a column `source`, past year or date (a future one is a plan), quote «…»/"…" of 6+
 words. Marked line: `S<n>` (snapshot `{TASKS}/<key>/sources/S<n>.md`), `A<n>` (assumption), `calc`,
-`script: <path>` (a number a task script prints), `unverified`, `no data`. Skipped: headings, code, URLs, table header rows, sections `Sources`. Russian forms of the
+`script: <path>` (a number a task script prints), `unverified`, `no data`. Skipped: headings, code, URLs, table header rows, sections `Sources` and «Unverified and inexact». Russian forms of the
 marks, columns and headings are accepted too (tools/lang/terms.py, `facts.*`). A dir: `*.md` except service files (spec, brief, requirements,
 answers, factcheck, critique, review, state, rules-log, usage, checks, sources.md) and `sources/`. `--changed` — also
 `.md` files changed or new in git outside task folders (either layout), `.jdi/`, `.claude/`, `.opencode/` and the project doc `AGENTS.md` with its bridge `CLAUDE.md` (results in project files:
@@ -21,7 +21,7 @@ check — in the task result: every `S<n>` has a snapshot (header `url:` or `sou
 YYYY-MM-DD`, `data:`, then `---`, then the fragment verbatim); a quote on an `S<n>` line is in its snapshot (spaces and
 quote marks normalized; edge `…` allowed); a number on an `S<n>` line is in its snapshot (digit separators normalized);
 `script: <path>` exists (from the task folder or project root); a fact `no`/`not verified` in `factcheck.md` is still in
-the result without `unverified`; a quote ending mid-sentence in its snapshot without `…` — truncated (a cut can reverse the
+the result outside the section «Unverified and inexact» (`claims.section_span`; inside it — no finding); a quote ending mid-sentence in its snapshot without `…` — truncated (a cut can reverse the
 meaning: `…` and the fact-checker reads the context). Warning (exit unaffected): a snapshot whose `data:` period is older
 than the data age (`Data age: <N> months` in the task's requirements.md, default 36 — `sources.md#fresh`) and no `stale:`
 in its header or on a result line citing it (`source-stale`). `--online` — each snapshot URL opens (HEAD, then GET, 10 s; certificates — the system store plus `certifi`; no issuer
@@ -55,7 +55,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lang"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
-from terms import forms, rx  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "guard"))
+import claims  # noqa: E402
+from terms import en, forms, rx  # noqa: E402
 from workdir import TASKS_REL, state_path, task_dir, task_prefixes  # noqa: E402
 
 SERVICE = {"spec.md", "brief.md", "requirements.md", "answers.md", "factcheck.md", "critique.md", "review.md", "state.md",
@@ -65,8 +67,8 @@ OUTSIDE = (*task_prefixes(), ".jdi/", ".claude/", ".opencode/", "AGENTS.md", "CL
 SOURCE_SECTION = re.compile(rf"^#{{1,6}}\s*{rx('facts.sources-section')}\b", re.I)
 SID = re.compile(r"\bS(\d+)\b")
 SCRIPT = re.compile(rf"\b{rx('facts.script')}:\s*`?([\w./-]+)", re.I)
-MARK = re.compile(rf"\bS\d+\b|\bA\d+\b|{rx('facts.calc', 'facts.unverified', 'facts.no-data')}|{SCRIPT.pattern}", re.I)
-UNVERIFIED = re.compile(rx("facts.unverified"), re.I)
+MARK = re.compile(rf"\bS\d+\b|\bA\d+\b|{rx('facts.calc', 'claim.unverified', 'facts.no-data')}|{SCRIPT.pattern}", re.I)
+UNVERIFIED = re.compile(rx("claim.unverified"), re.I)
 SOURCE_COLUMN = re.compile(rx("facts.source-column"), re.I)
 NOT_CONFIRMED = {f.casefold() for k in ("facts.outcome-no", "facts.outcome-not-verified") for f in forms(k)}
 SP = "[    ]"
@@ -121,11 +123,13 @@ def cells_numbers(line: str) -> list[str]:
 def lines_of(path: Path):
     """(line no, text, is data-table row) — lines that can hold facts; a data table has a column `source`."""
     fence, section_skip, table, data, head = False, False, False, False, ""
-    for i, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").split("\n"), 1):
+    all_lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    span = claims.section_span(all_lines) or (0, 0)  # the section of unverified items holds no facts to source
+    for i, raw in enumerate(all_lines, 1):
         if raw.lstrip().startswith(("```", "~~~")):
             fence = not fence
             continue
-        if fence:
+        if fence or span[0] <= i - 1 < span[1]:
             continue
         if raw.startswith("#"):
             section_skip = bool(SOURCE_SECTION.match(raw))
@@ -477,10 +481,12 @@ def check(project: Path, key: str, online: bool, more: list[Path] = ()) -> tuple
         if len(needle) < 3:
             continue
         for f in results:
-            for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").split("\n"), 1):
-                if needle in norm_text(line).lower() and not UNVERIFIED.search(line):
+            body = f.read_text(encoding="utf-8", errors="replace").split("\n")
+            span = claims.section_span(body) or (0, 0)
+            for i, line in enumerate(body, 1):
+                if needle in norm_text(line).lower() and not span[0] <= i - 1 < span[1]:
                     out.append(f"{rel(f, project)}:{i}: «{fact[:60]}» — factcheck.md {at}: no/not verified; "
-                               "remove or mark `unverified`")
+                               f"move it to the section «{en('claim.section')}» or delete")
     return out, warn
 
 

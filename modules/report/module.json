@@ -1,8 +1,9 @@
 {
   "name": "report",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "tool",
+  "always": true,
   "title": "Reports",
   "description": "The base of any report for people: layers (main part, body, appendices), the main part's order, numbers, the traffic light, language and limits, the result as a spec built by pdf; report kinds (assessment with findings, analysis, periodic) add their parts on top",
   "requires": [
@@ -15,11 +16,18 @@
       "assembly": "replace",
       "about": "the base of any report: layers, the main part in order, numbers, the traffic light, language and limits, the result (a spec for `pdf.render`, Markdown of it); a report kind's form builds on it",
       "missing": "above: the kind's own form only"
+    },
+    "report.kinds": {
+      "kind": "markers",
+      "assembly": "layers",
+      "about": "file names of report kinds in the task folder `{TASKS}/<key>/` (`<kind>.md`), filled by the module of the kind: such a file is for people — the section of unchecked claims and a spec `<stem>.json` next to it by `report.base`; the result gate reads them (`tools/guard/result.py`)",
+      "missing": "skip: no report kinds"
     }
   },
   "tools": [],
   "slots": {
-    "report.base": "base.md"
+    "report.base": "base.md",
+    "report.kinds": []
   },
   "overrides": {},
   "ab": {

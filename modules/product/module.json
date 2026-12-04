@@ -1,11 +1,13 @@
 {
   "name": "product",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "direction",
   "title": "Product (requirements)",
   "description": "Direction «product»: PRD, story, technical task, bug report, decomposition, estimate, prioritization, release, status, meeting, roadmap",
-  "requires": [],
+  "requires": [
+    "report"
+  ],
   "detect": [],
   "declares": {
     "product.results": {
@@ -41,6 +43,11 @@
       "results/roadmap.md"
     ],
     "task.ready": "results/task.md",
+    "report.kinds": [
+      "status.md",
+      "estimate.md",
+      "prioritization.md"
+    ],
     "verify.commands": [
       "python3 {DF}/modules/product/verify.py <project root> <key>",
       "python3 {DF}/tools/facts/facts.py check <project root> <key> --changed"

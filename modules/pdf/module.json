@@ -1,8 +1,9 @@
 {
   "name": "pdf",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "tool",
+  "always": true,
   "title": "PDF documents",
   "description": "A document for people from a JSON spec: HTML by a print template, PDF in headless Chrome, Markdown of the same spec; a cover, contents, tables, charts, diagrams, findings, badges; secrets masked, the layout checked after the print",
   "requires": [],

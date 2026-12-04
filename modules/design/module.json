@@ -1,7 +1,7 @@
 {
   "name": "design",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "design",
   "title": "UI/UX design",
   "description": "UI design step of tasks with screens and the assessment of a built product (by code or running): UX designer (jobs, flows, screen states, IA, content, accessibility, walkthrough) and UI designer (visual system on design tokens, components and states, contrast, mockups as HTML) before the architect; mockups approved by the user before code",

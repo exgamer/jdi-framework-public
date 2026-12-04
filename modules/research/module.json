@@ -1,11 +1,13 @@
 {
   "name": "research",
   "version": "0.1.0",
-  "contract": "0.33",
+  "contract": "0.34",
   "kind": "direction",
   "title": "Research",
   "description": "Direction «review and comparison»: topic overview and comparison of solutions — every fact has a source and a date",
-  "requires": [],
+  "requires": [
+    "report"
+  ],
   "detect": [],
   "declares": {
     "research.result": {
@@ -20,6 +22,9 @@
     "checklist": "checklist.md",
     "review.tags": "review-tags.md",
     "research.result": "results/research.md",
+    "report.kinds": [
+      "research.md"
+    ],
     "verify.commands": [
       "python3 {DF}/modules/research/verify.py <project root> <key>",
       "python3 {DF}/tools/facts/facts.py scan {TASKS}/<key>/ --changed",

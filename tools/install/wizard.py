@@ -60,7 +60,7 @@ SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / "tools" / "modules"))
 sys.path.insert(0, str(SRC / "tools" / "models"))
 sys.path.insert(0, str(SRC / "tools" / "install"))
-from manifest import EXTRA_KINDS, chain, detected, manifests, suggested  # noqa: E402
+from manifest import EXTRA_KINDS, always_modules, chain, detected, manifests, suggested  # noqa: E402
 import doctor  # noqa: E402
 from models import COMPACT_WINDOW, HUMAN, SLOT as CARDS_SLOT, card_problems, env_name, known_roles, runtime_default  # noqa: E402
 
@@ -448,7 +448,8 @@ class Wizard:
         self.dirs = sorted((d for d in dirs if d not in self.hidden),
                            key=lambda d: (d not in self.code_dirs, self.title(d).lower()))
         self.runtimes = kind("runtime")
-        self.extras = [n for k in EXTRA_KINDS for n in kind(k)]
+        self.always = set(always_modules(self.allm))  # installed with every project, never listed or asked
+        self.extras = [n for k in EXTRA_KINDS for n in kind(k) if n not in self.always]
         self.orgs = kind("org")
         self.load_current()
 
@@ -466,7 +467,7 @@ class Wizard:
         names = [m.get("name") for m in (lst or {}).get("modules", []) if isinstance(m, dict)] if self.list_doc else []
         self.cur = None
         if self.list_doc is not None:
-            known = set(self.dirs) | set(self.stacks) | set(self.runtimes) | set(self.extras) | set(self.orgs)
+            known = set(self.dirs) | set(self.stacks) | set(self.runtimes) | set(self.extras) | set(self.orgs) | self.always
             stacks = [n for n in names if n in self.stacks]
             self.cur = {
                 "dirs": [d for d in self.dirs if d in names or any(d in self.chains[s] for s in stacks)],
@@ -833,6 +834,8 @@ class Wizard:
     # ---- result
 
     def module_list(self, dirs, stacks, runtimes, extras, org, other):
+        extras = [n for n in extras if n not in self.always]
+        other = [n for n in other if n not in self.always]
         names = [d for d in dirs if not any(d in self.chains[s] for s in stacks)] + list(stacks) + list(runtimes) \
             + list(extras) + ([org] if org else []) + list(other)
         return list(dict.fromkeys(names))
@@ -850,7 +853,13 @@ class Wizard:
             flag_dirs = self.names(a.directions, self.dirs + sorted(self.hidden), "--directions") \
                 if a.directions is not None else None
             flag_stacks = self.names(a.stack, self.stacks, "--stack") if a.stack is not None else None
-            flag_extras = self.names(a.extras, self.extras, "--extras") if a.extras is not None else None
+            flag_extras = None
+            if a.extras is not None:
+                given = [x.strip() for x in a.extras.split(",") if x.strip()]
+                for x in given:
+                    if x in self.always:
+                        print(f"wizard: --extras {x}: always installed — skipped")
+                flag_extras = self.names(",".join(x for x in given if x not in self.always), self.extras, "--extras")
             flag_org = None if a.org is None else "" if a.org.strip() in ("", "none") else \
                 self.names(a.org, self.orgs, "--org")[0]
         except ValueError as e:
